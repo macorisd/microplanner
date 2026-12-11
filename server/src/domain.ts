@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { weeklyItemSchema, weeklyPlacementSchema, weeklyPreferencesSchema } from './weekly-plan.js';
 
 const id = z.string().min(1).max(150).regex(/^[\w-]+$/);
 const date = z.iso.datetime({ offset: true });
@@ -33,7 +34,10 @@ export const dataSchema = z.object({
   boards: z.array(boardSchema).min(1).max(300),
   subjects: z.array(subjectSchema).max(3000),
   tasks: z.array(taskSchema).max(10000),
-  schemaVersion: z.literal(2).optional(),
+  schemaVersion: z.union([z.literal(2), z.literal(3)]).optional(),
+  weeklyItems: z.array(weeklyItemSchema).max(10000).optional(),
+  weeklyPlacements: z.array(weeklyPlacementSchema).max(20000).optional(),
+  weeklyPreferences: weeklyPreferencesSchema.optional(),
   boardTypes: z.array(boardTypeSchema).max(7500).optional(),
   typeLists: z.array(typeListSchema).max(300).optional(),
   notificationPreferences: z.object({
@@ -53,7 +57,28 @@ export const dataSchema = z.object({
         (t.subjectId !== null && subjects.get(t.subjectId) !== t.boardId))) {
     ctx.addIssue({ code: 'custom', message: 'Invalid board or subject relationship' });
   }
-  const version2 = data.schemaVersion === 2;
+  const version3 = data.schemaVersion === 3;
+  if (version3) {
+    if (!data.weeklyItems || !data.weeklyPlacements || !data.weeklyPreferences) {
+      ctx.addIssue({ code: 'custom', message: 'Incomplete weekly planning data' });
+    } else {
+      const taskIds = new Set(data.tasks.map(task => task.id));
+      const itemIds = new Set(data.weeklyItems.map(item => item.id));
+      const linked = data.weeklyItems.flatMap(item => item.taskId === null ? [] : [item.taskId]);
+      const placementIds = new Set(data.weeklyPlacements.map(item => item.id));
+      const positions = new Set(data.weeklyPlacements.map(item => `${item.date}:${item.position}`));
+      if (itemIds.size !== data.weeklyItems.length || new Set(linked).size !== linked.length ||
+          linked.some(task => !taskIds.has(task)) ||
+          placementIds.size !== data.weeklyPlacements.length ||
+          positions.size !== data.weeklyPlacements.length ||
+          data.weeklyPlacements.some(placement => !itemIds.has(placement.itemId))) {
+        ctx.addIssue({ code: 'custom', message: 'Invalid weekly planning relationship or order' });
+      }
+    }
+  } else if (data.weeklyItems !== undefined || data.weeklyPlacements !== undefined || data.weeklyPreferences !== undefined) {
+    ctx.addIssue({ code: 'custom', message: 'Weekly planning requires schema version 3' });
+  }
+  const version2 = (data.schemaVersion ?? 1) >= 2;
   if (!version2) {
     if (data.boardTypes !== undefined || data.typeLists !== undefined ||
         data.boards.some(b => b.icon !== undefined || b.color !== undefined) ||
@@ -148,7 +173,7 @@ export function assertUniqueNames(data: WorkspaceData, previous?: WorkspaceData)
 
 /** Grandfather existing long names and over-limit subject lists without loss. */
 export function assertCustomizationChanges(data: WorkspaceData, previous: WorkspaceData, importing = false) {
-  if (data.schemaVersion !== 2) return;
+  if ((data.schemaVersion ?? 1) < 2) return;
   const oldNames = new Map(previous.subjects.map(subject => [subject.id, subject.name]));
   const oldBoards = new Set(previous.boards.map(board => board.id));
   const oldCounts = new Map<string, number>();
