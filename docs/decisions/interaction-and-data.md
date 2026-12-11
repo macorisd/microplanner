@@ -236,6 +236,12 @@ plan retains the eight answered decisions and full-plan approval evidence.
   Multiple planned appearances of a board task must be possible. Also provide
   Move to date in the lightweight editor: move the selected appearance to the
   end of the chosen day, with linkage intact and deadline unchanged.
+- Picking up a weekly appearance hides it completely but retains its original
+  gap. Only commit its new date/order on a valid drop; returning it or dropping
+  outside restores the original. The floating row retains its exact geometry.
+  Both week-edge arrows repeat while held, with an animated transition between
+  weeks and no release required. Swiping settles as quickly as arrow navigation.
+  Source: explicit PR #27 refinement, 2026-12-11.
 - Schedule existing tasks from each day's From board picker and through Plan
   task in the full board task editor. Preserve unsaved task drafts.
 - Clicking a planned board item opens a lightweight editor for name, color and

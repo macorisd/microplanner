@@ -138,9 +138,9 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
         .catchError((Object _) {});
   }
 
-  void _week(int delta) {
+  bool _week(int delta) {
     final next = PlanDate.add(_anchor, delta * 7);
-    if (next.year < 1900 || next.year > 2999) return;
+    if (next.year < 1900 || next.year > 2999) return false;
     _navigation++;
     setState(() {
       _anchor = next;
@@ -151,6 +151,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
       }
     });
     _persistSoon();
+    return true;
   }
 
   void _selectWeek(DateTime week) {
@@ -338,6 +339,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
       focused: _focused != null,
       initialOffset: _dayOffsets[date] ?? 0,
       reveal: _reveal,
+      dragged: _dragged,
       onScroll: (offset) {
         _dayOffsets[date] = offset;
         _persistSoon();
@@ -635,8 +637,7 @@ class _WeekPagerState extends State<_WeekPager> {
     if (widget.week != oldWidget.week) {
       _moveTo(
         _index(widget.week),
-        jump:
-            widget.draggingItem || widget.restoration != oldWidget.restoration,
+        jump: widget.restoration != oldWidget.restoration,
       );
     }
   }
@@ -742,8 +743,9 @@ class _WeekPagerState extends State<_WeekPager> {
           child: PageView.builder(
             key: const ValueKey('weekly-week-pager'),
             controller: _pages,
+            pageSnapping: false,
             physics: widget.android && !widget.draggingItem && !reduced
-                ? const ClampingScrollPhysics()
+                ? const _WeekScrollPhysics(parent: ClampingScrollPhysics())
                 : const NeverScrollableScrollPhysics(),
             itemCount: _count,
             itemBuilder: (_, index) => widget.builder(_date(index)),
@@ -752,6 +754,58 @@ class _WeekPagerState extends State<_WeekPager> {
       ),
     );
   }
+}
+
+/// Keep finger tracking native, then settle with the arrow transition's timing.
+class _WeekScrollPhysics extends ScrollPhysics {
+  const _WeekScrollPhysics({super.parent});
+
+  @override
+  _WeekScrollPhysics applyTo(ScrollPhysics? ancestor) =>
+      _WeekScrollPhysics(parent: buildParent(ancestor));
+
+  @override
+  Simulation? createBallisticSimulation(
+    ScrollMetrics position,
+    double velocity,
+  ) {
+    if (position.outOfRange || position is! PageMetrics) {
+      return super.createBallisticSimulation(position, velocity);
+    }
+    var page = position.page ?? 0;
+    final tolerance = toleranceFor(position);
+    if (velocity < -tolerance.velocity) {
+      page -= 0.5;
+    } else if (velocity > tolerance.velocity) {
+      page += 0.5;
+    }
+    final target = (page.round() * position.viewportDimension)
+        .clamp(position.minScrollExtent, position.maxScrollExtent)
+        .toDouble();
+    if ((target - position.pixels).abs() < tolerance.distance) return null;
+    return _WeekSettle(position.pixels, target);
+  }
+}
+
+class _WeekSettle extends Simulation {
+  _WeekSettle(this.start, this.end);
+  final double start, end;
+  static final _seconds = AppMotion.normal.inMicroseconds / 1000000;
+
+  @override
+  double x(double time) =>
+      start +
+      (end - start) * AppMotion.curve.transform((time / _seconds).clamp(0, 1));
+
+  @override
+  double dx(double time) {
+    if (isDone(time)) return 0;
+    const step = 0.0001;
+    return (x(time + step) - x(time)) / step;
+  }
+
+  @override
+  bool isDone(double time) => time >= _seconds;
 }
 
 class _WeekGrid extends StatefulWidget {
@@ -839,14 +893,25 @@ class _WeekGridState extends State<_WeekGrid> {
 class _WeekEdge extends StatefulWidget {
   const _WeekEdge({required this.direction, required this.onWeek});
   final int direction;
-  final ValueChanged<int> onWeek;
+  final bool Function(int) onWeek;
   @override
   State<_WeekEdge> createState() => _WeekEdgeState();
 }
 
 class _WeekEdgeState extends State<_WeekEdge> {
   Timer? _timer;
-  bool _used = false;
+  bool _hovering = false;
+
+  void _advance() {
+    if (!mounted || !_hovering || !widget.onWeek(widget.direction)) return;
+    // Let the destination arrive and remain readable before advancing again.
+    _timer = Timer(
+      AppMotion.duration(context, AppMotion.normal) +
+          const Duration(milliseconds: 350),
+      _advance,
+    );
+  }
+
   @override
   void dispose() {
     _timer?.cancel();
@@ -856,18 +921,15 @@ class _WeekEdgeState extends State<_WeekEdge> {
   @override
   Widget build(BuildContext context) => DragTarget<String>(
     onWillAcceptWithDetails: (_) {
-      if (!_used) {
-        _timer?.cancel();
-        _timer = Timer(const Duration(milliseconds: 650), () {
-          _used = true;
-          if (mounted) widget.onWeek(widget.direction);
-        });
+      if (!_hovering) {
+        _hovering = true;
+        _timer = Timer(const Duration(milliseconds: 450), _advance);
       }
       return true;
     },
     onLeave: (_) {
       _timer?.cancel();
-      _used = false;
+      _hovering = false;
     },
     builder: (context, candidates, rejected) => Container(
       width: 32,
@@ -901,6 +963,7 @@ class _DayPanel extends StatefulWidget {
     required this.focused,
     required this.initialOffset,
     required this.reveal,
+    required this.dragged,
     required this.onScroll,
     required this.onFocus,
     required this.onNew,
@@ -919,7 +982,7 @@ class _DayPanel extends StatefulWidget {
   final WeeklyActions actions;
   final bool focused;
   final double initialOffset;
-  final String? reveal;
+  final String? reveal, dragged;
   final ValueChanged<double> onScroll;
   final VoidCallback onFocus, onNew, onFromBoard, onDragEnd;
   final ValueChanged<String> onEdit, onDrag;
@@ -1057,6 +1120,12 @@ class _DayPanelState extends State<_DayPanel> {
       },
       builder: (context, candidates, rejected) => Container(
         clipBehavior: Clip.antiAlias,
+        foregroundDecoration: candidates.isEmpty
+            ? null
+            : BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: AppColors.primary, width: 2),
+              ),
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(16),
@@ -1066,7 +1135,7 @@ class _DayPanelState extends State<_DayPanel> {
                 : today
                 ? AppColors.primary.withValues(alpha: 0.55)
                 : AppColors.divider,
-            width: candidates.isNotEmpty ? 2 : 1,
+            width: 1,
           ),
         ),
         child: Column(
@@ -1150,7 +1219,7 @@ class _DayPanelState extends State<_DayPanel> {
                   },
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
-                    vertical: 8,
+                    vertical: 2,
                   ),
                   itemCount: rows.length + (rows.isEmpty ? 0 : 1),
                   itemBuilder: (context, index) {
@@ -1168,22 +1237,21 @@ class _DayPanelState extends State<_DayPanel> {
                       color: AppColors.surface,
                       borderRadius: BorderRadius.circular(10),
                       child: InkWell(
+                        key: ValueKey(
+                          'weekly-row:${placement.id}${feedback ? ':feedback' : ''}',
+                        ),
                         onTap: locked || feedback
                             ? null
                             : () => widget.onEdit(placement.id),
                         borderRadius: BorderRadius.circular(10),
                         child: ConstrainedBox(
                           constraints: BoxConstraints(
-                            minHeight:
-                                Theme.of(context).platform ==
-                                    TargetPlatform.android
-                                ? 48
-                                : 0,
+                            minHeight: widget.focused ? 24 : 20,
                           ),
                           child: Padding(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 4,
-                              vertical: 8,
+                              vertical: 1,
                             ),
                             child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1211,6 +1279,7 @@ class _DayPanelState extends State<_DayPanel> {
                                         .bodyMedium!
                                         .copyWith(
                                           fontSize: widget.focused ? 16 : 13,
+                                          height: 1.3,
                                           color: Color(widget.colors[item.id]!)
                                               .withValues(
                                                 alpha: item.isCompleted
@@ -1222,13 +1291,7 @@ class _DayPanelState extends State<_DayPanel> {
                                               : TextDecoration.none,
                                           decorationColor: Colors.black,
                                         ),
-                                    child: Text(
-                                      item.name,
-                                      maxLines: feedback ? 3 : null,
-                                      overflow: feedback
-                                          ? TextOverflow.ellipsis
-                                          : null,
-                                    ),
+                                    child: Text(item.name),
                                   ),
                                 ),
                                 const SizedBox(width: 4),
@@ -1258,7 +1321,7 @@ class _DayPanelState extends State<_DayPanel> {
                       borderRadius: BorderRadius.circular(10),
                       color: AppColors.surface,
                       child: SizedBox(
-                        width: math.min(320.0, constraints.maxWidth),
+                        width: constraints.maxWidth - 16,
                         child: row(feedback: true),
                       ),
                     );
@@ -1290,7 +1353,7 @@ class _DayPanelState extends State<_DayPanel> {
                                 widget.onDragEnd();
                               },
                               childWhenDragging: Opacity(
-                                opacity: 0.25,
+                                opacity: 0,
                                 child: row(),
                               ),
                               child: row(),
@@ -1305,7 +1368,7 @@ class _DayPanelState extends State<_DayPanel> {
                                 widget.onDragEnd();
                               },
                               childWhenDragging: Opacity(
-                                opacity: 0.25,
+                                opacity: 0,
                                 child: row(),
                               ),
                               child: row(),
@@ -1314,12 +1377,16 @@ class _DayPanelState extends State<_DayPanel> {
                     return DragTarget<String>(
                       key: ValueKey(placement.id),
                       onWillAcceptWithDetails: (details) =>
-                          details.data != placement.id && _accept(details.data),
+                          _accept(details.data),
                       onMove: _dragScroll,
                       onLeave: (_) => _stopScroll(),
                       onAcceptWithDetails: (details) {
                         _stopScroll();
-                        widget.onMove(details.data, placement.id);
+                        if (details.data == placement.id) {
+                          widget.onDragEnd();
+                        } else {
+                          widget.onMove(details.data, placement.id);
+                        }
                       },
                       builder: (context, candidates, rejected) => DecoratedBox(
                         decoration: BoxDecoration(
@@ -1345,7 +1412,16 @@ class _DayPanelState extends State<_DayPanel> {
                             ): () =>
                                 _relative(placement.id, 1),
                           },
-                          child: child,
+                          child: IgnorePointer(
+                            ignoring: widget.dragged == placement.id,
+                            child: ExcludeSemantics(
+                              excluding: widget.dragged == placement.id,
+                              child: Opacity(
+                                opacity: widget.dragged == placement.id ? 0 : 1,
+                                child: child,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     );

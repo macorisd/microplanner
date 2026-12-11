@@ -180,6 +180,14 @@ user's eight survey answers and full-plan implementation approval that day.
   fixed slots for both navigation arrows and centers the date between them;
   different date-range lengths must not move either arrow. Source: explicit
   PR #27 follow-up, 2026-12-11.
+- Weekly items use compact line-height rows rather than a 48-pixel minimum.
+  Keep padding small, allow long titles and enlarged text to grow naturally, and
+  make each row's touch area match its visible bounds without overlapping its
+  neighbors. Compare filled days against Weeklo on the physical phone. A dragged
+  item keeps its exact source width and text layout; hide its source completely
+  while preserving its space, including after navigating away and back.
+  Highlighting a destination day must not change its content bounds.
+  Source: explicit PR #27 density and drag correction, 2026-12-11.
 - Week navigation is a continuous horizontal pager. On Android the current and
   destination weeks follow the finger together: reveal the destination's day
   panels during the gesture, with no replacement, fade or reset at release.
@@ -188,6 +196,11 @@ user's eight survey answers and full-plan implementation approval that day.
   drawer gestures and reduced motion working. Android's Today action
   always shares a row with the week selector; Refresh belongs in the app bar.
   Source: explicit correction of PR #27, 2026-12-11.
+- Arrow navigation, swipe settling and dragging across a week edge use the same
+  brief week transition. Holding a dragged item over either lateral arrow keeps
+  advancing weeks after each transition without releasing or re-entering it.
+  Stop when the item leaves the arrow, the drag ends or the date limit is reached.
+  Source: explicit PR #27 motion correction, 2026-12-11.
 
 - A board-backed weekly row shows the board's icon immediately left of its
   title. Both default to the board color. The user can customize the title's

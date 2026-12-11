@@ -74,6 +74,199 @@ Future<(Harness, BoardsProvider, WeeklyViewStorage)> setup(
 
 void main() {
   testWidgets(
+    'dense rows have exact tap bounds and retain their gap and feedback geometry',
+    (tester) async {
+      final (h, _, _) = await setup(tester, const WeeklyPlanScreen());
+      final monday = PlanDate.key(PlanDate.start(DateTime.now(), 1));
+      await tester.runAsync(
+        () => h.workspace.mutate(
+          (s) => s.copyWith(
+            weeklyItems: [
+              for (var i = 0; i < 8; i++)
+                WeeklyItem(id: 'dense$i', name: 'Task $i'),
+            ],
+            weeklyPlacements: [
+              for (var i = 0; i < 8; i++)
+                WeeklyPlacement(
+                  id: 'dense-row$i',
+                  itemId: 'dense$i',
+                  date: monday,
+                  position: i,
+                ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Finder row(int i) => find.byKey(ValueKey('weekly-row:dense-row$i'));
+      final first = tester.getRect(row(0));
+      final second = tester.getRect(row(1));
+      final sixth = tester.getRect(row(5));
+      final panel = tester.getRect(find.byKey(ValueKey('panel:$monday')));
+      expect(first.height, inInclusiveRange(20, 22));
+      expect(first.bottom, second.top);
+      expect(sixth.bottom, lessThan(panel.bottom));
+      for (final (index, point) in [
+        (0, Offset(first.center.dx, first.bottom - 1)),
+        (1, Offset(second.center.dx, second.top + 1)),
+      ]) {
+        await tester.tapAt(point);
+        await tester.pumpAndSettle();
+        final name = tester.widget<TextFormField>(
+          find.byType(TextFormField).first,
+        );
+        expect(name.controller!.text, 'Task $index');
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+      }
+      final gesture = await tester.startGesture(first.center);
+      await tester.pump(const Duration(milliseconds: 600));
+      await gesture.moveTo(Offset(first.center.dx, panel.top + 15));
+      await tester.pump();
+      expect(tester.getRect(row(1)), second);
+      await gesture.moveTo(const Offset(250, 80));
+      await tester.pump();
+      final feedback = find.byKey(
+        const ValueKey('weekly-row:dense-row0:feedback'),
+      );
+      expect(tester.getSize(feedback), first.size);
+      expect(tester.getRect(row(1)), second);
+      final sourceOpacity = find.ancestor(
+        of: row(0),
+        matching: find.byType(Opacity),
+      );
+      expect(
+        sourceOpacity.evaluate().any((e) => (e.widget as Opacity).opacity == 0),
+        isTrue,
+      );
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(feedback, findsNothing);
+      expect(tester.getRect(row(0)), first);
+      expect(
+        sourceOpacity.evaluate().every(
+          (e) => (e.widget as Opacity).opacity == 1,
+        ),
+        isTrue,
+      );
+      expect(
+        h.workspace.snapshot.weeklyPlacements.every((p) => p.date == monday),
+        isTrue,
+      );
+      final order = WeeklyData.day(
+        h.workspace.snapshot,
+        monday,
+      ).map((p) => p.id).toList();
+      final returned = await tester.startGesture(first.center);
+      await tester.pump(const Duration(milliseconds: 600));
+      await returned.moveTo(const Offset(250, 80));
+      await tester.pump();
+      await returned.moveTo(first.center);
+      await tester.pump();
+      await returned.up();
+      await tester.runAsync(settleAsync);
+      await tester.pumpAndSettle();
+      expect(
+        WeeklyData.day(h.workspace.snapshot, monday).map((p) => p.id),
+        order,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'swipe and arrow transitions both settle within 220 milliseconds',
+    (tester) async {
+      await setup(tester, const WeeklyPlanScreen());
+      final pages = tester.widget<PageView>(find.byType(PageView)).controller!;
+      final initial = pages.page!;
+      await tester.tap(find.byTooltip('Next week'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(pages.page!, inExclusiveRange(initial, initial + 1));
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(pages.page, initial + 1);
+      final gesture = await tester.startGesture(const Offset(300, 400));
+      await gesture.moveBy(const Offset(-30, 0));
+      await gesture.moveBy(const Offset(-240, 0));
+      await tester.pump();
+      final before = pages.page!;
+      await gesture.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(pages.page!, inExclusiveRange(before, initial + 2));
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(pages.page, initial + 2);
+      expect(pages.position.isScrollingNotifier.value, isFalse);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'a held drag repeats animated weeks both ways and restores a remounted source',
+    (tester) async {
+      final (h, _, _) = await setup(tester, const WeeklyPlanScreen());
+      final monday = PlanDate.key(PlanDate.start(DateTime.now(), 1));
+      await tester.runAsync(
+        () => WeeklyActions(
+          h.workspace,
+        ).create(monday, const WeeklyItem(id: 'held', name: 'Held item')),
+      );
+      await tester.pumpAndSettle();
+      final placement = h.workspace.snapshot.weeklyPlacements.single.id;
+      final pages = tester.widget<PageView>(find.byType(PageView)).controller!;
+      final initial = pages.page!;
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Held item')),
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+      await gesture.moveTo(const Offset(382, 410));
+      Future<void> frames(int count) async {
+        for (var i = 0; i < count; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+      }
+
+      await frames(30);
+      await frames(6);
+      expect(pages.page!, inExclusiveRange(initial, initial + 1));
+      await frames(80);
+      expect(pages.page, initial + 3);
+      expect(h.workspace.snapshot.weeklyPlacements.single.date, monday);
+      await gesture.moveTo(const Offset(10, 410));
+      await frames(116);
+      expect(pages.page, initial);
+      final source = find.byKey(ValueKey('weekly-row:$placement'));
+      expect(source, findsOneWidget);
+      expect(
+        find
+            .ancestor(of: source, matching: find.byType(Opacity))
+            .evaluate()
+            .any((e) => (e.widget as Opacity).opacity == 0),
+        isTrue,
+      );
+      await gesture.moveTo(const Offset(250, 80));
+      await frames(50);
+      expect(pages.page, initial);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(
+        find
+            .ancestor(of: source, matching: find.byType(Opacity))
+            .evaluate()
+            .every((e) => (e.widget as Opacity).opacity == 1),
+        isTrue,
+      );
+      await frames(100);
+      expect(pages.page, initial);
+      expect(h.workspace.snapshot.weeklyPlacements.single.date, monday);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
     'neighboring weeks track the finger continuously through reversal, cancellation and release',
     (tester) async {
       final (h, _, _) = await setup(tester, const WeeklyPlanScreen());
@@ -312,7 +505,7 @@ void main() {
     final shortRow = find
         .ancestor(of: find.text('Short'), matching: find.byType(InkWell))
         .first;
-    expect(tester.getSize(shortRow).height, greaterThanOrEqualTo(48));
+    expect(tester.getSize(shortRow).height, inInclusiveRange(30, 42));
     await tester.tap(find.text('Mon').first);
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(
@@ -511,7 +704,9 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 650));
       await gesture.moveTo(const Offset(382, 410));
-      await tester.pump(const Duration(milliseconds: 800));
+      for (var frame = 0; frame < 44; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
       await gesture.moveTo(const Offset(100, 210));
       await tester.pump(const Duration(milliseconds: 100));
       await gesture.up();
