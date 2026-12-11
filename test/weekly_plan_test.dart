@@ -41,6 +41,21 @@ WorkspaceSnapshot fixture() {
 }
 
 void main() {
+  test(
+    'legacy highlighted days are ignored while other preferences survive',
+    () {
+      final preferences = WeeklyPreferences.fromJson({
+        ...const WeeklyPreferences(
+          firstWeekday: 7,
+          showWeekNumbers: true,
+        ).toJson(),
+        'highlightDays': [1, 2, 3, 4, 5, 6, 7],
+      });
+      expect(preferences.toJson()['highlightDays'], isEmpty);
+      expect(preferences.firstWeekday, 7);
+      expect(preferences.showWeekNumbers, isTrue);
+    },
+  );
   test('ISO labels distinguish partial weeks and ISO years at New Year', () {
     expect(PlanDate.isoLabel(DateTime(2026, 12, 7)), 'ISO 2026-W50');
     expect(PlanDate.isoLabel(DateTime(2026, 12, 6)), 'ISO 2026-W49 / 2026-W50');

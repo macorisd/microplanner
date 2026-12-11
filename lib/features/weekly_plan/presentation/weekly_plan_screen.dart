@@ -21,7 +21,12 @@ class WeeklyPlanScreen extends StatefulWidget {
   State<WeeklyPlanScreen> createState() => _WeeklyPlanScreenState();
 }
 
-class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
+class _WeeklyPlanScreenState extends State<WeeklyPlanScreen>
+    with SingleTickerProviderStateMixin {
+  late final _weekMotion = AnimationController.unbounded(vsync: this);
+  double _weekWidth = 1;
+  double _entranceOffset = 0;
+  bool _weekEntrance = false;
   DateTime _anchor = DateTime.now();
   String? _focused;
   String? _dragged;
@@ -141,7 +146,10 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
 
   void _week(int delta) {
     final next = PlanDate.add(_anchor, delta * 7);
-    if (next.year < 1900 || next.year > 2999) return;
+    if (next.year < 1900 || next.year > 2999) {
+      _settleWeek();
+      return;
+    }
     _navigation++;
     setState(() {
       _anchor = next;
@@ -151,7 +159,70 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
         );
       }
     });
+    _enterWeek(delta);
     _persistSoon();
+  }
+
+  void _enterWeek(int direction) {
+    _weekMotion.stop();
+    _weekEntrance = true;
+    _entranceOffset = direction * (_weekWidth * .08).clamp(16.0, 32.0);
+    if (_dragged != null || MediaQuery.disableAnimationsOf(context)) {
+      _weekMotion.value = 0;
+      return;
+    }
+    _weekMotion.value = _entranceOffset;
+    _weekMotion.animateTo(
+      0,
+      duration: AppMotion.normal,
+      curve: AppMotion.curve,
+    );
+  }
+
+  void _settleWeek() {
+    _weekMotion.stop();
+    _weekEntrance = false;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _weekMotion.value = 0;
+    } else {
+      _weekMotion.animateTo(
+        0,
+        duration: AppMotion.normal,
+        curve: AppMotion.curve,
+      );
+    }
+  }
+
+  void _startWeekDrag(DragStartDetails details) {
+    _weekMotion.stop();
+    _weekEntrance = false;
+    _swipe = 0;
+  }
+
+  void _cancelWeekDrag() {
+    _swipe = 0;
+    _settleWeek();
+  }
+
+  void _updateWeekDrag(DragUpdateDetails details) {
+    if (_dragged != null) return;
+    _swipe += details.delta.dx;
+    if (!MediaQuery.disableAnimationsOf(context)) {
+      _weekMotion.value = (_weekMotion.value + details.delta.dx).clamp(
+        -_weekWidth * .28,
+        _weekWidth * .28,
+      );
+    }
+  }
+
+  void _endWeekDrag(DragEndDetails details) {
+    if (_dragged == null &&
+        (_swipe.abs() > 48 ||
+            (_swipe.abs() > 8 && (details.primaryVelocity ?? 0).abs() > 300))) {
+      _week(_swipe < 0 ? 1 : -1);
+    } else {
+      _settleWeek();
+    }
   }
 
   void _focus(String date) {
@@ -197,13 +268,51 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     try {
       final date = await chooseWeeklyDate(context, _anchor);
       if (!mounted || date == null) return;
+      final previous = _anchor;
       _navigation++;
       _unfocusDay();
       setState(() => _anchor = date);
+      if (PlanDate.start(
+            previous,
+            context
+                .read<WorkspaceController>()
+                .snapshot
+                .weeklyPreferences
+                .firstWeekday,
+          ) !=
+          PlanDate.start(
+            date,
+            context
+                .read<WorkspaceController>()
+                .snapshot
+                .weeklyPreferences
+                .firstWeekday,
+          )) {
+        _enterWeek(date.isAfter(previous) ? 1 : -1);
+      }
       _persistSoon();
     } finally {
       _modal = false;
     }
+  }
+
+  void _today() {
+    final previous = _anchor;
+    final date = DateTime.now();
+    final first = context
+        .read<WorkspaceController>()
+        .snapshot
+        .weeklyPreferences
+        .firstWeekday;
+    _navigation++;
+    _unfocusDay();
+    setState(() => _anchor = date);
+    if (PlanDate.start(previous, first) != PlanDate.start(date, first)) {
+      _enterWeek(date.isAfter(previous) ? 1 : -1);
+    } else {
+      _settleWeek();
+    }
+    _persistSoon();
   }
 
   Future<void> _run(Future<bool> future) async {
@@ -272,6 +381,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     _persistTimer?.cancel();
     _persist();
     _focusHistory?.remove();
+    _weekMotion.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -333,11 +443,59 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
         _finishDrag();
         _run(actions.move(id, date, beforeId: beforeId));
       },
-      onDrag: (id) => setState(() => _dragged = id),
+      onDrag: (id) {
+        _weekMotion.stop();
+        _weekMotion.value = 0;
+        setState(() => _dragged = id);
+      },
       onDragEnd: _finishDrag,
     );
     final range =
         '${DateFormat('d MMM').format(start)} – ${DateFormat('d MMM y').format(PlanDate.add(start, 6))}';
+    final navigation = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          tooltip: _focused == null
+              ? 'Previous week'
+              : 'Previous week, same day',
+          onPressed: () => _week(-1),
+          icon: const Icon(Icons.chevron_left_rounded),
+        ),
+        Flexible(
+          child: TextButton(
+            key: const ValueKey('weekly-week-selector'),
+            onPressed: _jump,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  range,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                if (preferences.showWeekNumbers)
+                  Text(
+                    PlanDate.isoLabel(start),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 11),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        IconButton(
+          tooltip: 'Next week',
+          onPressed: () => _week(1),
+          icon: const Icon(Icons.chevron_right_rounded),
+        ),
+      ],
+    );
+    final todayAction = TextButton(
+      key: const ValueKey('weekly-today'),
+      onPressed: _today,
+      child: const Text('Today'),
+    );
     return Focus(
       autofocus: true,
       child: CallbackShortcuts(
@@ -351,21 +509,15 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
         },
         child: Listener(
           onPointerUp: (_) => scheduleMicrotask(_finishDrag),
-          onPointerCancel: (_) => _finishDrag(),
+          onPointerCancel: (_) {
+            _cancelWeekDrag();
+            _finishDrag();
+          },
           child: GestureDetector(
-            onHorizontalDragStart: android ? (_) => _swipe = 0 : null,
-            onHorizontalDragUpdate: android
-                ? (details) => _swipe += details.delta.dx
-                : null,
-            onHorizontalDragEnd: android
-                ? (details) {
-                    if (_dragged == null &&
-                        (_swipe.abs() > 48 ||
-                            (details.primaryVelocity ?? 0).abs() > 300)) {
-                      _week(_swipe < 0 ? 1 : -1);
-                    }
-                  }
-                : null,
+            onHorizontalDragStart: android ? _startWeekDrag : null,
+            onHorizontalDragUpdate: android ? _updateWeekDrag : null,
+            onHorizontalDragEnd: android ? _endWeekDrag : null,
+            onHorizontalDragCancel: android ? _cancelWeekDrag : null,
             child: Stack(
               children: [
                 Column(
@@ -378,193 +530,248 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
                         android ? 12 : 24,
                         8,
                       ),
-                      child: Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 8,
-                        runSpacing: 4,
-                        children: [
-                          if (!android)
-                            Text(
-                              'Weekly Plan',
-                              style: Theme.of(context).textTheme.titleLarge,
-                            ),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                tooltip: _focused == null
-                                    ? 'Previous week'
-                                    : 'Previous week, same day',
-                                onPressed: () => _week(-1),
-                                icon: const Icon(Icons.chevron_left_rounded),
-                              ),
-                              Flexible(
-                                child: TextButton(
-                                  onPressed: _jump,
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        range,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                      if (preferences.showWeekNumbers)
-                                        Text(
-                                          PlanDate.isoLabel(start),
-                                          style: const TextStyle(fontSize: 11),
-                                        ),
-                                    ],
+                      child: android
+                          ? Row(
+                              children: [
+                                Expanded(child: navigation),
+                                const SizedBox(width: 4),
+                                todayAction,
+                              ],
+                            )
+                          : Wrap(
+                              alignment: WrapAlignment.spaceBetween,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              spacing: 8,
+                              runSpacing: 4,
+                              children: [
+                                if (!android)
+                                  Text(
+                                    'Weekly Plan',
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.titleLarge,
                                   ),
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: 'Next week',
-                                onPressed: () => _week(1),
-                                icon: const Icon(Icons.chevron_right_rounded),
-                              ),
-                            ],
-                          ),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              TextButton(
-                                onPressed: () {
-                                  _navigation++;
-                                  _unfocusDay();
-                                  setState(() => _anchor = DateTime.now());
-                                  _persistSoon();
-                                },
-                                child: const Text('Today'),
-                              ),
-                              IconButton(
-                                tooltip: 'Refresh cloud data',
-                                onPressed:
-                                    workspace.isLoading || workspace.isSaving
-                                    ? null
-                                    : workspace.refresh,
-                                icon: const Icon(Icons.refresh_rounded),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (_focused != null)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Row(
-                          children: [
-                            IconButton(
-                              tooltip: 'Back to week',
-                              onPressed: _unfocusDay,
-                              icon: const Icon(Icons.arrow_back_rounded),
-                            ),
-                            Expanded(
-                              child: Wrap(
-                                spacing: 4,
-                                children: [
-                                  for (final date in days)
-                                    DragTarget<String>(
-                                      onWillAcceptWithDetails: (details) =>
-                                          PlanDate.parse(
-                                                date,
-                                                checkBounds: false,
-                                              ).year >=
-                                              1900 &&
-                                          PlanDate.parse(
-                                                date,
-                                                checkBounds: false,
-                                              ).year <=
-                                              2999 &&
-                                          !actions.dayLocked(date) &&
-                                          data.weeklyPlacements.any(
-                                            (p) => p.id == details.data,
-                                          ),
-                                      onAcceptWithDetails: (details) {
-                                        _finishDrag();
-                                        _run(actions.move(details.data, date));
-                                      },
-                                      builder:
-                                          (
-                                            context,
-                                            candidates,
-                                            rejected,
-                                          ) => ChoiceChip(
-                                            label: Text(
-                                              DateFormat.E().format(
-                                                PlanDate.parse(
-                                                  date,
-                                                  checkBounds: false,
-                                                ),
-                                              ),
-                                            ),
-                                            selected:
-                                                _focused == date ||
-                                                candidates.isNotEmpty,
-                                            onSelected:
-                                                PlanDate.parse(
-                                                          date,
-                                                          checkBounds: false,
-                                                        ).year <
-                                                        1900 ||
-                                                    PlanDate.parse(
-                                                          date,
-                                                          checkBounds: false,
-                                                        ).year >
-                                                        2999
-                                                ? null
-                                                : (_) => _focus(date),
-                                          ),
+                                navigation,
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    todayAction,
+                                    IconButton(
+                                      tooltip: 'Refresh cloud data',
+                                      onPressed:
+                                          workspace.isLoading ||
+                                              workspace.isSaving
+                                          ? null
+                                          : workspace.refresh,
+                                      icon: const Icon(Icons.refresh_rounded),
                                     ),
-                                ],
-                              ),
+                                  ],
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                      ),
+                    ),
                     Expanded(
                       child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          if (_focused != null) {
-                            return Padding(
-                              padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                              child: panel(_focused!),
-                            );
-                          }
-                          final columns =
-                              !android &&
-                                  constraints.maxWidth >= 1050 &&
-                                  MediaQuery.textScalerOf(context).scale(14) <
-                                      20
-                              ? 7
-                              : (constraints.maxWidth < 300 ||
-                                        MediaQuery.textScalerOf(
-                                              context,
-                                            ).scale(14) >
-                                            24
-                                    ? 1
-                                    : 2);
-                          final rows = (7 / columns).ceil();
-                          final height = math.max(
-                            160.0,
-                            (constraints.maxHeight - 24 - (rows - 1) * 8) /
-                                rows,
-                          );
-                          return GridView.builder(
-                            controller: _scroll,
-                            padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
-                            itemCount: 7,
-                            gridDelegate:
-                                SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: columns,
-                                  crossAxisSpacing: 8,
-                                  mainAxisSpacing: 8,
-                                  mainAxisExtent: height,
+                        builder: (context, bounds) {
+                          _weekWidth = bounds.maxWidth;
+                          return ClipRect(
+                            child: AnimatedBuilder(
+                              animation: _weekMotion,
+                              builder: (context, child) {
+                                final reduced = MediaQuery.disableAnimationsOf(
+                                  context,
+                                );
+                                final opacity =
+                                    !reduced &&
+                                        _weekEntrance &&
+                                        _entranceOffset != 0
+                                    ? 1 -
+                                          .55 *
+                                              (_weekMotion.value /
+                                                      _entranceOffset)
+                                                  .abs()
+                                                  .clamp(0.0, 1.0)
+                                    : 1.0;
+                                return Transform.translate(
+                                  key: const ValueKey('weekly-week-motion'),
+                                  offset: Offset(
+                                    reduced ? 0 : _weekMotion.value,
+                                    0,
+                                  ),
+                                  child: Opacity(
+                                    opacity: opacity,
+                                    child: child,
+                                  ),
+                                );
+                              },
+                              child: RepaintBoundary(
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  children: [
+                                    if (_focused != null)
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                        ),
+                                        child: Row(
+                                          children: [
+                                            IconButton(
+                                              tooltip: 'Back to week',
+                                              onPressed: _unfocusDay,
+                                              icon: const Icon(
+                                                Icons.arrow_back_rounded,
+                                              ),
+                                            ),
+                                            Expanded(
+                                              child: Wrap(
+                                                spacing: 4,
+                                                children: [
+                                                  for (final date in days)
+                                                    DragTarget<String>(
+                                                      onWillAcceptWithDetails:
+                                                          (details) =>
+                                                              PlanDate.parse(
+                                                                    date,
+                                                                    checkBounds:
+                                                                        false,
+                                                                  ).year >=
+                                                                  1900 &&
+                                                              PlanDate.parse(
+                                                                    date,
+                                                                    checkBounds:
+                                                                        false,
+                                                                  ).year <=
+                                                                  2999 &&
+                                                              !actions
+                                                                  .dayLocked(
+                                                                    date,
+                                                                  ) &&
+                                                              data.weeklyPlacements
+                                                                  .any(
+                                                                    (p) =>
+                                                                        p.id ==
+                                                                        details
+                                                                            .data,
+                                                                  ),
+                                                      onAcceptWithDetails:
+                                                          (details) {
+                                                            _finishDrag();
+                                                            _run(
+                                                              actions.move(
+                                                                details.data,
+                                                                date,
+                                                              ),
+                                                            );
+                                                          },
+                                                      builder:
+                                                          (
+                                                            context,
+                                                            candidates,
+                                                            rejected,
+                                                          ) => ChoiceChip(
+                                                            label: Text(
+                                                              DateFormat.E().format(
+                                                                PlanDate.parse(
+                                                                  date,
+                                                                  checkBounds:
+                                                                      false,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                            selected:
+                                                                _focused ==
+                                                                    date ||
+                                                                candidates
+                                                                    .isNotEmpty,
+                                                            onSelected:
+                                                                PlanDate.parse(
+                                                                          date,
+                                                                          checkBounds:
+                                                                              false,
+                                                                        ).year <
+                                                                        1900 ||
+                                                                    PlanDate.parse(
+                                                                          date,
+                                                                          checkBounds:
+                                                                              false,
+                                                                        ).year >
+                                                                        2999
+                                                                ? null
+                                                                : (_) => _focus(date),
+                                                          ),
+                                                    ),
+                                                ],
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    Expanded(
+                                      child: LayoutBuilder(
+                                        builder: (context, constraints) {
+                                          if (_focused != null) {
+                                            return Padding(
+                                              padding:
+                                                  const EdgeInsets.fromLTRB(
+                                                    12,
+                                                    8,
+                                                    12,
+                                                    12,
+                                                  ),
+                                              child: panel(_focused!),
+                                            );
+                                          }
+                                          final columns =
+                                              !android &&
+                                                  constraints.maxWidth >=
+                                                      1050 &&
+                                                  MediaQuery.textScalerOf(
+                                                        context,
+                                                      ).scale(14) <
+                                                      20
+                                              ? 7
+                                              : (constraints.maxWidth < 300 ||
+                                                        MediaQuery.textScalerOf(
+                                                              context,
+                                                            ).scale(14) >
+                                                            24
+                                                    ? 1
+                                                    : 2);
+                                          final rows = (7 / columns).ceil();
+                                          final height = math.max(
+                                            160.0,
+                                            (constraints.maxHeight -
+                                                    24 -
+                                                    (rows - 1) * 8) /
+                                                rows,
+                                          );
+                                          return GridView.builder(
+                                            controller: _scroll,
+                                            padding: const EdgeInsets.fromLTRB(
+                                              12,
+                                              8,
+                                              12,
+                                              16,
+                                            ),
+                                            itemCount: 7,
+                                            gridDelegate:
+                                                SliverGridDelegateWithFixedCrossAxisCount(
+                                                  crossAxisCount: columns,
+                                                  crossAxisSpacing: 8,
+                                                  mainAxisSpacing: 8,
+                                                  mainAxisExtent: height,
+                                                ),
+                                            itemBuilder: (_, index) =>
+                                                panel(days[index]),
+                                          );
+                                        },
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                            itemBuilder: (_, index) => panel(days[index]),
+                              ),
+                            ),
                           );
                         },
                       ),
@@ -791,9 +998,6 @@ class _DayPanelState extends State<_DayPanel> {
   Widget build(BuildContext context) {
     final date = PlanDate.parse(widget.date, checkBounds: false);
     final today = widget.date == PlanDate.key(DateTime.now());
-    final highlighted = widget.data.weeklyPreferences.highlightDays.contains(
-      date.weekday,
-    );
     final all = WeeklyData.day(widget.data, widget.date);
     final rows = all
         .where(
@@ -830,11 +1034,8 @@ class _DayPanelState extends State<_DayPanel> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Material(
-              color: today
-                  ? AppColors.primaryLight
-                  : highlighted
-                  ? AppColors.surfaceVariant
-                  : AppColors.surface,
+              key: ValueKey('weekly-day-header:${widget.date}'),
+              color: AppColors.surfaceVariant,
               child: Row(
                 children: [
                   Expanded(

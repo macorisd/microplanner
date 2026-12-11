@@ -10,7 +10,7 @@ Plan what you want to do each day in Weekly Plan, with linked board tasks or
 simple independent items. Drag items to reorder them or move them between days
 and weeks. Linked appearances share their content and completion; duplicate
 without linking to make an independent copy. Planning never changes a deadline.
-Settings > Weekly Planner controls the first weekday, highlighted days, completed
+Settings > Weekly Planner controls the first weekday, completed
 items, ISO week numbers, initial priority and which week opens.
 
 The interface stays simple, with soft colors and small animations. Each Google

@@ -183,7 +183,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           overflow: TextOverflow.ellipsis,
                         ),
                 ),
-                actions: [if (page == DashboardPage.board) refresh],
+                actions: [
+                  if (page == DashboardPage.board ||
+                      (android && page == DashboardPage.weeklyPlan))
+                    refresh,
+                ],
               )
             : null,
         drawer: compact

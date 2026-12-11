@@ -319,10 +319,7 @@ class WorkspaceLimits {
     if (preferences.firstWeekday < 1 ||
         preferences.firstWeekday > 7 ||
         preferences.defaultPriorityIndex < 0 ||
-        preferences.defaultPriorityIndex > 2 ||
-        preferences.highlightDays.any((day) => day < 1 || day > 7) ||
-        preferences.highlightDays.toSet().length !=
-            preferences.highlightDays.length) {
+        preferences.defaultPriorityIndex > 2) {
       return 'Invalid weekly planner preferences.';
     }
     if (utf8

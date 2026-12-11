@@ -264,14 +264,15 @@ plan retains the eight answered decisions and full-plan approval evidence.
   custom text-color overrides; uncustomized text inherits the new board color.
   Source: Q07 survey answer on 2026-12-11.
 - Settings > Weekly Planner includes Week starts on (Monday; any weekday),
-  Highlight days (Saturday/Sunday; any set or none), Show completed items (on),
+  Show completed items (on),
   Show week numbers (off; ISO), Default item priority (Medium; Low/Medium/High)
   and On opening Weekly Plan (current week, with last viewed week as an option).
   Sync these preference values with the account; keep viewed date/position,
   focused day and scroll per account/device. Visibility filtering preserves
   manual order and records. Default priority affects only new standalone items.
   Changing week start never moves saved dates. Preserve Settings navigation and
-  account isolation. Source: seven survey answers on 2026-12-11.
+  account isolation. Highlight days was removed by the user's PR #27 refinement
+  on 2026-12-11; gray headers are fixed. The original survey is retained in the plan.
   Returning from a nested editor preserves the active week/focus/scroll; it does
   not reapply the opening-week preference.
 - Back and Escape leave an expanded day before leaving the weekly overview,

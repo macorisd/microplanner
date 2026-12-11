@@ -169,6 +169,15 @@ user's eight survey answers and full-plan implementation approval that day.
 
 - Android shows days in a two-column portrait grid. Wide Windows uses seven
   day columns and adapts to a grid when narrow. Both support expanding a day.
+- Every day header uses the same fixed gray surface, including today. Do not
+  offer highlighted-day customization. Keep today's date/icon/border marker.
+  Source: user refinement of PR #27, 2026-12-11.
+- Week changes have a short transition. On Android the selected week's content
+  follows the horizontal finger movement and settles on release or cancellation;
+  render only the selected week, without neighboring-week previews. Keep row
+  dragging, drawer gestures and reduced motion working. Android's Today action
+  always shares a row with the week selector; Refresh belongs in the app bar.
+  Source: user refinement of PR #27, 2026-12-11.
 
 - A board-backed weekly row shows the board's icon immediately left of its
   title. Both default to the board color. The user can customize the title's

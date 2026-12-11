@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:microplanner/core/data/workspace_controller.dart';
 import 'package:microplanner/core/theme/app_theme.dart';
+import 'package:microplanner/core/theme/app_colors.dart';
 import 'package:microplanner/core/constants/app_constants.dart';
 import 'package:microplanner/features/boards/data/models/board.dart';
 import 'package:microplanner/features/tasks/data/models/task.dart';
@@ -23,6 +24,7 @@ Future<(Harness, BoardsProvider, WeeklyViewStorage)> setup(
   Size size = const Size(392, 820),
   TargetPlatform platform = TargetPlatform.android,
   double scale = 1,
+  bool reducedMotion = false,
 }) async {
   final h = Harness();
   await tester.runAsync(() async {
@@ -55,9 +57,10 @@ Future<(Harness, BoardsProvider, WeeklyViewStorage)> setup(
           useMaterial3: true,
         ),
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(textScaler: TextScaler.linear(scale)),
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(scale),
+            disableAnimations: reducedMotion,
+          ),
           child: child!,
         ),
         home: Scaffold(body: child),
@@ -70,6 +73,87 @@ Future<(Harness, BoardsProvider, WeeklyViewStorage)> setup(
 }
 
 void main() {
+  testWidgets(
+    'a week follows the finger without mounting neighboring weeks and cancellation settles back',
+    (tester) async {
+      final (h, _, _) = await setup(tester, const WeeklyPlanScreen());
+      final monday = PlanDate.start(DateTime.now(), 1);
+      await tester.runAsync(() async {
+        await WeeklyActions(h.workspace).create(
+          PlanDate.key(monday),
+          const WeeklyItem(id: 'current', name: 'Current week only'),
+        );
+        await WeeklyActions(h.workspace).create(
+          PlanDate.key(PlanDate.add(monday, 7)),
+          const WeeklyItem(id: 'following', name: 'Following week only'),
+        );
+      });
+      await tester.pumpAndSettle();
+      final gesture = await tester.startGesture(const Offset(250, 400));
+      await gesture.moveBy(const Offset(-25, 0));
+      await gesture.moveBy(const Offset(-25, 0));
+      await tester.pump();
+      double offset() => tester
+          .widget<Transform>(find.byKey(const ValueKey('weekly-week-motion')))
+          .transform
+          .getTranslation()
+          .x;
+      expect(offset(), lessThan(0));
+      expect(find.text('Current week only'), findsOneWidget);
+      expect(find.text('Following week only'), findsNothing);
+      await gesture.cancel();
+      await tester.pumpAndSettle();
+      expect(offset(), 0);
+      expect(find.text('Current week only'), findsOneWidget);
+      await tester.timedDragFrom(
+        const Offset(250, 400),
+        const Offset(-120, 0),
+        const Duration(milliseconds: 350),
+      );
+      await tester.pump();
+      expect(find.text('Following week only'), findsOneWidget);
+      expect(find.text('Current week only'), findsNothing);
+      expect(offset(), greaterThan(0));
+      await tester.pumpAndSettle();
+      expect(offset(), 0);
+      await tester.tap(find.byTooltip('Previous week'));
+      await tester.tap(find.byTooltip('Next week'));
+      await tester.pumpAndSettle();
+      expect(find.text('Following week only'), findsOneWidget);
+      await tester.tap(find.text('Today'));
+      await tester.pumpAndSettle();
+      expect(find.text('Current week only'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets('week navigation respects reduced motion', (tester) async {
+    await setup(tester, const WeeklyPlanScreen(), reducedMotion: true);
+    final gesture = await tester.startGesture(const Offset(250, 400));
+    await gesture.moveBy(const Offset(-100, 0));
+    await tester.pump();
+    expect(
+      tester
+          .widget<Transform>(find.byKey(const ValueKey('weekly-week-motion')))
+          .transform
+          .getTranslation()
+          .x,
+      0,
+    );
+    await gesture.up();
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Next week'));
+    await tester.pump();
+    expect(
+      tester
+          .widget<Transform>(find.byKey(const ValueKey('weekly-week-motion')))
+          .transform
+          .getTranslation()
+          .x,
+      0,
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
   testWidgets('a dense expanded day remains reachable with large phone text', (
     tester,
   ) async {
@@ -376,6 +460,34 @@ void main() {
         );
         expect(find.byTooltip('Next week'), findsOneWidget);
         expect(find.text('Today'), findsOneWidget);
+        for (var index = 0; index < 7; index++) {
+          final date = PlanDate.key(
+            PlanDate.add(PlanDate.start(DateTime.now(), 1), index),
+          );
+          final header = find.byKey(ValueKey('weekly-day-header:$date'));
+          if (header.evaluate().isEmpty) {
+            await tester.scrollUntilVisible(
+              header,
+              160,
+              scrollable: find.byType(Scrollable).first,
+            );
+          }
+          expect(
+            tester.widget<Material>(header).color,
+            AppColors.surfaceVariant,
+          );
+        }
+        if (platform == TargetPlatform.android) {
+          expect(
+            tester.getCenter(find.byKey(const ValueKey('weekly-today'))).dy,
+            closeTo(
+              tester
+                  .getCenter(find.byKey(const ValueKey('weekly-week-selector')))
+                  .dy,
+              .5,
+            ),
+          );
+        }
         expect(tester.takeException(), isNull);
         await tester.tap(find.byTooltip('Next week'));
         await tester.pumpAndSettle();
@@ -464,7 +576,7 @@ void main() {
   );
 
   testWidgets(
-    'the six settings save without moving planned dates or rewriting priority',
+    'the five settings save without moving planned dates or rewriting priority',
     (tester) async {
       final (h, _, _) = await setup(
         tester,
@@ -486,7 +598,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Week starts on'), findsOneWidget);
-      expect(find.text('Highlight days'), findsOneWidget);
+      expect(find.text('Highlight days'), findsNothing);
       expect(find.text('Show completed items'), findsOneWidget);
       expect(find.text('Show week numbers'), findsOneWidget);
       expect(find.text('Default item priority'), findsOneWidget);

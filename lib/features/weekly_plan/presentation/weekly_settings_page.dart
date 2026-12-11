@@ -64,33 +64,6 @@ class _WeeklySettingsPageState extends State<WeeklySettingsPage>
               ? (value) => _change(preferences.copyWith(firstWeekday: value))
               : null,
         ),
-        const SizedBox(height: 16),
-        Text('Highlight days', style: Theme.of(context).textTheme.labelLarge),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: [
-            for (var day = 1; day <= 7; day++)
-              FilterChip(
-                label: Text(
-                  DateFormat.E().format(DateTime(2026, 12, 7 + day - 1)),
-                ),
-                selected: preferences.highlightDays.contains(day),
-                onSelected: enabled
-                    ? (selected) {
-                        final days = preferences.highlightDays.toSet();
-                        selected ? days.add(day) : days.remove(day);
-                        _change(
-                          preferences.copyWith(
-                            highlightDays: days.toList()..sort(),
-                          ),
-                        );
-                      }
-                    : null,
-              ),
-          ],
-        ),
         const SizedBox(height: 12),
         SwitchListTile.adaptive(
           contentPadding: EdgeInsets.zero,

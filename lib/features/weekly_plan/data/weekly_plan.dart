@@ -151,14 +151,12 @@ class WeeklyPlacement {
 class WeeklyPreferences {
   const WeeklyPreferences({
     this.firstWeekday = 1,
-    this.highlightDays = const [6, 7],
     this.showCompleted = true,
     this.showWeekNumbers = false,
     this.defaultPriorityIndex = 1,
     this.openLastWeek = false,
   });
   final int firstWeekday;
-  final List<int> highlightDays;
   final bool showCompleted;
   final bool showWeekNumbers;
   final int defaultPriorityIndex;
@@ -167,7 +165,6 @@ class WeeklyPreferences {
   factory WeeklyPreferences.fromJson(Map<String, dynamic> json) =>
       WeeklyPreferences(
         firstWeekday: json['firstWeekday'] as int,
-        highlightDays: (json['highlightDays'] as List).cast<int>(),
         showCompleted: json['showCompleted'] as bool,
         showWeekNumbers: json['showWeekNumbers'] as bool,
         defaultPriorityIndex: json['defaultPriorityIndex'] as int,
@@ -175,7 +172,8 @@ class WeeklyPreferences {
       );
   Map<String, dynamic> toJson() => {
     'firstWeekday': firstWeekday,
-    'highlightDays': highlightDays,
+    // Kept only for compatibility with the deployed schema; headers are fixed.
+    'highlightDays': const <int>[],
     'showCompleted': showCompleted,
     'showWeekNumbers': showWeekNumbers,
     'defaultPriorityIndex': defaultPriorityIndex,
@@ -183,14 +181,12 @@ class WeeklyPreferences {
   };
   WeeklyPreferences copyWith({
     int? firstWeekday,
-    List<int>? highlightDays,
     bool? showCompleted,
     bool? showWeekNumbers,
     int? defaultPriorityIndex,
     bool? openLastWeek,
   }) => WeeklyPreferences(
     firstWeekday: firstWeekday ?? this.firstWeekday,
-    highlightDays: highlightDays ?? this.highlightDays,
     showCompleted: showCompleted ?? this.showCompleted,
     showWeekNumbers: showWeekNumbers ?? this.showWeekNumbers,
     defaultPriorityIndex: defaultPriorityIndex ?? this.defaultPriorityIndex,
