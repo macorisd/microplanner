@@ -23,7 +23,9 @@ import 'widgets/edit_task_dialog.dart';
 import 'widgets/sidebar.dart';
 import 'widgets/account_pages.dart';
 import 'widgets/task_column.dart';
-import 'widgets/editor_panel.dart';
+import '../../weekly_plan/presentation/weekly_plan_screen.dart';
+import '../../weekly_plan/presentation/weekly_dialogs.dart';
+import '../../weekly_plan/data/weekly_actions.dart';
 import 'package:flutter/services.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -72,7 +74,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  void _back() => _navigation?.navigate(DashboardPage.board);
+  void _back() {
+    final route = ModalRoute.of(context);
+    if (route?.isCurrent == true && route!.willHandlePopInternally) {
+      Navigator.of(context).maybePop();
+    } else {
+      _navigation?.navigate(DashboardPage.board);
+    }
+  }
 
   void _notificationChanged() {
     if (_notifications?.target == null || _notificationScheduled || !mounted) {
@@ -226,24 +235,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             key: _taskArea,
                             onAdd: () => _add(context),
                           ),
-                          DashboardPage.weeklyPlan => EditorPanel(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                EditorHeading(
-                                  title: 'Weekly Plan',
-                                  icon: Icons.calendar_view_week_outlined,
-                                  onBack: _back,
-                                ),
-                                const SizedBox(height: AppTheme.spacingLarge),
-                                const Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    vertical: AppTheme.spacingLarge,
-                                  ),
-                                  child: Text('Coming Soon'),
-                                ),
-                              ],
-                            ),
+                          DashboardPage.weeklyPlan => WeeklyPlanScreen(
+                            key: ValueKey(workspace.ownerId),
                           ),
                           DashboardPage.profile => ProfilePage(
                             onBack: _back,
@@ -376,6 +369,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       context: context,
       builder: (_) => EditTaskDialog(
         task: task,
+        onPlanTask: (draft) => planTaskFromEditor(context, draft),
         onSave: (updated) => provider.updateTask(updated, original: task),
       ),
     );
@@ -391,7 +385,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         pendingLabel: 'Deleting…',
         destructive: true,
         title: 'Delete Task',
-        message: 'Are you sure you want to delete "${task.name}"?',
+        message:
+            'Are you sure you want to delete "${task.name}"?${WeeklyData.retentionNotice(WeeklyActions(context.read<WorkspaceController>()).data, {task.id})}',
         onConfirm: () => provider.deleteTask(task.id),
       ),
     );
@@ -415,7 +410,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       builder: (_) => ActionConfirmationDialog(
         title: 'Delete Completed tasks',
         message:
-            'Delete $count completed ${count == 1 ? 'task' : 'tasks'} from "${board.name}"?',
+            'Delete $count completed ${count == 1 ? 'task' : 'tasks'} from "${board.name}"?${WeeklyData.retentionNotice(WeeklyActions(workspace).data, intended)}',
         actionLabel: 'Delete',
         pendingLabel: 'Clearing…',
         destructive: true,

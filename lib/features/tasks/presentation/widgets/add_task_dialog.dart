@@ -139,7 +139,7 @@ class _AddTaskDialogState extends State<AddTaskDialog>
                           .read<BoardsProvider>()
                           .workspace
                           .snapshot
-                          .schemaVersion ==
+                          .schemaVersion >=
                       2
                   ? TaskType.unassigned
                   : _type,
@@ -179,7 +179,7 @@ class _AddTaskDialogState extends State<AddTaskDialog>
     final typeOptions = boardsProvider.typesForBoard(
       widget.draft?.boardId ?? boardsProvider.currentBoardId,
     );
-    final customized = boardsProvider.workspace.snapshot.schemaVersion == 2;
+    final customized = boardsProvider.workspace.snapshot.schemaVersion >= 2;
     if (_selectedTypeId != null &&
         !typeOptions.any((type) => type.id == _selectedTypeId)) {
       _selectedTypeId = null;
