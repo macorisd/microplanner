@@ -172,12 +172,17 @@ user's eight survey answers and full-plan implementation approval that day.
 - Every day header uses the same fixed gray surface, including today. Do not
   offer highlighted-day customization. Keep today's date/icon/border marker.
   Source: user refinement of PR #27, 2026-12-11.
-- Week changes have a short transition. On Android the selected week's content
-  follows the horizontal finger movement and settles on release or cancellation;
-  render only the selected week, without neighboring-week previews. Keep row
-  dragging, drawer gestures and reduced motion working. Android's Today action
+- Keep weekly day headers compact to leave more room for their items. Reduce
+  their normal height while allowing labels to grow with enlarged text; retain
+  the day, date, today marker and Add action. Source: PR #27 follow-up, 2026-12-11.
+- Week navigation is a continuous horizontal pager. On Android the current and
+  destination weeks follow the finger together: reveal the destination's day
+  panels during the gesture, with no replacement, fade or reset at release.
+  Reversing direction and settling must remain continuous. This supersedes the
+  earlier instruction to hide neighboring-week previews. Keep row dragging,
+  drawer gestures and reduced motion working. Android's Today action
   always shares a row with the week selector; Refresh belongs in the app bar.
-  Source: user refinement of PR #27, 2026-12-11.
+  Source: explicit correction of PR #27, 2026-12-11.
 
 - A board-backed weekly row shows the board's icon immediately left of its
   title. Both default to the board color. The user can customize the title's
