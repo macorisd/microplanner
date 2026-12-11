@@ -151,10 +151,12 @@ plan choices (for example, restoring each board's column instead of Upcoming).
 
 Source: [approved 0.11.0 plan](../plans/plan-20261102T143728008Z-version0.11.0.md).
 
-- Weekly Plan is a Coming Soon destination before collapsible Boards. Profile
-  contains only Google photo/name/email, Settings and Sign out. Settings contains
-  Customization > Boards > Default lists of task types, Notifications and
-  Account. Notifications and Account are siblings of Customization.
+- Weekly Plan occupies the destination before collapsible Boards. Through 0.13.0
+  it shows Coming Soon; the requested weekly-planning feature replaces that
+  placeholder under the contract below. Profile contains only Google
+  photo/name/email, Settings and Sign out. Settings contains Customization >
+  Boards > Default lists of task types, Notifications and Account. The requested
+  Weekly Planner settings page is another sibling of Customization.
 - Back and Escape unwind Settings one level at a time, then Profile, then the
   previous board. Sidebar navigation must not leave stale back-history entries.
 - Boards and task types share the icon catalog; boards and subjects share the
@@ -216,6 +218,66 @@ Source: [approved 0.11.0 plan](../plans/plan-20261102T143728008Z-version0.11.0.m
 - The five editable initial lists are Academic tasks, Software development, Work,
   Personal life and Creative projects. Editing/deleting a default never changes
   boards that previously copied it. Preserve the unassigned No type choice.
+
+## Weekly planning
+
+Source: explicit user requirements on 2026-12-11, captured in the
+[0.14.0 plan](../plans/plan-20261211T154622028Z-version0.14.0.md). These are the
+requested product contract, not a claim that implementation is complete. The
+plan retains the eight answered decisions and full-plan approval evidence.
+
+- A planned day expresses intent to work on an item that day, with manual order.
+  Planning dates are independent of task deadlines. Moving an item between days
+  or weeks must not change its deadline or create a deadline notification.
+- Items can reference an existing board task or exist independently of boards.
+  Standalone content has name, description and priority, with completion and
+  weekly text color; it does not acquire all board-task properties.
+- Support dragging to reorder within a day and move to other days or weeks.
+  Multiple planned appearances of a board task must be possible. Also provide
+  Move to date in the lightweight editor: move the selected appearance to the
+  end of the chosen day, with linkage intact and deadline unchanged.
+- Schedule existing tasks from each day's From board picker and through Plan
+  task in the full board task editor. Preserve unsaved task drafts.
+- Clicking a planned board item opens a lightweight editor for name, color and
+  completion, plus an Edit task action to its full existing task form. Preserve
+  the shared form, focus, keyboard, draft and save/error conventions.
+- Board-task completion and uncompletion synchronize in both directions between
+  its board and linked weekly appearances. Independent copies must not acquire
+  a completion link accidentally.
+- Duplicate offers an explicit linked/independent choice. A linked duplicate
+  shares name, description, priority, text color and completion. Day, order and
+  removal belong to each appearance; removing one never removes the rest or
+  deletes its board task. An independent duplicate always becomes standalone,
+  including when copied from a board task. Copy name, description, priority,
+  completion and the current visible text color; omit board icon/reference,
+  board-only attributes and reminders. Create no new board task. Insert either
+  duplicate immediately after its source in the same day for manual repositioning.
+- Deleting a source task (including bulk completed-task deletion) or its board
+  preserves all planned appearances as standalone content. Retain the last
+  canonical name, description, priority, completion, visible color, shared group,
+  dates and order; remove the board icon/reference and explain the detachment.
+- Standalone items offer Add to board: choose a board and open its normal
+  task-creation form with existing name, description and priority prefilled.
+  Preserve the item/draft when canceled. Create exactly one board task and
+  convert the whole linked group to reference it, retaining every planned day
+  and position. Independent copies remain unchanged. Preserve completion and
+  custom text-color overrides; uncustomized text inherits the new board color.
+  Source: Q07 survey answer on 2026-12-11.
+- Settings > Weekly Planner includes Week starts on (Monday; any weekday),
+  Highlight days (Saturday/Sunday; any set or none), Show completed items (on),
+  Show week numbers (off; ISO), Default item priority (Medium; Low/Medium/High)
+  and On opening Weekly Plan (current week, with last viewed week as an option).
+  Sync these preference values with the account; keep viewed date/position,
+  focused day and scroll per account/device. Visibility filtering preserves
+  manual order and records. Default priority affects only new standalone items.
+  Changing week start never moves saved dates. Preserve Settings navigation and
+  account isolation. Source: seven survey answers on 2026-12-11.
+  Returning from a nested editor preserves the active week/focus/scroll; it does
+  not reapply the opening-week preference.
+- Back and Escape leave an expanded day before leaving the weekly overview,
+  including when keyboard focus remains in the sidebar.
+- This first version establishes the weekly-planning foundation. PDF export is
+  future work, not an implicit part of the current request.
 
 ## Account deletion
 

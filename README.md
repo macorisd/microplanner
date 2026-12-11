@@ -6,6 +6,13 @@ microplanner is a small planner for Windows and Android. Keep tasks in separate
 boards, organize them by subject, and see what is upcoming, late or completed.
 Sign in with Google to keep your work in sync between your computer and phone.
 
+Plan what you want to do each day in Weekly Plan, with linked board tasks or
+simple independent items. Drag items to reorder them or move them between days
+and weeks. Linked appearances share their content and completion; duplicate
+without linking to make an independent copy. Planning never changes a deadline.
+Settings > Weekly Planner controls the first weekday, highlighted days, completed
+items, ISO week numbers, initial priority and which week opens.
+
 The interface stays simple, with soft colors and small animations. Each Google
 account has its own workspace. When you are offline, you can still read the last
 saved copy; editing resumes when you reconnect.
@@ -96,6 +103,7 @@ Android downloads appear in Releases after publication.
 <!-- release-history:start -->
 | Version | Changes |
 | --- | --- |
+| 0.14.0 (unreleased) | <ul><li>Plan weeks with linked board tasks, standalone items, duplication and drag-and-drop scheduling.</li><li>Configure your weekly view in Settings > Weekly Planner.</li></ul> |
 | [0.13.0](https://github.com/macorisd/microplanner/releases/tag/v0.13.0) | Permanently delete your microplanner account from Settings > Account. |
 | [0.12.0](https://github.com/macorisd/microplanner/releases/tag/v0.12.0) | <ul><li>Receive Android and Windows task deadline reminders, with timing, quiet hours, privacy and device controls in Settings > Notifications.</li><li>Keep reminders up to date with lightweight background sync on Android and Windows.</li></ul> |
 | [0.11.8](https://github.com/macorisd/microplanner/releases/tag/v0.11.8) | <ul><li>Use the microplanner app artwork and README tagline on the sign-in screen.</li></ul> |

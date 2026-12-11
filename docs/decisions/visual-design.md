@@ -161,6 +161,26 @@ user refinements (initial consolidation 2026-11-02; audited against
   keep showing the selected subject, task type, deadline, time and priority.
   Synchronization feedback must not replace or hide task metadata.
 
+## Weekly planning rows
+
+Source: explicit user requirements on 2026-12-11, captured in the
+[0.14.0 plan](../plans/plan-20261211T154622028Z-version0.14.0.md), refined by the
+user's eight survey answers and full-plan implementation approval that day.
+
+- Android shows days in a two-column portrait grid. Wide Windows uses seven
+  day columns and adapts to a grid when narrow. Both support expanding a day.
+
+- A board-backed weekly row shows the board's icon immediately left of its
+  title. Both default to the board color. The user can customize the title's
+  color; the icon always retains the board color.
+- A standalone weekly row has no board icon and defaults to black text. Its
+  text color can also be customized. Weekly text-color choice does not change
+  the approved board/subject preset palette or unrelated board card styling.
+- Take Weeklo's lightweight, readable weekly-planning interaction as a reference
+  while retaining microplanner's shared colors, components and form conventions.
+  Do not treat Weeklo's other settings, rich text or visual effects as approved
+  additions. The plan retains question history and remaining proposals.
+
 ## Platform appearance and motion
 
 - Android uses portrait orientation only, including startup, editors and pickers;
