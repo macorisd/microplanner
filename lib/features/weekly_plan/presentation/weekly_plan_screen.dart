@@ -413,7 +413,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
                                       ),
                                       if (preferences.showWeekNumbers)
                                         Text(
-                                          'ISO week ${PlanDate.isoWeek(start)}',
+                                          PlanDate.isoLabel(start),
                                           style: const TextStyle(fontSize: 11),
                                         ),
                                     ],

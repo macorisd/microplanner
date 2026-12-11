@@ -254,6 +254,10 @@ void main() {
       await tester.ensureVisible(find.text('Add to board'));
       await tester.tap(find.text('Add to board'));
       await tester.pumpAndSettle();
+      expect(
+        find.text('Creates one task for all 2 linked appearances.'),
+        findsOneWidget,
+      );
       await tester.tap(find.text('Destination'));
       await tester.pumpAndSettle();
       expect(find.text('Create task'), findsOneWidget);

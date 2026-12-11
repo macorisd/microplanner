@@ -29,6 +29,14 @@ abstract final class PlanDate {
     final first = DateTime.utc(thursday.year, 1, 4);
     return 1 + thursday.difference(add(first, 4 - first.weekday)).inDays ~/ 7;
   }
+
+  static String isoLabel(DateTime start) {
+    String week(DateTime date) =>
+        '${add(date, 4 - date.weekday).year}-W${isoWeek(date).toString().padLeft(2, '0')}';
+    final first = week(start);
+    final last = week(add(start, 6));
+    return 'ISO $first${first == last ? '' : ' / $last'}';
+  }
 }
 
 const _unset = Object();

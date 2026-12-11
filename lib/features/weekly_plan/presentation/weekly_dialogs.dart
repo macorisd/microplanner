@@ -68,15 +68,27 @@ Future<void> planTaskFromEditor(BuildContext context, Task draft) async {
   }
 }
 
-Future<String?> chooseWeeklyBoard(BuildContext context) =>
-    showMotionDialog<String>(
-      context: context,
-      builder: (context) {
-        final workspace = context.watch<WorkspaceController>();
-        final data = workspace.outbox?.projected ?? workspace.snapshot;
-        return FormDialog(
-          title: const Text('Choose a board'),
-          content: ConstrainedBox(
+Future<String?> chooseWeeklyBoard(
+  BuildContext context, {
+  required int appearances,
+}) => showMotionDialog<String>(
+  context: context,
+  builder: (context) {
+    final workspace = context.watch<WorkspaceController>();
+    final data = workspace.outbox?.projected ?? workspace.snapshot;
+    return FormDialog(
+      title: const Text('Choose a board'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            appearances > 1
+                ? 'Creates one task for all $appearances linked appearances.'
+                : 'Your planned item will be linked to the new task.',
+          ),
+          const SizedBox(height: 12),
+          ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 320),
             child: ListView(
               shrinkWrap: true,
@@ -94,16 +106,18 @@ Future<String?> chooseWeeklyBoard(BuildContext context) =>
               ],
             ),
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
-              child: const Text('Cancel'),
-            ),
-          ],
-        );
-      },
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
+          child: const Text('Cancel'),
+        ),
+      ],
     );
+  },
+);
 
 class WeeklyTaskPicker extends StatefulWidget {
   const WeeklyTaskPicker({super.key});
@@ -440,7 +454,12 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
   Future<void> _addToBoard() async {
     var accepted = false;
     await pickOnce(() async {
-      final boardId = await chooseWeeklyBoard(context);
+      final boardId = await chooseWeeklyBoard(
+        context,
+        appearances: _actions.data.weeklyPlacements
+            .where((p) => p.itemId == _initial.id)
+            .length,
+      );
       if (boardId == null || !mounted) return;
       final newTask = Task.create(
         id: const Uuid().v4(),
