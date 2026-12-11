@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'workspace_snapshot.dart';
+import '../../features/weekly_plan/data/weekly_plan.dart';
 
 /// Keep these limits aligned with server/src/domain.ts.
 class WorkspaceLimits {
@@ -12,6 +13,8 @@ class WorkspaceLimits {
   static const boards = 300;
   static const subjects = 3000;
   static const tasks = 10000;
+  static const weeklyItems = 10000;
+  static const weeklyPlacements = 20000;
   static const bytes = 4000000;
   static final _id = RegExp(r'^[\w-]{1,150}$');
 
@@ -164,7 +167,7 @@ class WorkspaceLimits {
           board.sortOrder < 0 ||
           board.sortOrder > 9007199254740991 ||
           !validDate(board.createdAt) ||
-          (data.schemaVersion == 2 &&
+          (data.schemaVersion >= 2 &&
               (board.color < 0 ||
                   board.color > 0xffffffff ||
                   !_validIcon(board.icon)))) {
@@ -192,7 +195,7 @@ class WorkspaceLimits {
       subjectBoards[subject.id] = subject.boardId;
       final error = nameError(subject.name);
       if (error != null) return 'Subject name: $error';
-      if (data.schemaVersion == 2 &&
+      if (data.schemaVersion >= 2 &&
           subject.name.trim().length > categoryName &&
           !(previous?.subjects.any(
                 (old) => old.id == subject.id && old.name == subject.name,
@@ -201,7 +204,7 @@ class WorkspaceLimits {
         return 'Subject name: Use at most $categoryName characters.';
       }
     }
-    if (data.schemaVersion == 2) {
+    if (data.schemaVersion >= 2) {
       final counts = <String, int>{};
       final previousCounts = <String, int>{};
       for (final subject in data.subjects) {
@@ -258,20 +261,66 @@ class WorkspaceLimits {
           !boardIds.contains(task.boardId) ||
           (task.subjectId != null &&
               subjectBoards[task.subjectId] != task.boardId) ||
-          (data.schemaVersion == 2 &&
+          (data.schemaVersion >= 2 &&
               task.typeId != null &&
               typeBoards[task.typeId] != task.boardId) ||
           task.typeIndex < 0 ||
           task.typeIndex > 6 ||
           task.priorityIndex < 0 ||
           task.priorityIndex > 2 ||
-          (task.reminderMinutes != null && (task.reminderMinutes! < 0 || task.reminderMinutes! > 10080)) ||
+          (task.reminderMinutes != null &&
+              (task.reminderMinutes! < 0 || task.reminderMinutes! > 10080)) ||
           !validDate(task.deadline) ||
           !validDate(task.createdAt)) {
         return 'Invalid task data. Refresh and try again.';
       }
       final error = nameError(task.name) ?? descriptionError(task.description);
       if (error != null) return 'Task: $error';
+    }
+    if (data.weeklyItems.length > weeklyItems ||
+        data.weeklyPlacements.length > weeklyPlacements) {
+      return 'The weekly planner is full. Remove unused items before adding more.';
+    }
+    final contentIds = <String>{};
+    final linkedTasks = <String>{};
+    for (final item in data.weeklyItems) {
+      if (!_id.hasMatch(item.id) ||
+          !contentIds.add(item.id) ||
+          nameError(item.name) != null ||
+          descriptionError(item.description) != null ||
+          item.priorityIndex < 0 ||
+          item.priorityIndex > 2 ||
+          (item.textColor != null &&
+              (item.textColor! < 0xff000000 || item.textColor! > 0xffffffff)) ||
+          (item.taskId != null &&
+              (!taskIds.contains(item.taskId) ||
+                  !linkedTasks.add(item.taskId!)))) {
+        return 'Invalid weekly item. Refresh and try again.';
+      }
+    }
+    final placementIds = <String>{};
+    final positions = <String>{};
+    for (final placement in data.weeklyPlacements) {
+      try {
+        PlanDate.parse(placement.date);
+      } catch (_) {
+        return 'Invalid planned date.';
+      }
+      if (!_id.hasMatch(placement.id) ||
+          !placementIds.add(placement.id) ||
+          !contentIds.contains(placement.itemId) ||
+          placement.position < 0 ||
+          placement.position > 9007199254740991 ||
+          !positions.add('${placement.date}:${placement.position}')) {
+        return 'Invalid weekly order. Refresh and try again.';
+      }
+    }
+    final preferences = data.weeklyPreferences;
+    if (preferences.firstWeekday < 1 ||
+        preferences.firstWeekday > 7 ||
+        preferences.defaultPriorityIndex < 0 ||
+        preferences.defaultPriorityIndex > 2) {
+      return 'Invalid weekly planner preferences.';
     }
     if (utf8
             .encode(jsonEncode({...data.data, 'revision': data.revision + 1}))

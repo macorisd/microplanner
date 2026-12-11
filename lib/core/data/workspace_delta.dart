@@ -11,6 +11,9 @@ class WorkspaceDelta {
     'boardTypes',
     'typeLists',
     'notificationPreferences',
+    'weeklyItems',
+    'weeklyPlacements',
+    'weeklyPreferences',
   ];
   final List<WorkspaceDeltaItem> items;
   const WorkspaceDelta(this.items);
@@ -66,7 +69,7 @@ class WorkspaceDelta {
 
   factory WorkspaceDelta.fromJson(Map<String, dynamic> json) {
     final raw = json['items'];
-    if (raw is! List || raw.length > 21100) {
+    if (raw is! List || raw.length > 61000) {
       throw const FormatException('Invalid operation items');
     }
     final items = <WorkspaceDeltaItem>[];
@@ -96,6 +99,9 @@ class WorkspaceDelta {
   /// Returns null when rebasing would overwrite an independently changed field.
   WorkspaceSnapshot? apply(WorkspaceSnapshot current) {
     final result = current.toJson();
+    if (items.any((item) => item.kind.startsWith('weekly'))) {
+      result['schemaVersion'] = 3;
+    }
     final lists = {for (final kind in kinds) kind: _rows(result[kind])};
     final indexes = {
       for (final kind in kinds)
@@ -114,7 +120,7 @@ class WorkspaceDelta {
       if (old == null && next != null) {
         if (currentRow == null) {
           final added = Map<String, dynamic>.of(next);
-          if (current.schemaVersion == 2 &&
+          if (current.schemaVersion >= 2 &&
               item.kind == 'tasks' &&
               !added.containsKey('typeId')) {
             final board = added['boardId'] as String;
@@ -123,7 +129,7 @@ class WorkspaceDelta {
                 ? null
                 : WorkspaceSnapshot.legacyTypeId(board, legacyIndex);
           }
-          if (current.schemaVersion == 2 &&
+          if (current.schemaVersion >= 2 &&
               item.kind == 'boards' &&
               !added.containsKey('icon')) {
             added['icon'] = 'board';
@@ -146,8 +152,15 @@ class WorkspaceDelta {
         }
       } else if (old != null && next != null) {
         if (currentRow == null) return null;
+        // Conversion/detachment changes the authority for every shared field.
+        // Do not hide concurrent content edits behind a new task reference.
+        if (item.kind == 'weeklyItems' &&
+            old['taskId'] != next['taskId'] &&
+            !_equal(currentRow, old)) {
+          return null;
+        }
         final updated = Map<String, dynamic>.of(currentRow);
-        if (current.schemaVersion == 2 &&
+        if (current.schemaVersion >= 2 &&
             item.kind == 'tasks' &&
             !old.containsKey('typeId') &&
             !next.containsKey('typeId') &&
@@ -194,7 +207,8 @@ class WorkspaceDelta {
         for (final id in order[kind]!)
           if (rows.containsKey(id)) rows[id]!,
       ];
-      result[kind] = kind == 'notificationPreferences'
+      result[kind] =
+          kind == 'notificationPreferences' || kind == 'weeklyPreferences'
           ? (updatedRows.isEmpty
                 ? null
                 : (Map<String, dynamic>.of(updatedRows.first)..remove('id')))

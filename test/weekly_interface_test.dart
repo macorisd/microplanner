@@ -1,0 +1,988 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+import 'package:microplanner/core/data/workspace_controller.dart';
+import 'package:microplanner/core/theme/app_theme.dart';
+import 'package:microplanner/core/theme/app_colors.dart';
+import 'package:microplanner/core/constants/app_constants.dart';
+import 'package:microplanner/features/boards/data/models/board.dart';
+import 'package:microplanner/features/tasks/data/models/task.dart';
+import 'package:microplanner/features/boards/providers/boards_provider.dart';
+import 'package:microplanner/features/weekly_plan/data/weekly_actions.dart';
+import 'package:microplanner/features/weekly_plan/data/weekly_plan.dart';
+import 'package:microplanner/features/weekly_plan/data/weekly_view_storage.dart';
+import 'package:microplanner/features/weekly_plan/presentation/weekly_dialogs.dart';
+import 'package:microplanner/features/weekly_plan/presentation/weekly_plan_screen.dart';
+import 'package:microplanner/features/weekly_plan/presentation/weekly_settings_page.dart';
+import 'support/fakes.dart';
+
+Future<(Harness, BoardsProvider, WeeklyViewStorage)> setup(
+  WidgetTester tester,
+  Widget child, {
+  Size size = const Size(392, 820),
+  TargetPlatform platform = TargetPlatform.android,
+  double scale = 1,
+  bool reducedMotion = false,
+}) async {
+  final h = Harness();
+  await tester.runAsync(() async {
+    await h.initialize();
+    await h.login('A');
+  });
+  final boards = BoardsProvider(h.workspace);
+  final views = WeeklyViewStorage(h.storage);
+  tester.view.physicalSize = size;
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.resetPhysicalSize);
+  addTearDown(tester.view.resetDevicePixelRatio);
+  addTearDown(() {
+    boards.dispose();
+    h.dispose();
+  });
+  await tester.pumpWidget(
+    MultiProvider(
+      providers: [
+        ChangeNotifierProvider<WorkspaceController>.value(value: h.workspace),
+        ChangeNotifierProvider<BoardsProvider>.value(value: boards),
+        Provider<WeeklyViewStorage>.value(value: views),
+      ],
+      child: MaterialApp(
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        supportedLocales: const [Locale('en', 'GB')],
+        theme: ThemeData(
+          platform: platform,
+          colorScheme: AppTheme.lightColorScheme,
+          useMaterial3: true,
+        ),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(scale),
+            disableAnimations: reducedMotion,
+          ),
+          child: child!,
+        ),
+        home: Scaffold(body: child),
+      ),
+    ),
+  );
+  await tester.runAsync(settleAsync);
+  await tester.pumpAndSettle();
+  return (h, boards, views);
+}
+
+void main() {
+  testWidgets(
+    'dense rows have exact tap bounds and retain their gap and feedback geometry',
+    (tester) async {
+      final (h, _, _) = await setup(tester, const WeeklyPlanScreen());
+      final monday = PlanDate.key(PlanDate.start(DateTime.now(), 1));
+      await tester.runAsync(
+        () => h.workspace.mutate(
+          (s) => s.copyWith(
+            weeklyItems: [
+              for (var i = 0; i < 8; i++)
+                WeeklyItem(id: 'dense$i', name: 'Task $i'),
+            ],
+            weeklyPlacements: [
+              for (var i = 0; i < 8; i++)
+                WeeklyPlacement(
+                  id: 'dense-row$i',
+                  itemId: 'dense$i',
+                  date: monday,
+                  position: i,
+                ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Finder row(int i) => find.byKey(ValueKey('weekly-row:dense-row$i'));
+      final first = tester.getRect(row(0));
+      final second = tester.getRect(row(1));
+      final sixth = tester.getRect(row(5));
+      final panel = tester.getRect(find.byKey(ValueKey('panel:$monday')));
+      expect(first.height, inInclusiveRange(20, 22));
+      expect(first.bottom, second.top);
+      expect(sixth.bottom, lessThan(panel.bottom));
+      for (final (index, point) in [
+        (0, Offset(first.center.dx, first.bottom - 1)),
+        (1, Offset(second.center.dx, second.top + 1)),
+      ]) {
+        await tester.tapAt(point);
+        await tester.pumpAndSettle();
+        final name = tester.widget<TextFormField>(
+          find.byType(TextFormField).first,
+        );
+        expect(name.controller!.text, 'Task $index');
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+      }
+      final gesture = await tester.startGesture(first.center);
+      await tester.pump(const Duration(milliseconds: 600));
+      await gesture.moveTo(Offset(first.center.dx, panel.top + 15));
+      await tester.pump();
+      expect(tester.getRect(row(1)), second);
+      await gesture.moveTo(const Offset(250, 80));
+      await tester.pump();
+      final feedback = find.byKey(
+        const ValueKey('weekly-row:dense-row0:feedback'),
+      );
+      expect(tester.getSize(feedback), first.size);
+      expect(tester.getRect(row(1)), second);
+      final sourceOpacity = find.ancestor(
+        of: row(0),
+        matching: find.byType(Opacity),
+      );
+      expect(
+        sourceOpacity.evaluate().any((e) => (e.widget as Opacity).opacity == 0),
+        isTrue,
+      );
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(feedback, findsNothing);
+      expect(tester.getRect(row(0)), first);
+      expect(
+        sourceOpacity.evaluate().every(
+          (e) => (e.widget as Opacity).opacity == 1,
+        ),
+        isTrue,
+      );
+      expect(
+        h.workspace.snapshot.weeklyPlacements.every((p) => p.date == monday),
+        isTrue,
+      );
+      final order = WeeklyData.day(
+        h.workspace.snapshot,
+        monday,
+      ).map((p) => p.id).toList();
+      final returned = await tester.startGesture(first.center);
+      await tester.pump(const Duration(milliseconds: 600));
+      await returned.moveTo(const Offset(250, 80));
+      await tester.pump();
+      await returned.moveTo(first.center);
+      await tester.pump();
+      await returned.up();
+      await tester.runAsync(settleAsync);
+      await tester.pumpAndSettle();
+      expect(
+        WeeklyData.day(h.workspace.snapshot, monday).map((p) => p.id),
+        order,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'swipe and arrow transitions both settle within 220 milliseconds',
+    (tester) async {
+      await setup(tester, const WeeklyPlanScreen());
+      final pages = tester.widget<PageView>(find.byType(PageView)).controller!;
+      final initial = pages.page!;
+      await tester.tap(find.byTooltip('Next week'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(pages.page!, inExclusiveRange(initial, initial + 1));
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(pages.page, initial + 1);
+      final gesture = await tester.startGesture(const Offset(300, 400));
+      await gesture.moveBy(const Offset(-30, 0));
+      await gesture.moveBy(const Offset(-240, 0));
+      await tester.pump();
+      final before = pages.page!;
+      await gesture.up();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(pages.page!, inExclusiveRange(before, initial + 2));
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(pages.page, initial + 2);
+      expect(pages.position.isScrollingNotifier.value, isFalse);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'a held drag repeats animated weeks both ways and restores a remounted source',
+    (tester) async {
+      final (h, _, _) = await setup(tester, const WeeklyPlanScreen());
+      final monday = PlanDate.key(PlanDate.start(DateTime.now(), 1));
+      await tester.runAsync(
+        () => WeeklyActions(
+          h.workspace,
+        ).create(monday, const WeeklyItem(id: 'held', name: 'Held item')),
+      );
+      await tester.pumpAndSettle();
+      final placement = h.workspace.snapshot.weeklyPlacements.single.id;
+      final pages = tester.widget<PageView>(find.byType(PageView)).controller!;
+      final initial = pages.page!;
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Held item')),
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+      await gesture.moveTo(const Offset(382, 410));
+      Future<void> frames(int count) async {
+        for (var i = 0; i < count; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+      }
+
+      await frames(30);
+      await frames(6);
+      expect(pages.page!, inExclusiveRange(initial, initial + 1));
+      await frames(80);
+      expect(pages.page, initial + 3);
+      expect(h.workspace.snapshot.weeklyPlacements.single.date, monday);
+      await gesture.moveTo(const Offset(10, 410));
+      await frames(116);
+      expect(pages.page, initial);
+      final source = find.byKey(ValueKey('weekly-row:$placement'));
+      expect(source, findsOneWidget);
+      expect(
+        find
+            .ancestor(of: source, matching: find.byType(Opacity))
+            .evaluate()
+            .any((e) => (e.widget as Opacity).opacity == 0),
+        isTrue,
+      );
+      await gesture.moveTo(const Offset(250, 80));
+      await frames(50);
+      expect(pages.page, initial);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(
+        find
+            .ancestor(of: source, matching: find.byType(Opacity))
+            .evaluate()
+            .every((e) => (e.widget as Opacity).opacity == 1),
+        isTrue,
+      );
+      await frames(100);
+      expect(pages.page, initial);
+      expect(h.workspace.snapshot.weeklyPlacements.single.date, monday);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'neighboring weeks track the finger continuously through reversal, cancellation and release',
+    (tester) async {
+      final (h, _, _) = await setup(tester, const WeeklyPlanScreen());
+      final monday = PlanDate.start(DateTime.now(), 1);
+      await tester.runAsync(() async {
+        await WeeklyActions(h.workspace).create(
+          PlanDate.key(monday),
+          const WeeklyItem(id: 'current', name: 'Current week item'),
+        );
+        await WeeklyActions(h.workspace).create(
+          PlanDate.key(PlanDate.add(monday, 7)),
+          const WeeklyItem(id: 'following', name: 'Following week item'),
+        );
+      });
+      await tester.pumpAndSettle();
+      Finder week(int offset) => find.byKey(
+        ValueKey(
+          'weekly-week:${PlanDate.key(PlanDate.add(monday, offset * 7))}',
+        ),
+      );
+      final viewport = tester.getRect(
+        find.byKey(const ValueKey('weekly-week-pager')),
+      );
+      final gesture = await tester.startGesture(const Offset(300, 400));
+      await gesture.moveBy(const Offset(-30, 0));
+      await gesture.moveBy(const Offset(-80, 0));
+      await tester.pump();
+      expect(find.text('Current week item'), findsOneWidget);
+      expect(find.text('Following week item'), findsOneWidget);
+      final firstPosition = tester.getRect(week(1));
+      expect(
+        firstPosition.left,
+        inExclusiveRange(viewport.left, viewport.right),
+      );
+      expect(tester.getRect(week(0)).right, closeTo(firstPosition.left, .01));
+      await gesture.moveBy(const Offset(-40, 0));
+      await tester.pump();
+      expect(
+        tester.getRect(week(1)).left,
+        closeTo(firstPosition.left - 40, .01),
+      );
+      await gesture.moveBy(const Offset(40, 0));
+      await tester.pump();
+      expect(tester.getRect(week(1)).left, closeTo(firstPosition.left, .01));
+      await gesture.moveBy(const Offset(-160, 0));
+      await tester.pump();
+      await gesture.cancel();
+      await tester.pumpAndSettle();
+      expect(tester.getRect(week(0)).left, viewport.left);
+
+      final release = await tester.startGesture(const Offset(300, 400));
+      await release.moveBy(const Offset(-30, 0));
+      await release.moveBy(const Offset(-260, 0));
+      await tester.pump();
+      final beforeRelease = tester.getRect(week(1)).left;
+      expect(beforeRelease, inExclusiveRange(viewport.left, viewport.right));
+      await release.up();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(tester.getRect(week(1)).left, lessThanOrEqualTo(beforeRelease));
+      expect(
+        tester.getRect(week(0)).right,
+        closeTo(tester.getRect(week(1)).left, .01),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.getRect(week(1)).left, viewport.left);
+      await tester.tap(find.byTooltip('Previous week'));
+      await tester.tap(find.byTooltip('Next week'));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(week(1)).left, viewport.left);
+      await tester.tap(find.byTooltip('Next week'));
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.tap(find.text('Today'));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(week(0)).left, viewport.left);
+      expect(h.workspace.snapshot.weeklyPlacements.map((p) => p.date), [
+        PlanDate.key(monday),
+        PlanDate.key(PlanDate.add(monday, 7)),
+      ]);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets('week navigation respects reduced motion', (tester) async {
+    await setup(tester, const WeeklyPlanScreen(), reducedMotion: true);
+    final pages = tester.widget<PageView>(find.byType(PageView)).controller!;
+    final original = pages.page!;
+    final gesture = await tester.startGesture(const Offset(300, 400));
+    await gesture.moveBy(const Offset(-30, 0));
+    await gesture.moveBy(const Offset(-100, 0));
+    await tester.pump();
+    expect(pages.page, original);
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(pages.page, original + 1);
+    await tester.tap(find.byTooltip('Next week'));
+    await tester.pump();
+    expect(pages.page, original + 2);
+    expect(pages.position.isScrollingNotifier.value, isFalse);
+    await tester.pumpWidget(const SizedBox());
+  });
+  testWidgets(
+    'paging an expanded day keeps its weekday and Back keeps the new week',
+    (tester) async {
+      await setup(tester, const WeeklyPlanScreen());
+      final monday = PlanDate.start(DateTime.now(), 1);
+      await tester.tap(find.text('Mon').first);
+      await tester.pumpAndSettle();
+      await tester.timedDragFrom(
+        const Offset(300, 450),
+        const Offset(-280, 0),
+        const Duration(milliseconds: 350),
+      );
+      await tester.pumpAndSettle();
+      final nextMonday = PlanDate.key(PlanDate.add(monday, 7));
+      expect(find.byTooltip('Back to week'), findsOneWidget);
+      expect(
+        find.byKey(ValueKey('weekly-day-header:$nextMonday')),
+        findsOneWidget,
+      );
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Back to week'), findsNothing);
+      expect(
+        find.byKey(ValueKey('weekly-day-header:$nextMonday')),
+        findsOneWidget,
+      );
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets('each week retains its own vertical position while paging', (
+    tester,
+  ) async {
+    await setup(
+      tester,
+      const WeeklyPlanScreen(),
+      size: const Size(360, 740),
+      scale: 1.8,
+    );
+    Finder gridScroll() => find
+        .descendant(
+          of: find.byType(GridView).first,
+          matching: find.byType(Scrollable),
+        )
+        .first;
+    await tester.drag(gridScroll(), const Offset(0, -350));
+    await tester.pumpAndSettle();
+    final original = tester
+        .state<ScrollableState>(gridScroll())
+        .position
+        .pixels;
+    expect(original, greaterThan(200));
+    await tester.timedDragFrom(
+      const Offset(300, 450),
+      const Offset(-280, 0),
+      const Duration(milliseconds: 350),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.state<ScrollableState>(gridScroll()).position.pixels, 0);
+    await tester.timedDragFrom(
+      const Offset(60, 450),
+      const Offset(280, 0),
+      const Duration(milliseconds: 350),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      tester.state<ScrollableState>(gridScroll()).position.pixels,
+      original,
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('the first partial week retains a valid stored anchor', (
+    tester,
+  ) async {
+    final (h, _, views) = await setup(tester, const WeeklyPlanScreen());
+    await tester.runAsync(
+      () => h.workspace.mutate(
+        (data) => data.copyWith(
+          weeklyPreferences: data.weeklyPreferences.copyWith(firstWeekday: 7),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    tester.widget<PageView>(find.byType(PageView)).controller!.jumpToPage(1);
+    await tester.pumpAndSettle();
+    await tester.timedDragFrom(
+      const Offset(60, 400),
+      const Offset(280, 0),
+      const Duration(milliseconds: 350),
+    );
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.runAsync(settleAsync);
+    final saved = await tester.runAsync(() => views.read('A'));
+    expect(PlanDate.parse(saved!['anchor'] as String).year, 1900);
+    expect(
+      find.byKey(const ValueKey('weekly-day-header:1900-01-01')),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('a dense expanded day remains reachable with large phone text', (
+    tester,
+  ) async {
+    final (h, _, _) = await setup(
+      tester,
+      const WeeklyPlanScreen(),
+      size: const Size(360, 740),
+      scale: 1.8,
+    );
+    final monday = PlanDate.key(PlanDate.start(DateTime.now(), 1));
+    String label(int index) =>
+        index == 0 ? 'Short' : 'Dense item $index with a long title that wraps';
+    await tester.runAsync(
+      () => h.workspace.mutate(
+        (s) => s.copyWith(
+          weeklyItems: [
+            for (var index = 0; index < 40; index++)
+              WeeklyItem(id: 'dense$index', name: label(index)),
+          ],
+          weeklyPlacements: [
+            for (var index = 0; index < 40; index++)
+              WeeklyPlacement(
+                id: 'row$index',
+                itemId: 'dense$index',
+                date: monday,
+                position: index,
+              ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final shortRow = find
+        .ancestor(of: find.text('Short'), matching: find.byType(InkWell))
+        .first;
+    expect(tester.getSize(shortRow).height, inInclusiveRange(30, 42));
+    await tester.tap(find.text('Mon').first);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text(label(39)),
+      250,
+      scrollable: find.byType(Scrollable).last,
+      maxScrolls: 100,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(label(39)), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    expect(h.workspace.snapshot.weeklyPlacements.last.position, 39);
+    await tester.pumpWidget(const SizedBox());
+  });
+  testWidgets(
+    'color validation keeps geometry stable and Enter applies a valid custom color',
+    (tester) async {
+      Object? result;
+      await setup(
+        tester,
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              result = await showDialog<Object>(
+                context: context,
+                builder: (_) => const WeeklyColorPicker(
+                  color: null,
+                  defaultColor: 0xff000000,
+                ),
+              );
+            },
+            child: const Text('Open color'),
+          ),
+        ),
+        size: const Size(1000, 1000),
+        platform: TargetPlatform.windows,
+      );
+      await tester.tap(find.text('Open color'));
+      await tester.pumpAndSettle();
+      final original = tester.getRect(find.byType(Dialog));
+      final preview = tester.getRect(find.text('Your planned item'));
+      await tester.enterText(find.byType(TextField), 'AB');
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.byType(Dialog)), original);
+      expect(tester.getRect(find.text('Your planned item')), preview);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      expect(find.text('Text color'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), '123456');
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(result, (color: 0xff123456));
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+  testWidgets(
+    'Cancel in the full task editor returns to the intact weekly draft',
+    (tester) async {
+      final (h, _, _) = await setup(
+        tester,
+        const WeeklyPlanScreen(),
+        size: const Size(1000, 1000),
+        platform: TargetPlatform.windows,
+      );
+      final monday = PlanDate.key(PlanDate.start(DateTime.now(), 1));
+      await tester.runAsync(() async {
+        await h.workspace.mutate(
+          (s) => s.copyWith(
+            tasks: [
+              Task.create(
+                id: 'source',
+                name: 'Board source',
+                boardId: 'default-board',
+                deadline: DateTime(2030, 1, 1),
+                type: TaskType.unassigned,
+                priority: TaskPriority.medium,
+              ),
+            ],
+          ),
+        );
+        await WeeklyActions(h.workspace).schedule('source', monday);
+      });
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Board source'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).first, 'Mini draft');
+      await tester.tap(find.text('Edit task'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField).last).autofocus,
+        isFalse,
+      );
+      await tester.tap(find.text('Cancel').last);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField).first).controller!.text,
+        'Mini draft',
+      );
+      expect(h.workspace.snapshot.tasks.single.name, 'Board source');
+      await tester.tap(find.text('Save changes'));
+      await tester.runAsync(settleAsync);
+      await tester.pumpAndSettle();
+      expect(h.workspace.snapshot.tasks.single.name, 'Mini draft');
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'Add to board prefills the chosen board form and converts the whole group once',
+    (tester) async {
+      final (h, boards, _) = await setup(
+        tester,
+        const WeeklyPlanScreen(),
+        size: const Size(1000, 1100),
+        platform: TargetPlatform.windows,
+      );
+      final monday = PlanDate.key(PlanDate.start(DateTime.now(), 1));
+      await tester.runAsync(() async {
+        await h.workspace.mutate(
+          (s) => s.copyWith(
+            boards: [
+              ...s.boards,
+              Board.create(
+                id: 'destination',
+                name: 'Destination',
+                sortOrder: 1,
+              ),
+            ],
+          ),
+        );
+        final actions = WeeklyActions(h.workspace);
+        await actions.create(
+          monday,
+          const WeeklyItem(
+            id: 'shared',
+            name: 'Convert me',
+            description: 'Existing notes',
+            priorityIndex: 2,
+          ),
+        );
+        await actions.duplicate(actions.data.weeklyPlacements.single.id, true);
+      });
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Convert me').first);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Add to board'));
+      await tester.tap(find.text('Add to board'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Creates one task for all 2 linked appearances.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Destination'));
+      await tester.pumpAndSettle();
+      expect(find.text('Create task'), findsOneWidget);
+      expect(find.text('Existing notes'), findsWidgets);
+      await tester.tap(find.text('Cancel').last);
+      await tester.pumpAndSettle();
+      expect(h.workspace.snapshot.tasks, isEmpty);
+      expect(h.workspace.snapshot.weeklyItems.single.taskId, isNull);
+      await tester.tap(find.text('Add to board'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Destination'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Create task'));
+      await tester.runAsync(settleAsync);
+      await tester.pumpAndSettle();
+      expect(h.workspace.snapshot.tasks.single.boardId, 'destination');
+      expect(h.workspace.snapshot.tasks.single.name, 'Convert me');
+      expect(h.workspace.snapshot.tasks.single.description, 'Existing notes');
+      expect(h.workspace.snapshot.tasks.single.priorityIndex, 2);
+      expect(h.workspace.snapshot.weeklyPlacements.length, 2);
+      expect(
+        h.workspace.snapshot.weeklyItems.single.taskId,
+        h.workspace.snapshot.tasks.single.id,
+      );
+      expect(boards.currentBoardId, 'default-board');
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'a phone drag retains its item while changing to the following week',
+    (tester) async {
+      final (h, _, _) = await setup(tester, const WeeklyPlanScreen());
+      final monday = PlanDate.key(PlanDate.start(DateTime.now(), 1));
+      await tester.runAsync(
+        () => WeeklyActions(h.workspace).create(
+          monday,
+          const WeeklyItem(id: 'drag', name: 'Drag across weeks'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Drag across weeks')),
+      );
+      await tester.pump(const Duration(milliseconds: 650));
+      await gesture.moveTo(const Offset(382, 410));
+      for (var frame = 0; frame < 44; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await gesture.moveTo(const Offset(100, 210));
+      await tester.pump(const Duration(milliseconds: 100));
+      await gesture.up();
+      await tester.runAsync(settleAsync);
+      await tester.pumpAndSettle();
+      expect(
+        h.workspace.snapshot.weeklyPlacements.single.date,
+        PlanDate.key(PlanDate.add(PlanDate.parse(monday), 7)),
+      );
+      expect(h.workspace.snapshot.weeklyItems.single.name, 'Drag across weeks');
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'keyboard reordering changes visible order and retains the planning day',
+    (tester) async {
+      final (h, _, _) = await setup(
+        tester,
+        const WeeklyPlanScreen(),
+        size: const Size(1400, 900),
+        platform: TargetPlatform.windows,
+      );
+      final monday = PlanDate.key(PlanDate.start(DateTime.now(), 1));
+      await tester.runAsync(() async {
+        await WeeklyActions(
+          h.workspace,
+        ).create(monday, const WeeklyItem(id: 'first', name: 'First item'));
+        await WeeklyActions(
+          h.workspace,
+        ).create(monday, const WeeklyItem(id: 'second', name: 'Second item'));
+      });
+      await tester.pumpAndSettle();
+      Focus.of(tester.element(find.text('Second item'))).requestFocus();
+      await tester.pump();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await tester.runAsync(settleAsync);
+      await tester.pumpAndSettle();
+      expect(
+        WeeklyData.day(h.workspace.snapshot, monday).map((p) => p.itemId),
+        ['second', 'first'],
+      );
+      expect(
+        h.workspace.snapshot.weeklyPlacements.every((p) => p.date == monday),
+        isTrue,
+      );
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  for (final (platform, size, scale) in [
+    (TargetPlatform.android, const Size(392, 820), 1.0),
+    (TargetPlatform.android, const Size(360, 740), 1.8),
+    (TargetPlatform.windows, const Size(1550, 900), 1.0),
+    (TargetPlatform.windows, const Size(768, 456), 1.0),
+  ]) {
+    testWidgets(
+      '$platform weekly view is readable at $size and text scale $scale',
+      (tester) async {
+        await setup(
+          tester,
+          const WeeklyPlanScreen(),
+          size: size,
+          platform: platform,
+          scale: scale,
+        );
+        expect(find.byTooltip('Next week'), findsOneWidget);
+        expect(find.text('Today'), findsOneWidget);
+        expect(find.text('Add item'), findsNothing);
+        final previousArrowX = tester
+            .getCenter(find.byTooltip('Previous week'))
+            .dx;
+        final nextArrowX = tester.getCenter(find.byTooltip('Next week')).dx;
+        for (var index = 0; index < 7; index++) {
+          final date = PlanDate.key(
+            PlanDate.add(PlanDate.start(DateTime.now(), 1), index),
+          );
+          final header = find.byKey(ValueKey('weekly-day-header:$date'));
+          if (header.evaluate().isEmpty) {
+            await tester.scrollUntilVisible(
+              header,
+              160,
+              scrollable: find
+                  .descendant(
+                    of: find.byType(GridView).first,
+                    matching: find.byType(Scrollable),
+                  )
+                  .first,
+            );
+          }
+          expect(
+            tester.widget<Material>(header).color,
+            AppColors.surfaceVariant,
+          );
+          if (scale == 1) {
+            expect(
+              tester.getSize(header).height,
+              lessThanOrEqualTo(36),
+              reason: date,
+            );
+          }
+        }
+        if (platform == TargetPlatform.android) {
+          expect(
+            tester.getCenter(find.byKey(const ValueKey('weekly-today'))).dy,
+            closeTo(
+              tester
+                  .getCenter(find.byKey(const ValueKey('weekly-week-selector')))
+                  .dy,
+              .5,
+            ),
+          );
+        }
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.byTooltip('Next week'));
+        await tester.pumpAndSettle();
+        expect(
+          tester.getCenter(find.byTooltip('Previous week')).dx,
+          previousArrowX,
+        );
+        expect(tester.getCenter(find.byTooltip('Next week')).dx, nextArrowX);
+        expect(find.text('Add item'), findsNothing);
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.text('Today'));
+        await tester.pumpAndSettle();
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+  }
+
+  testWidgets(
+    'standalone creation and editing preserve manual completion and do not invent deadlines',
+    (tester) async {
+      final (h, _, _) = await setup(
+        tester,
+        const WeeklyPlanScreen(),
+        size: const Size(900, 1000),
+        platform: TargetPlatform.windows,
+      );
+      final date = PlanDate.key(PlanDate.start(DateTime.now(), 1));
+      final add = find.byTooltip(RegExp('Add to ')).first;
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('New item'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField).first).autofocus,
+        isTrue,
+      );
+      await tester.enterText(
+        find.byType(TextFormField).first,
+        'A planned item',
+      );
+      await tester.enterText(
+        find.byType(TextFormField).at(1),
+        'Its description',
+      );
+      await tester.tap(find.text('Create item'));
+      await tester.runAsync(settleAsync);
+      await tester.pumpAndSettle();
+      expect(h.workspace.snapshot.weeklyItems.single.name, 'A planned item');
+      expect(h.workspace.snapshot.tasks, isEmpty);
+      expect(h.workspace.snapshot.weeklyPlacements.single.date, date);
+      await tester.tap(find.text('A planned item'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField).first).autofocus,
+        isFalse,
+      );
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Save changes'),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tester.ensureVisible(find.text('Completed'));
+      await tester.tap(find.byType(Switch).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save changes'));
+      await tester.runAsync(settleAsync);
+      await tester.pumpAndSettle();
+      expect(h.workspace.snapshot.weeklyItems.single.isCompleted, isTrue);
+      expect(h.workspace.snapshot.weeklyPlacements.single.position, 0);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'day focus unwinds with Back repeatedly and does not lose the week',
+    (tester) async {
+      await setup(tester, const WeeklyPlanScreen());
+      for (var attempt = 0; attempt < 2; attempt++) {
+        await tester.tap(find.text('Mon').first);
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('Back to week'), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('Back to week'), findsNothing);
+        expect(find.text('Mon'), findsOneWidget);
+      }
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'the five settings save without moving planned dates or rewriting priority',
+    (tester) async {
+      final (h, _, _) = await setup(
+        tester,
+        const SingleChildScrollView(
+          child: Padding(
+            padding: EdgeInsets.all(16),
+            child: WeeklySettingsPage(),
+          ),
+        ),
+        size: const Size(500, 1000),
+        platform: TargetPlatform.windows,
+      );
+      final actions = WeeklyActions(h.workspace);
+      await tester.runAsync(
+        () => actions.create(
+          '2026-12-11',
+          const WeeklyItem(id: 'i', name: 'Keep', priorityIndex: 2),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Week starts on'), findsOneWidget);
+      expect(find.text('Highlight days'), findsNothing);
+      expect(find.text('Show completed items'), findsOneWidget);
+      expect(find.text('Show week numbers'), findsOneWidget);
+      expect(find.text('Default item priority'), findsOneWidget);
+      expect(find.text('On opening Weekly Plan'), findsOneWidget);
+      await tester.tap(find.byType(Switch).first);
+      await tester.runAsync(settleAsync);
+      await tester.pumpAndSettle();
+      expect(h.workspace.snapshot.weeklyPreferences.showCompleted, isFalse);
+      expect(h.workspace.snapshot.weeklyPlacements.single.date, '2026-12-11');
+      expect(h.workspace.snapshot.weeklyItems.single.priorityIndex, 2);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'Enter submits a valid new item with focus outside its text fields',
+    (tester) async {
+      final date = PlanDate.key(DateTime.now());
+      final (h, _, _) = await setup(
+        tester,
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => WeeklyItemDialog(date: date),
+            ),
+            child: const Text('Open'),
+          ),
+        ),
+        size: const Size(700, 1000),
+        platform: TargetPlatform.windows,
+      );
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextFormField).first, 'Keyboard item');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.runAsync(settleAsync);
+      await tester.pumpAndSettle();
+      expect(h.workspace.snapshot.weeklyItems.single.name, 'Keyboard item');
+      expect(find.text('New item'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+}

@@ -7,6 +7,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { Config } from './config.js';
 import { ApiError, importSchema, saveSchema } from './domain.js';
 import type { Repository } from './repository.js';
+import { workspaceForClient } from './weekly-plan.js';
 
 declare module 'fastify' {
   interface FastifyRequest { ownerId: string | null }
@@ -216,14 +217,15 @@ export async function buildApp(repo: Repository, config: Config, options: {
     }
     return { status: 'signed_out' };
   });
-  app.get('/workspace', { preHandler: authenticate }, async request => repo.workspace(request.ownerId!));
+  app.get('/workspace', { preHandler: authenticate }, async request =>
+    workspaceForClient(await repo.workspace(request.ownerId!), request.headers['x-workspace-schema'] === '3'));
   app.put('/workspace', { preHandler: authenticate }, async request => {
     const body = saveSchema.parse(request.body);
-    return repo.save(request.ownerId!, body.revision, body.operationId, body.data);
+    return workspaceForClient(await repo.save(request.ownerId!, body.revision, body.operationId, body.data), request.headers['x-workspace-schema'] === '3');
   });
   app.post('/workspace/import', { preHandler: authenticate }, async request => {
     const body = importSchema.parse(request.body);
-    return repo.save(request.ownerId!, body.revision, body.operationId, body.data, body.sourceId);
+    return workspaceForClient(await repo.save(request.ownerId!, body.revision, body.operationId, body.data, body.sourceId), request.headers['x-workspace-schema'] === '3');
   });
   return app;
 }

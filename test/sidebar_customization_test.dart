@@ -3,6 +3,7 @@ import 'dart:ui' show PointerDeviceKind;
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:http/http.dart' as http;
@@ -455,8 +456,32 @@ void main() {
       expect(find.text('Boards'), findsOneWidget);
       await tester.tap(find.text('Weekly Plan'));
       await tester.pumpAndSettle();
-      expect(find.text('Coming Soon'), findsOneWidget);
+      expect(find.text('Today'), findsOneWidget);
+      expect(find.byTooltip('Next week'), findsOneWidget);
       expect(find.text('New Task'), findsNothing);
+      await tester.tap(find.text('Mon').first);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Back to week'), findsOneWidget);
+      // Sidebar focus must not let the dashboard skip the focused-day history.
+      Focus.of(
+        tester.element(
+          find.descendant(
+            of: find.byType(Sidebar),
+            matching: find.text('Weekly Plan'),
+          ),
+        ),
+      ).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Back to week'), findsNothing);
+      expect(find.text('Today'), findsOneWidget);
+      expect(boards.page, DashboardPage.weeklyPlan);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(boards.page, DashboardPage.board);
+      await tester.tap(find.text('Weekly Plan'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('A@example.com'));
       await tester.pumpAndSettle();
       expect(find.text('Sign out'), findsOneWidget);

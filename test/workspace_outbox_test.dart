@@ -8,6 +8,8 @@ import 'package:microplanner/core/data/workspace_outbox.dart';
 import 'package:microplanner/core/data/workspace_snapshot.dart';
 import 'package:microplanner/core/data/workspace_storage.dart';
 import 'package:microplanner/features/tasks/data/models/task.dart';
+import 'package:microplanner/features/weekly_plan/data/weekly_actions.dart';
+import 'package:microplanner/features/weekly_plan/data/weekly_plan.dart';
 import 'support/fakes.dart';
 
 Task _task(String id) => Task.create(
@@ -38,6 +40,94 @@ class _Journal implements WorkspaceJournal {
 }
 
 void main() {
+  test('pending weekly order locks only its affected day', () async {
+    final base = snapshot('Board').copyWith(
+      weeklyItems: const [WeeklyItem(id: 'item', name: 'Shared')],
+      weeklyPlacements: const [
+        WeeklyPlacement(
+          id: 'one',
+          itemId: 'item',
+          date: '2030-01-01',
+          position: 0,
+        ),
+        WeeklyPlacement(
+          id: 'two',
+          itemId: 'item',
+          date: '2030-01-01',
+          position: 1,
+        ),
+        WeeklyPlacement(
+          id: 'three',
+          itemId: 'item',
+          date: '2030-01-02',
+          position: 0,
+        ),
+        WeeklyPlacement(
+          id: 'four',
+          itemId: 'item',
+          date: '2030-01-02',
+          position: 1,
+        ),
+      ],
+    );
+    final gate = Completer<WorkspaceSnapshot>();
+    final sent = <Map<String, dynamic>>[];
+    final queue = WorkspaceOutbox(
+      owner: 'A',
+      journal: _Journal(),
+      initial: base,
+      active: () => true,
+      onOffline: (_) {},
+      readCloud: () async => base,
+      onConfirmed: (_, _) async {},
+      send: (body, _) {
+        sent.add(body);
+        return sent.length == 1 ? gate.future : Future.value(_response(body));
+      },
+    );
+    await queue.restore();
+    queue.updateConfirmed(base, online: true);
+    final first = queue.enqueue(
+      WorkspaceDelta.between(
+        base,
+        WeeklyData.move(base, 'two', '2030-01-01', beforeId: 'one')!,
+      ),
+    );
+    await settleAsync();
+    final projected = queue.projected;
+    expect(
+      await queue.enqueue(
+        WorkspaceDelta.between(
+          projected,
+          WeeklyData.move(projected, 'one', '2030-01-01', beforeId: 'two')!,
+        ),
+      ),
+      isFalse,
+    );
+    final independent = queue.enqueue(
+      WorkspaceDelta.between(
+        projected,
+        WeeklyData.move(projected, 'four', '2030-01-02', beforeId: 'three')!,
+      ),
+    );
+    await settleAsync();
+    expect(
+      queue.operations.where((operation) => operation.failure == null).length,
+      2,
+    );
+    gate.complete(_response(sent.first));
+    expect(await first, isTrue);
+    expect(await independent, isTrue);
+    expect(WeeklyData.day(queue.projected, '2030-01-01').map((p) => p.id), [
+      'two',
+      'one',
+    ]);
+    expect(WeeklyData.day(queue.projected, '2030-01-02').map((p) => p.id), [
+      'four',
+      'three',
+    ]);
+    queue.dispose();
+  });
   test(
     'retry cannot overlap a newer pending action on the same task',
     () async {

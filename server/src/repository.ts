@@ -2,8 +2,9 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { MongoClient, type ClientSession, type Collection } from 'mongodb';
 import { ApiError, assertBoardNames, assertCustomizationChanges, assertUniqueNames, assertWorkspaceSize, dataSchema, type Profile, type Workspace, type WorkspaceData } from './domain.js';
 import { upgradeWorkspace } from './customization-migration.js';
+import { defaultWeeklyPreferences, upgradeWeekly } from './weekly-plan.js';
 
-type User = Profile & { _id: string; googleSub: string; revision: number; operations: string[]; workspaceSchemaVersion?: number; notificationPreferences?: WorkspaceData['notificationPreferences']; sessionWrite?: string };
+type User = Profile & { _id: string; googleSub: string; revision: number; operations: string[]; workspaceSchemaVersion?: number; notificationPreferences?: WorkspaceData['notificationPreferences']; weeklyPreferences?: WorkspaceData['weeklyPreferences']; sessionWrite?: string };
 type Session = { _id: string; ownerId: string; expiresAt: Date };
 type Owned<T> = T & { _id: string; ownerId: string };
 type OperationReceipt = {
@@ -14,7 +15,7 @@ type Challenge = {
   ownerId?: string; sessionId?: string;
 };
 type DeletionGrant = { _id: string; ownerId: string; sessionId: string; expiresAt: Date };
-const workspaceCollections = ['boards', 'subjects', 'tasks', 'boardTypes', 'typeLists'] as const;
+const workspaceCollections = ['boards', 'subjects', 'tasks', 'boardTypes', 'typeLists', 'weeklyItems', 'weeklyPlacements'] as const;
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
 
 export class Repository {
@@ -63,7 +64,7 @@ export class Repository {
     return row !== null && row.count <= max;
   }
 
-  private collection<K extends 'boards' | 'subjects' | 'tasks' | 'boardTypes' | 'typeLists'>(kind: K) {
+  private collection<K extends typeof workspaceCollections[number]>(kind: K) {
     return this.db.collection<Owned<NonNullable<WorkspaceData[K]>[number]>>(kind);
   }
 
@@ -225,8 +226,8 @@ export class Repository {
       }).toArray();
       Object.assign(result, { [kind]: rows });
     }
-    if (user.workspaceSchemaVersion === 2) {
-      result.schemaVersion = 2;
+    if ((user.workspaceSchemaVersion ?? 1) >= 2) {
+      result.schemaVersion = user.workspaceSchemaVersion === 3 ? 3 : 2;
       result.boardTypes = await this.collection('boardTypes').find({ ownerId }, {
         session, projection: { _id: 0, ownerId: 0 },
       }).toArray();
@@ -235,6 +236,16 @@ export class Repository {
       }).toArray();
       result.boardTypes.sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id));
       result.subjects.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.id.localeCompare(b.id));
+    }
+    if (user.workspaceSchemaVersion === 3) {
+      result.weeklyItems = await this.collection('weeklyItems').find({ ownerId }, {
+        session, projection: { _id: 0, ownerId: 0 },
+      }).toArray();
+      result.weeklyPlacements = await this.collection('weeklyPlacements').find({ ownerId }, {
+        session, projection: { _id: 0, ownerId: 0 },
+      }).toArray();
+      result.weeklyPlacements.sort((a, b) => a.date.localeCompare(b.date) || a.position - b.position || a.id.localeCompare(b.id));
+      result.weeklyPreferences = user.weeklyPreferences ?? { ...defaultWeeklyPreferences };
     }
     result.boards.sort((a, b) => a.sortOrder - b.sortOrder || a.createdAt.localeCompare(b.createdAt));
     assertWorkspaceSize(result);
@@ -270,18 +281,27 @@ export class Repository {
       if (user.revision !== revision) {
         throw new ApiError(409, 'revision_conflict', 'Another device changed your data. Reload and try again.');
       }
-      if (!sourceId && user.workspaceSchemaVersion === 2 && data.schemaVersion !== 2) {
+      if (!sourceId && (data.schemaVersion ?? 1) < (user.workspaceSchemaVersion ?? 1)) {
         throw new ApiError(409, 'client_upgrade_required', 'Update microplanner before editing this workspace.');
       }
       let next = data;
       if (sourceId) {
         let existing = await this.read(ownerId, session);
-        const imported = user.workspaceSchemaVersion === 2 || data.schemaVersion === 2
-          ? upgradeWorkspace(data) : data;
-        if (imported.schemaVersion === 2) existing = { ...upgradeWorkspace(existing), revision: existing.revision };
+        const weekly = user.workspaceSchemaVersion === 3 || data.schemaVersion === 3;
+        const customized = (user.workspaceSchemaVersion ?? 1) >= 2 || (data.schemaVersion ?? 1) >= 2;
+        const imported = weekly ? upgradeWeekly(data) : customized ? upgradeWorkspace(data) : data;
+        if (customized || weekly) existing = {
+          ...(weekly ? upgradeWeekly(existing) : upgradeWorkspace(existing)), revision: existing.revision,
+        };
         const boardIds = new Map(imported.boards.map(b => [b.id, randomUUID()]));
         const subjectIds = new Map(imported.subjects.map(s => [s.id, randomUUID()]));
         const typeIds = new Map((imported.boardTypes ?? []).map(t => [t.id, randomUUID()]));
+        const taskIds = new Map(imported.tasks.map(task => [task.id, randomUUID()]));
+        const weeklyIds = new Map((imported.weeklyItems ?? []).map(item => [item.id, randomUUID()]));
+        const dayEnds = new Map<string, number>();
+        for (const placement of existing.weeklyPlacements ?? []) {
+          dayEnds.set(placement.date, Math.max(dayEnds.get(placement.date) ?? -1, placement.position));
+        }
         next = {
           boards: [...existing.boards, ...imported.boards.map((b, i) => ({
             ...b, id: boardIds.get(b.id)!, sortOrder: existing.boards.length + i,
@@ -290,16 +310,29 @@ export class Repository {
             ...s, id: subjectIds.get(s.id)!, boardId: boardIds.get(s.boardId)!,
           }))],
           tasks: [...existing.tasks, ...imported.tasks.map(t => ({
-            ...t, id: randomUUID(), boardId: boardIds.get(t.boardId)!,
+            ...t, id: taskIds.get(t.id)!, boardId: boardIds.get(t.boardId)!,
             subjectId: t.subjectId === null ? null : subjectIds.get(t.subjectId)!,
-            ...(imported.schemaVersion === 2 ? { typeId: t.typeId == null ? null : typeIds.get(t.typeId)! } : {}),
+            ...((imported.schemaVersion ?? 1) >= 2 ? { typeId: t.typeId == null ? null : typeIds.get(t.typeId)! } : {}),
           }))],
-          ...(imported.schemaVersion === 2 ? {
-            schemaVersion: 2 as const,
+          ...((imported.schemaVersion ?? 1) >= 2 ? {
+            schemaVersion: imported.schemaVersion,
             boardTypes: [...(existing.boardTypes ?? []), ...(imported.boardTypes ?? []).map(t => ({
               ...t, id: typeIds.get(t.id)!, boardId: boardIds.get(t.boardId)!,
             }))],
             typeLists: existing.typeLists ?? [],
+          } : {}),
+          ...(weekly ? {
+            schemaVersion: 3 as const,
+            weeklyItems: [...(existing.weeklyItems ?? []), ...(imported.weeklyItems ?? []).map(item => ({
+              ...item, id: weeklyIds.get(item.id)!, taskId: item.taskId === null ? null : taskIds.get(item.taskId)!,
+            }))],
+            weeklyPlacements: [...(existing.weeklyPlacements ?? []),
+              ...[...(imported.weeklyPlacements ?? [])].sort((a, b) => a.position - b.position).map(placement => {
+                const position = (dayEnds.get(placement.date) ?? -1) + 1;
+                dayEnds.set(placement.date, position);
+                return { ...placement, id: randomUUID(), itemId: weeklyIds.get(placement.itemId)!, position };
+              })],
+            weeklyPreferences: existing.weeklyPreferences ?? { ...defaultWeeklyPreferences },
           } : {}),
         };
         // The receipt and all imported entities commit together or not at all.
@@ -323,7 +356,7 @@ export class Repository {
       assertBoardNames(next, previous);
       assertWorkspaceSize({ ...next, revision: revision + 1 });
       assertUniqueNames(next, previous);
-      if (next.schemaVersion === 2) {
+      if ((next.schemaVersion ?? 1) >= 2) {
         assertCustomizationChanges(next, previous, sourceId !== undefined);
       }
       // The receipt and data are committed together, so a delayed retry remains
@@ -334,8 +367,9 @@ export class Repository {
       const updated = await this.users.updateOne({ _id: ownerId, revision }, {
         $inc: { revision: 1 }, $push: { operations: { $each: [operationId], $slice: -50 } },
         $set: {
-          ...(next.schemaVersion === 2 ? { workspaceSchemaVersion: 2 } : {}),
+          ...(next.schemaVersion ? { workspaceSchemaVersion: next.schemaVersion } : {}),
           ...(next.notificationPreferences ? { notificationPreferences: next.notificationPreferences } : {}),
+          ...(next.weeklyPreferences ? { weeklyPreferences: next.weeklyPreferences } : {}),
         },
       }, { session });
       if (updated.modifiedCount !== 1) throw new ApiError(409, 'revision_conflict', 'Reload and try again.');
@@ -348,8 +382,17 @@ export class Repository {
           })), { session });
         }
       }
-      if (next.schemaVersion === 2) {
+      if ((next.schemaVersion ?? 1) >= 2) {
         for (const kind of ['boardTypes', 'typeLists'] as const) {
+          await this.collection(kind).deleteMany({ ownerId }, { session });
+          const rows = next[kind] ?? [];
+          if (rows.length) await this.db.collection<{ _id: string; ownerId: string }>(kind).insertMany(
+            rows.map(row => ({ ...row, _id: randomUUID(), ownerId })), { session },
+          );
+        }
+      }
+      if (next.schemaVersion === 3) {
+        for (const kind of ['weeklyItems', 'weeklyPlacements'] as const) {
           await this.collection(kind).deleteMany({ ownerId }, { session });
           const rows = next[kind] ?? [];
           if (rows.length) await this.db.collection<{ _id: string; ownerId: string }>(kind).insertMany(

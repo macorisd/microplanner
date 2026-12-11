@@ -30,12 +30,18 @@ class EditTaskDialog extends StatefulWidget {
   final Task task;
   final Task? draft;
   final Future<bool> Function(Task updatedTask) onSave;
+  final VoidCallback? onAccepted;
+  final Future<void> Function(Task draft)? onPlanTask;
+  final bool hasExternalChanges;
 
   const EditTaskDialog({
     super.key,
     required this.task,
     required this.onSave,
     this.draft,
+    this.onAccepted,
+    this.onPlanTask,
+    this.hasExternalChanges = false,
   });
 
   @override
@@ -61,7 +67,7 @@ class _EditTaskDialogState extends State<EditTaskDialog>
   bool get _isLoading => actionBlocked;
   bool get _canSubmit =>
       !_isLoading &&
-      _hasChanges &&
+      (_hasChanges || widget.hasExternalChanges) &&
       WorkspaceLimits.nameError(_nameController.text) == null &&
       WorkspaceLimits.descriptionError(_descriptionController.text) == null;
 
@@ -136,6 +142,7 @@ class _EditTaskDialogState extends State<EditTaskDialog>
     final saved = await submitOnce(() => widget.onSave(updatedTask));
     if (!mounted) return;
     if (saved) {
+      widget.onAccepted?.call();
       closeForm();
     }
   }
@@ -176,7 +183,7 @@ class _EditTaskDialogState extends State<EditTaskDialog>
     final short = MediaQuery.sizeOf(context).height < 420;
     final boardsProvider = context.watch<BoardsProvider>();
     final typeOptions = boardsProvider.typesForBoard(widget.task.boardId);
-    final customized = boardsProvider.workspace.snapshot.schemaVersion == 2;
+    final customized = boardsProvider.workspace.snapshot.schemaVersion >= 2;
     if (_selectedTypeId != null &&
         !typeOptions.any((type) => type.id == _selectedTypeId)) {
       _selectedTypeId = null;
@@ -355,6 +362,38 @@ class _EditTaskDialogState extends State<EditTaskDialog>
                             ),
                             const SizedBox(height: AppTheme.spacingMedium),
                             _buildPrioritySelector(),
+                            if (widget.onPlanTask != null)
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton.icon(
+                                  onPressed: _isLoading
+                                      ? null
+                                      : () => pickOnce(
+                                          () => widget.onPlanTask!(
+                                            widget.task.copyWith(
+                                              name: _nameController.text.trim(),
+                                              description:
+                                                  _descriptionController.text
+                                                      .trim()
+                                                      .isEmpty
+                                                  ? null
+                                                  : _descriptionController.text
+                                                        .trim(),
+                                              priority: _priority,
+                                              deadline: _selectedDeadline,
+                                              type: _type,
+                                              typeId: _selectedTypeId,
+                                              subjectId: _selectedSubjectId,
+                                              reminderMinutes: _reminderMinutes,
+                                            ),
+                                          ),
+                                        ),
+                                  icon: const Icon(
+                                    Icons.event_available_outlined,
+                                  ),
+                                  label: const Text('Plan task'),
+                                ),
+                              ),
 
                             // The stable status area also provides footer spacing.
                             // Actions

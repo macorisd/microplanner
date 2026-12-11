@@ -212,14 +212,35 @@ class WorkspaceOutbox extends ChangeNotifier {
     if (online) unawaited(_pump());
   }
 
+  bool _conflictsPending(WorkspaceDelta delta, {String? except}) {
+    Set<String> entities(WorkspaceDelta value) => {
+      for (final item in value.items)
+        if (item.kind == 'tasks' || item.kind.startsWith('weekly'))
+          '${item.kind}:${item.id}',
+    };
+    Set<String> days(WorkspaceDelta value) => {
+      for (final item in value.items)
+        if (item.kind == 'weeklyPlacements') ...{
+          if (item.before?['date'] case final String date) date,
+          if (item.after?['date'] case final String date) date,
+        },
+    };
+    final incoming = entities(delta);
+    final incomingDays = days(delta);
+    return _operations.any(
+      (operation) =>
+          operation.id != except &&
+          operation.failure == null &&
+          (entities(operation.delta).any(incoming.contains) ||
+              days(operation.delta).any(incomingDays.contains)),
+    );
+  }
+
   Future<bool> enqueue(WorkspaceDelta delta) {
     if (!_valid || storageError != null || delta.items.isEmpty) {
       return Future.value(false);
     }
-    final taskIds = pendingTaskIds;
-    if (delta.items.any(
-      (item) => item.kind == 'tasks' && taskIds.contains(item.id),
-    )) {
+    if (_conflictsPending(delta)) {
       return Future.value(false);
     }
     final operation = WorkspaceOperation(
@@ -274,9 +295,7 @@ class WorkspaceOutbox extends ChangeNotifier {
         operation == null ||
         operation.failure == null ||
         storageError != null ||
-        operation.delta.items.any(
-          (item) => item.kind == 'tasks' && pendingTaskIds.contains(item.id),
-        )) {
+        _conflictsPending(operation.delta, except: id)) {
       return Future.value(false);
     }
     operation.failure = null;
@@ -300,9 +319,7 @@ class WorkspaceOutbox extends ChangeNotifier {
         operation?.failure == null ||
         replacement.items.isEmpty ||
         replacement.apply(projected) == null ||
-        replacement.items.any(
-          (item) => item.kind == 'tasks' && pendingTaskIds.contains(item.id),
-        )) {
+        _conflictsPending(replacement, except: id)) {
       return Future.value(false);
     }
     operation!.delta = replacement;

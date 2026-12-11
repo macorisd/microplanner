@@ -161,6 +161,58 @@ user refinements (initial consolidation 2026-11-02; audited against
   keep showing the selected subject, task type, deadline, time and priority.
   Synchronization feedback must not replace or hide task metadata.
 
+## Weekly planning rows
+
+Source: explicit user requirements on 2026-12-11, captured in the
+[0.14.0 plan](../plans/plan-20261211T154622028Z-version0.14.0.md), refined by the
+user's eight survey answers and full-plan implementation approval that day.
+
+- Android shows days in a two-column portrait grid. Wide Windows uses seven
+  day columns and adapts to a grid when narrow. Both support expanding a day.
+- Every day header uses the same fixed gray surface, including today. Do not
+  offer highlighted-day customization. Keep today's date/icon/border marker.
+  Source: user refinement of PR #27, 2026-12-11.
+- Keep weekly day headers compact to leave more room for their items. Reduce
+  their normal height while allowing labels to grow with enlarged text; retain
+  the day, date, today marker and Add action. Source: PR #27 follow-up, 2026-12-11.
+- Empty days have blank bodies, without an Add item button or placeholder text.
+  Keep creation available through the header's + menu. The week selector reserves
+  fixed slots for both navigation arrows and centers the date between them;
+  different date-range lengths must not move either arrow. Source: explicit
+  PR #27 follow-up, 2026-12-11.
+- Weekly items use compact line-height rows rather than a 48-pixel minimum.
+  Keep padding small, allow long titles and enlarged text to grow naturally, and
+  make each row's touch area match its visible bounds without overlapping its
+  neighbors. Compare filled days against Weeklo on the physical phone. A dragged
+  item keeps its exact source width and text layout; hide its source completely
+  while preserving its space, including after navigating away and back.
+  Highlighting a destination day must not change its content bounds.
+  Source: explicit PR #27 density and drag correction, 2026-12-11.
+- Week navigation is a continuous horizontal pager. On Android the current and
+  destination weeks follow the finger together: reveal the destination's day
+  panels during the gesture, with no replacement, fade or reset at release.
+  Reversing direction and settling must remain continuous. This supersedes the
+  earlier instruction to hide neighboring-week previews. Keep row dragging,
+  drawer gestures and reduced motion working. Android's Today action
+  always shares a row with the week selector; Refresh belongs in the app bar.
+  Source: explicit correction of PR #27, 2026-12-11.
+- Arrow navigation, swipe settling and dragging across a week edge use the same
+  brief week transition. Holding a dragged item over either lateral arrow keeps
+  advancing weeks after each transition without releasing or re-entering it.
+  Stop when the item leaves the arrow, the drag ends or the date limit is reached.
+  Source: explicit PR #27 motion correction, 2026-12-11.
+
+- A board-backed weekly row shows the board's icon immediately left of its
+  title. Both default to the board color. The user can customize the title's
+  color; the icon always retains the board color.
+- A standalone weekly row has no board icon and defaults to black text. Its
+  text color can also be customized. Weekly text-color choice does not change
+  the approved board/subject preset palette or unrelated board card styling.
+- Take Weeklo's lightweight, readable weekly-planning interaction as a reference
+  while retaining microplanner's shared colors, components and form conventions.
+  Do not treat Weeklo's other settings, rich text or visual effects as approved
+  additions. The plan retains question history and remaining proposals.
+
 ## Platform appearance and motion
 
 - Android uses portrait orientation only, including startup, editors and pickers;

@@ -23,6 +23,17 @@ an app to work around a signing mismatch.
 
 ## Vercel deployment
 
+For 0.14.0, deploy the compatible weekly-planning API before saving planner data
+from updated clients. The first planner write upgrades the account to workspace
+schema 3. New clients advertise X-Workspace-Schema: 3. Earlier clients receive
+their schema-2 task/customization view, but unsafe downgrade writes return
+client_upgrade_required instead of erasing planner data. Update both normal
+installations before enabling the planner for device verification. Keep this
+API or a newer compatible version after an account upgrades; rolling back to an
+API that predates weekly planning is not supported. Placement changes do not
+change task deadlines or create extra reminders. Account erasure covers the
+weekly content, placements, synchronized preferences and local view state too.
+
 For 0.13.0, deploy the account deletion API before enabling the action. Atlas
 showed Backups OFF and no restorable snapshots for the microplanner cluster
 on 2026-11-18. Recheck Atlas and any operator-managed exports before enabling
