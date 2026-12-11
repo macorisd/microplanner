@@ -453,7 +453,6 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     final range =
         '${DateFormat('d MMM').format(start)} – ${DateFormat('d MMM y').format(PlanDate.add(start, 6))}';
     final navigation = Row(
-      mainAxisSize: MainAxisSize.min,
       children: [
         IconButton(
           tooltip: _focused == null
@@ -462,7 +461,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
           onPressed: () => _week(-1),
           icon: const Icon(Icons.chevron_left_rounded),
         ),
-        Flexible(
+        Expanded(
           child: TextButton(
             key: const ValueKey('weekly-week-selector'),
             onPressed: _jump,
@@ -540,7 +539,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
                                 'Weekly Plan',
                                 style: Theme.of(context).textTheme.titleLarge,
                               ),
-                              navigation,
+                              SizedBox(width: 360, child: navigation),
                               Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
@@ -1153,19 +1152,10 @@ class _DayPanelState extends State<_DayPanel> {
                     horizontal: 8,
                     vertical: 8,
                   ),
-                  itemCount: rows.length + 1,
+                  itemCount: rows.length + (rows.isEmpty ? 0 : 1),
                   itemBuilder: (context, index) {
                     if (index == rows.length) {
-                      return rows.isEmpty
-                          ? Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              child: TextButton.icon(
-                                onPressed: dayLocked ? null : widget.onNew,
-                                icon: const Icon(Icons.add_rounded, size: 16),
-                                label: const Text('Add item'),
-                              ),
-                            )
-                          : const SizedBox(height: 32);
+                      return const SizedBox(height: 32);
                     }
                     final placement = rows[index];
                     final item = widget.items[placement.itemId];

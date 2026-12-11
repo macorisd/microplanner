@@ -175,6 +175,11 @@ user's eight survey answers and full-plan implementation approval that day.
 - Keep weekly day headers compact to leave more room for their items. Reduce
   their normal height while allowing labels to grow with enlarged text; retain
   the day, date, today marker and Add action. Source: PR #27 follow-up, 2026-12-11.
+- Empty days have blank bodies, without an Add item button or placeholder text.
+  Keep creation available through the header's + menu. The week selector reserves
+  fixed slots for both navigation arrows and centers the date between them;
+  different date-range lengths must not move either arrow. Source: explicit
+  PR #27 follow-up, 2026-12-11.
 - Week navigation is a continuous horizontal pager. On Android the current and
   destination weeks follow the finger together: reveal the destination's day
   panels during the gesture, with no replacement, fade or reset at release.

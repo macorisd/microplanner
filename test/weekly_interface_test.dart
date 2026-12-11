@@ -583,6 +583,11 @@ void main() {
         );
         expect(find.byTooltip('Next week'), findsOneWidget);
         expect(find.text('Today'), findsOneWidget);
+        expect(find.text('Add item'), findsNothing);
+        final previousArrowX = tester
+            .getCenter(find.byTooltip('Previous week'))
+            .dx;
+        final nextArrowX = tester.getCenter(find.byTooltip('Next week')).dx;
         for (var index = 0; index < 7; index++) {
           final date = PlanDate.key(
             PlanDate.add(PlanDate.start(DateTime.now(), 1), index),
@@ -626,6 +631,12 @@ void main() {
         expect(tester.takeException(), isNull);
         await tester.tap(find.byTooltip('Next week'));
         await tester.pumpAndSettle();
+        expect(
+          tester.getCenter(find.byTooltip('Previous week')).dx,
+          previousArrowX,
+        );
+        expect(tester.getCenter(find.byTooltip('Next week')).dx, nextArrowX);
+        expect(find.text('Add item'), findsNothing);
         expect(tester.takeException(), isNull);
         await tester.tap(find.text('Today'));
         await tester.pumpAndSettle();
