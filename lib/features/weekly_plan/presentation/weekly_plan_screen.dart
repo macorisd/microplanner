@@ -26,6 +26,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
   DateTime _anchor = DateTime.now();
   String? _focused;
   String? _dragged;
+  bool _overWeekEdge = false;
   WeeklyDropAction? _hoveredAction;
   final _dragPosition = ValueNotifier<Offset?>(null);
   final _dragWeekOffset = ValueNotifier<double?>(null);
@@ -294,7 +295,10 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     _dragWeekOffset.value = null;
     _hoveredAction = null;
     if (_dragged != null) {
-      setState(() => _dragged = null);
+      setState(() {
+        _dragged = null;
+        _overWeekEdge = false;
+      });
     }
   }
 
@@ -674,6 +678,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
                   ),
                   Expanded(
                     child: _WeeklyDragActions(
+                      hidden: _overWeekEdge,
                       placementId: draggedPlacement?.id,
                       linked:
                           draggedItem?.taskId != null &&
@@ -706,11 +711,19 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
               if (_dragged != null) ...[
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: _WeekEdge(direction: -1, onWeek: _week),
+                  child: _WeekEdge(
+                    direction: -1,
+                    onWeek: _week,
+                    onHover: _edgeHover,
+                  ),
                 ),
                 Align(
                   alignment: Alignment.centerRight,
-                  child: _WeekEdge(direction: 1, onWeek: _week),
+                  child: _WeekEdge(
+                    direction: 1,
+                    onWeek: _week,
+                    onHover: _edgeHover,
+                  ),
                 ),
               ],
             ],
@@ -718,6 +731,16 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
         ),
       ),
     );
+  }
+
+  void _edgeHover(bool hovering) {
+    if (!mounted ||
+        _disposing ||
+        _dragged == null ||
+        hovering == _overWeekEdge) {
+      return;
+    }
+    setState(() => _overWeekEdge = hovering);
   }
 }
 
@@ -1104,6 +1127,7 @@ double _weekDayHeight(double available, int rows) =>
 class _WeeklyDragActions extends StatefulWidget {
   const _WeeklyDragActions({
     required this.placementId,
+    required this.hidden,
     required this.linked,
     required this.enabled,
     required this.android,
@@ -1114,6 +1138,7 @@ class _WeeklyDragActions extends StatefulWidget {
     required this.child,
   });
   final String? placementId;
+  final bool hidden;
   final bool linked, enabled, android, focused;
   final ValueNotifier<double?> dragOffset;
   final ValueChanged<WeeklyDropAction?> onHover;
@@ -1140,6 +1165,7 @@ class _WeeklyDragActionsState extends State<_WeeklyDragActions> {
   }
 
   WeeklyDropAction? _actionAt(Offset global) {
+    if (widget.hidden) return null;
     final box = context.findRenderObject() as RenderBox;
     final point = box.globalToLocal(global);
     if (!(Offset.zero & box.size).contains(point)) return null;
@@ -1235,12 +1261,14 @@ class _WeeklyDragActionsState extends State<_WeeklyDragActions> {
             builder: (_, _, _) => Stack(
               clipBehavior: Clip.hardEdge,
               children: [
-                if (widget.placementId != null && inGrid) zones,
+                if (widget.placementId != null && !widget.hidden && inGrid)
+                  zones,
                 Positioned.fill(
                   key: const ValueKey('weekly-day-pages'),
                   child: widget.child,
                 ),
-                if (widget.placementId != null && !inGrid) zones,
+                if (widget.placementId != null && !widget.hidden && !inGrid)
+                  zones,
               ],
             ),
           ),
@@ -1306,6 +1334,16 @@ class _WeekActionTarget extends StatefulWidget {
 
 class _WeekActionTargetState extends State<_WeekActionTarget> {
   OverlayEntry? _label;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.active) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && widget.active) _showLabel();
+      });
+    }
+  }
 
   void _hideLabel() {
     _label?.remove();
@@ -1420,9 +1458,14 @@ class _WeekActionTargetState extends State<_WeekActionTarget> {
 }
 
 class _WeekEdge extends StatefulWidget {
-  const _WeekEdge({required this.direction, required this.onWeek});
+  const _WeekEdge({
+    required this.direction,
+    required this.onWeek,
+    required this.onHover,
+  });
   final int direction;
   final bool Function(int) onWeek;
+  final ValueChanged<bool> onHover;
   @override
   State<_WeekEdge> createState() => _WeekEdgeState();
 }
@@ -1452,6 +1495,7 @@ class _WeekEdgeState extends State<_WeekEdge> {
     onWillAcceptWithDetails: (_) {
       if (!_hovering) {
         _hovering = true;
+        widget.onHover(true);
         _timer = Timer(const Duration(milliseconds: 450), _advance);
       }
       return true;
@@ -1459,6 +1503,7 @@ class _WeekEdgeState extends State<_WeekEdge> {
     onLeave: (_) {
       _timer?.cancel();
       _hovering = false;
+      widget.onHover(false);
     },
     builder: (context, candidates, rejected) => Container(
       width: 32,
@@ -1651,11 +1696,16 @@ class _DayPanelState extends State<_DayPanel> {
       },
       builder: (context, candidates, rejected) => Container(
         clipBehavior: Clip.antiAlias,
-        foregroundDecoration: candidates.isEmpty
+        foregroundDecoration: candidates.isEmpty && !today
             ? null
             : BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.primary, width: 2),
+                border: Border.all(
+                  color: candidates.isNotEmpty
+                      ? AppColors.primary
+                      : AppColors.primary.withValues(alpha: 0.55),
+                  width: candidates.isNotEmpty ? 2 : 1,
+                ),
               ),
         decoration: BoxDecoration(
           color: AppColors.surface,
@@ -1664,7 +1714,7 @@ class _DayPanelState extends State<_DayPanel> {
             color: candidates.isNotEmpty
                 ? AppColors.primary
                 : today
-                ? AppColors.primary.withValues(alpha: 0.55)
+                ? Colors.transparent
                 : AppColors.divider,
             width: 1,
           ),

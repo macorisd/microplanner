@@ -192,11 +192,7 @@ void main() {
             await tester.pump(const Duration(milliseconds: 16));
             expect(
               find.byKey(const ValueKey('weekly-action-zones')),
-              findsOneWidget,
-            );
-            expect(
-              tester.getRect(find.byKey(const ValueKey('weekly-action-zones'))),
-              zoneBounds,
+              findsNothing,
             );
           }
           expect(pages.page, direction == 1 ? initialPage + 1 : initialPage);
@@ -204,6 +200,11 @@ void main() {
         await gesture.moveTo(duplicate.center);
         await tester.pump();
         await gesture.moveBy(const Offset(1, 0));
+        await tester.pump();
+        expect(
+          tester.getRect(find.byKey(const ValueKey('weekly-action-zones'))),
+          zoneBounds,
+        );
         await tester.pump();
         expect(find.text('Duplicate'), findsOneWidget);
         expect(find.text('Duplicate item'), findsNothing);
@@ -582,12 +583,16 @@ void main() {
         findsNothing,
       );
       await gesture.moveTo(const Offset(382, 410));
-      Future<void> frames(int count, {bool held = true}) async {
+      Future<void> frames(
+        int count, {
+        bool held = true,
+        bool overEdge = true,
+      }) async {
         for (var i = 0; i < count; i++) {
           await tester.pump(const Duration(milliseconds: 16));
           if (held) {
-            expect(actions, findsOneWidget);
-            expect(tester.getRect(actions), actionBounds);
+            expect(actions, overEdge ? findsNothing : findsOneWidget);
+            if (!overEdge) expect(tester.getRect(actions), actionBounds);
           }
         }
       }
@@ -611,7 +616,7 @@ void main() {
         isTrue,
       );
       await gesture.moveTo(const Offset(250, 80));
-      await frames(50);
+      await frames(50, overEdge: false);
       expect(pages.page, initial);
       await gesture.up();
       await tester.pumpAndSettle();
@@ -841,13 +846,14 @@ void main() {
       await gesture.moveTo(const Offset(382, 250));
       for (var frame = 0; frame < 45; frame++) {
         await tester.pump(const Duration(milliseconds: 16));
-        expect(
-          tester.getRect(find.byKey(const ValueKey('weekly-action-zones'))),
-          bounds,
-        );
+        expect(find.byKey(const ValueKey('weekly-action-zones')), findsNothing);
       }
       await gesture.moveTo(const Offset(250, 250));
       await tester.pump();
+      expect(
+        tester.getRect(find.byKey(const ValueKey('weekly-action-zones'))),
+        bounds,
+      );
       expect(tester.widget<GridView>(grid(next)).controller!.offset, 0);
       await gesture.cancel();
       await tester.pumpAndSettle();

@@ -254,8 +254,8 @@ plan retains the eight answered decisions and full-plan approval evidence.
   confirmation; Duplicate opens its linked/independent chooser; Add to board opens
   the board chooser and prefilled creation form, Edit task its normal task editor,
   and Move to date its existing date picker. Canceling keeps the source unchanged.
-  Zones remain available from pickup until release/cancel, without requiring
-  movement, and stay stationary while week cards navigate over their background.
+  Zones appear from pickup without requiring movement. Hide them while the item
+  is over either week-navigation edge arrow and restore them when it leaves.
   The user deferred an additional keyboard/screen-reader alternative for these
   four actions in this iteration (Q10, 2026-12-13); retain existing accessibility
   and keyboard behavior elsewhere. Preserve shared form and save/error conventions.

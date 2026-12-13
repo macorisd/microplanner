@@ -218,8 +218,11 @@ user's eight survey answers and full-plan implementation approval that day.
   no usable eighth slot exists, including seven-column Windows and expanded days.
   Reveal the relevant action name while hovering and act only on a valid release.
   Showing targets must not resize days or shift the retained source gap.
-  Keep the zones fixed behind the day cards during week navigation; only the
-  cards slide between weeks. Do not duplicate or translate the zones with pages.
+  Hide the zones while the held item is over either week-navigation edge arrow,
+  including repeated navigation, and show them again as soon as it leaves the
+  arrow. This supersedes displaying a stationary grid during edge navigation.
+  Today's rounded perimeter must paint continuously above its gray header,
+  including both upper corners, on Windows and Android.
   Duplicate and Choose a board use a compact content-to-Cancel gap while retaining
   normal footer bottom/right padding. Source: PR #27 follow-up, Q09 and the user's
   immediate-pickup/static-background correction, 2026-12-13.
