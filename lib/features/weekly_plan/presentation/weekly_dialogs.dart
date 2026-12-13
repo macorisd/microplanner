@@ -522,6 +522,13 @@ class _WeeklyColorPickerState extends State<WeeklyColorPicker> {
           Align(
             alignment: Alignment.centerLeft,
             child: ChoiceChip(
+              showCheckmark: false,
+              backgroundColor: AppColors.surface,
+              selectedColor: AppColors.primaryLight,
+              labelStyle: const TextStyle(color: AppColors.textPrimary),
+              side: BorderSide(
+                color: _color == null ? AppColors.primary : AppColors.divider,
+              ),
               avatar: Container(
                 key: const ValueKey('weekly-default-color-swatch'),
                 width: 18,

@@ -26,6 +26,11 @@ user refinements (initial consolidation 2026-11-02; audited against
 - Use the shared spacing scale (4/8/16/24/32 logical pixels) and radius tokens
   (8/12/16/20/24). Match neighboring controls in size, alignment and emphasis.
   Keep the soft, minimal, rounded style and readable contrast in every state.
+- Preserve visual quality after every UI change: review contrast, alignment,
+  spacing, proportions and visual balance in the complete component and its
+  relevant states. A technically working control is not sufficient. Avoid
+  overlapping indicators that obscure content or make a small control look busy.
+  Source: explicit user correction and screenshot, 2026-12-13.
 - New settings, account views and controls must follow the same visual language
   as the existing task forms/sidebar. A new feature is not a separate redesign.
 - Cancel actions are red consistently. Destructive actions and confirmations must
@@ -245,6 +250,8 @@ user's eight survey answers and full-plan implementation approval that day.
   always renders in black, independently of the selected/inherited row color.
   Show the resolved default color as a swatch on Default color; omit the separate
   Your planned item preview below the palette.
+  Keep that swatch unobscured in every state; indicate selection with the chip's
+  background and outline rather than a checkmark over the color sample.
   Preserve existing saved colors until the user deliberately changes them.
   Source: explicit PR #27 refinement, 2026-12-13.
 - Take Weeklo's lightweight, readable weekly-planning interaction as a reference
