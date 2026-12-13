@@ -74,6 +74,66 @@ Future<(Harness, BoardsProvider, WeeklyViewStorage)> setup(
 
 void main() {
   testWidgets(
+    'long weekly names keep two-line previews and complete editor data',
+    (tester) async {
+      final (h, _, _) = await setup(tester, const WeeklyPlanScreen());
+      final monday = PlanDate.key(PlanDate.start(DateTime.now(), 1));
+      const name =
+          'Renew a membership and visit the shop to buy presents for the whole family';
+      await tester.runAsync(
+        () => WeeklyActions(
+          h.workspace,
+        ).create(monday, const WeeklyItem(id: 'long-preview', name: name)),
+      );
+      await tester.pumpAndSettle();
+      final placement = h.workspace.snapshot.weeklyPlacements.single.id;
+      Finder row() => find.byKey(ValueKey('weekly-row:$placement'));
+      final header = tester.getRect(
+        find.byKey(ValueKey('weekly-day-header:$monday')),
+      );
+      final original = tester.getRect(row());
+      expect(original.top - header.bottom, closeTo(8, .01));
+      final preview = tester.widget<Text>(find.text(name));
+      expect(preview.maxLines, 2);
+      expect(preview.overflow, TextOverflow.ellipsis);
+      expect(original.height, lessThan(40));
+      final gesture = await tester.startGesture(original.center);
+      await tester.pump(const Duration(milliseconds: 600));
+      await gesture.moveTo(const Offset(250, 80));
+      await tester.pump();
+      final feedback = find.byKey(ValueKey('weekly-row:$placement:feedback'));
+      expect(tester.getSize(feedback), original.size);
+      expect(
+        tester
+            .widget<Text>(
+              find.descendant(of: feedback, matching: find.text(name)),
+            )
+            .maxLines,
+        2,
+      );
+      await gesture.up();
+      await tester.pumpAndSettle();
+      await tester.tap(row());
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<TextFormField>(find.byType(TextFormField).first)
+            .controller!
+            .text,
+        name,
+      );
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Mon').first);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(find.text(name)).maxLines, 2);
+      expect(h.workspace.snapshot.weeklyItems.single.name, name);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
     'dense rows have exact tap bounds and retain their gap and feedback geometry',
     (tester) async {
       final (h, _, _) = await setup(tester, const WeeklyPlanScreen());
@@ -777,12 +837,11 @@ void main() {
           scale: scale,
         );
         expect(find.byTooltip('Next week'), findsOneWidget);
-        expect(find.text('Today'), findsOneWidget);
+        expect(find.text('Today'), findsNothing);
         expect(find.text('Add item'), findsNothing);
-        final previousArrowX = tester
-            .getCenter(find.byTooltip('Previous week'))
-            .dx;
-        final nextArrowX = tester.getCenter(find.byTooltip('Next week')).dx;
+        final navigation = find.byKey(const ValueKey('weekly-week-navigation'));
+        final initialWidth = tester.getSize(navigation).width;
+        expect(tester.getCenter(navigation).dx, size.width / 2);
         for (var index = 0; index < 7; index++) {
           final date = PlanDate.key(
             PlanDate.add(PlanDate.start(DateTime.now(), 1), index),
@@ -812,18 +871,19 @@ void main() {
             );
           }
         }
-        if (platform == TargetPlatform.android) {
-          expect(
-            tester.getCenter(find.byKey(const ValueKey('weekly-today'))).dy,
-            closeTo(
-              tester
-                  .getCenter(find.byKey(const ValueKey('weekly-week-selector')))
-                  .dy,
-              .5,
-            ),
-          );
-        }
         expect(tester.takeException(), isNull);
+        await tester.tap(find.byTooltip('Next week'));
+        await tester.pumpAndSettle();
+        final today = tester.getRect(
+          find.byKey(const ValueKey('weekly-today')),
+        );
+        expect(today.right, lessThan(tester.getRect(navigation).left));
+        expect(today.center.dy, closeTo(tester.getCenter(navigation).dy, .5));
+        expect(tester.getSize(navigation).width, initialWidth);
+        final previousArrowX = tester
+            .getCenter(find.byTooltip('Previous week'))
+            .dx;
+        final nextArrowX = tester.getCenter(find.byTooltip('Next week')).dx;
         await tester.tap(find.byTooltip('Next week'));
         await tester.pumpAndSettle();
         expect(
@@ -835,6 +895,17 @@ void main() {
         expect(tester.takeException(), isNull);
         await tester.tap(find.text('Today'));
         await tester.pumpAndSettle();
+        expect(find.text('Today'), findsNothing);
+        expect(tester.getCenter(navigation).dx, size.width / 2);
+        expect(tester.getSize(navigation).width, initialWidth);
+        await tester.tap(find.byTooltip('Previous week'));
+        await tester.pumpAndSettle();
+        expect(
+          tester.getRect(find.byKey(const ValueKey('weekly-today'))).left,
+          greaterThan(tester.getRect(navigation).right),
+        );
+        expect(tester.getSize(navigation).width, initialWidth);
+        expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
       },
     );

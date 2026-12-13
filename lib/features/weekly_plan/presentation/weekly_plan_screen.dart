@@ -455,6 +455,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     final range =
         '${DateFormat('d MMM').format(start)} – ${DateFormat('d MMM y').format(PlanDate.add(start, 6))}';
     final navigation = Row(
+      key: const ValueKey('weekly-week-navigation'),
       children: [
         IconButton(
           tooltip: _focused == null
@@ -497,6 +498,63 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
       onPressed: _today,
       child: const Text('Today'),
     );
+    final currentWeek = PlanDate.start(
+      DateTime.now(),
+      preferences.firstWeekday,
+    );
+    final weekDirection = start.compareTo(currentWeek);
+    final direction = Directionality.of(context);
+    final todayTheme = TextButtonTheme.of(context).style;
+    double textWidth(String text, TextStyle style) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textScaler: MediaQuery.textScalerOf(context),
+        textDirection: direction,
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }
+
+    final todayWidth = math.max(
+      64.0,
+      textWidth(
+            'Today',
+            todayTheme?.textStyle?.resolve({}) ??
+                Theme.of(context).textTheme.labelLarge!,
+          ) +
+          (todayTheme?.padding?.resolve({})?.resolve(direction).horizontal ??
+              24),
+    );
+    double navigationWidth(double available) => math.min(
+      android ? available : 360,
+      math.max(0, available - todayWidth - 4),
+    );
+    Widget weekControls(double available) => Center(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (weekDirection > 0) ...[
+            SizedBox(width: todayWidth, child: todayAction),
+            const SizedBox(width: 4),
+          ],
+          SizedBox(width: navigationWidth(available), child: navigation),
+          if (weekDirection < 0) ...[
+            const SizedBox(width: 4),
+            SizedBox(width: todayWidth, child: todayAction),
+          ],
+        ],
+      ),
+    );
+    final titleStyle = Theme.of(context).textTheme.titleLarge!;
+    final title = Text('Weekly Plan', style: titleStyle);
+    final refresh = IconButton(
+      tooltip: 'Refresh cloud data',
+      onPressed: workspace.isLoading || workspace.isSaving
+          ? null
+          : workspace.refresh,
+      icon: const Icon(Icons.refresh_rounded),
+    );
     return Focus(
       autofocus: true,
       child: CallbackShortcuts(
@@ -517,48 +575,48 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Padding(
+                    key: const ValueKey('weekly-toolbar'),
                     padding: EdgeInsets.fromLTRB(
                       android ? 12 : 24,
                       12,
                       android ? 12 : 24,
                       8,
                     ),
-                    child: android
-                        ? Row(
-                            children: [
-                              Expanded(child: navigation),
-                              const SizedBox(width: 4),
-                              todayAction,
-                            ],
-                          )
-                        : Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            spacing: 8,
-                            runSpacing: 4,
-                            children: [
-                              Text(
-                                'Weekly Plan',
-                                style: Theme.of(context).textTheme.titleLarge,
-                              ),
-                              SizedBox(width: 360, child: navigation),
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  todayAction,
-                                  IconButton(
-                                    tooltip: 'Refresh cloud data',
-                                    onPressed:
-                                        workspace.isLoading ||
-                                            workspace.isSaving
-                                        ? null
-                                        : workspace.refresh,
-                                    icon: const Icon(Icons.refresh_rounded),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final width = constraints.maxWidth;
+                        if (android) return weekControls(width);
+                        final sides =
+                            math.max(
+                              textWidth('Weekly Plan', titleStyle),
+                              48.0,
+                            ) +
+                            8;
+                        final titleRow = Row(
+                          children: [
+                            Expanded(child: title),
+                            refresh,
+                          ],
+                        );
+                        if (width >=
+                            navigationWidth(width) +
+                                todayWidth +
+                                4 +
+                                sides * 2) {
+                          return Stack(
+                            alignment: Alignment.center,
+                            children: [titleRow, weekControls(width)],
+                          );
+                        }
+                        return Column(
+                          children: [
+                            titleRow,
+                            const SizedBox(height: 4),
+                            weekControls(width),
+                          ],
+                        );
+                      },
+                    ),
                   ),
                   Expanded(
                     child: _WeekPager(
@@ -1219,7 +1277,7 @@ class _DayPanelState extends State<_DayPanel> {
                   },
                   padding: const EdgeInsets.symmetric(
                     horizontal: 8,
-                    vertical: 2,
+                    vertical: 8,
                   ),
                   itemCount: rows.length + (rows.isEmpty ? 0 : 1),
                   itemBuilder: (context, index) {
@@ -1291,7 +1349,11 @@ class _DayPanelState extends State<_DayPanel> {
                                               : TextDecoration.none,
                                           decorationColor: Colors.black,
                                         ),
-                                    child: Text(item.name),
+                                    child: Text(
+                                      item.name,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 4),

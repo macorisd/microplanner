@@ -181,13 +181,23 @@ user's eight survey answers and full-plan implementation approval that day.
   different date-range lengths must not move either arrow. Source: explicit
   PR #27 follow-up, 2026-12-11.
 - Weekly items use compact line-height rows rather than a 48-pixel minimum.
-  Keep padding small, allow long titles and enlarged text to grow naturally, and
+  Keep padding small, allow enlarged text to grow within the two-line limit, and
   make each row's touch area match its visible bounds without overlapping its
   neighbors. Compare filled days against Weeklo on the physical phone. A dragged
   item keeps its exact source width and text layout; hide its source completely
   while preserving its space, including after navigating away and back.
   Highlighting a destination day must not change its content bounds.
   Source: explicit PR #27 density and drag correction, 2026-12-11.
+- Match the first item's visible top inset below the day header to its left inset.
+  Weekly titles occupy at most two lines, with an ellipsis at the end of the
+  second, including expanded days and drag feedback. Preserve complete names in
+  data, accessibility labels and editors. Source: PR #27 refinement, 2026-12-11.
+- Today appears to the right of the selector when viewing a past week and to its
+  left when viewing a future week. Hide it in the current week and center the
+  selector in the available toolbar. Preserve the selector's width in all three
+  states and keep its arrows fixed relative to it regardless of date-text length.
+  Today shares its row on both platforms; desktop title/refresh may use another
+  row when necessary. Source: explicit PR #27 refinement, 2026-12-11.
 - Week navigation is a continuous horizontal pager. On Android the current and
   destination weeks follow the finger together: reveal the destination's day
   panels during the gesture, with no replacement, fade or reset at release.

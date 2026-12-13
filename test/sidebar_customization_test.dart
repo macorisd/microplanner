@@ -456,7 +456,7 @@ void main() {
       expect(find.text('Boards'), findsOneWidget);
       await tester.tap(find.text('Weekly Plan'));
       await tester.pumpAndSettle();
-      expect(find.text('Today'), findsOneWidget);
+      expect(find.text('Today'), findsNothing);
       expect(find.byTooltip('Next week'), findsOneWidget);
       expect(find.text('New Task'), findsNothing);
       await tester.tap(find.text('Mon').first);
@@ -475,7 +475,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
       expect(find.byTooltip('Back to week'), findsNothing);
-      expect(find.text('Today'), findsOneWidget);
+      expect(find.text('Today'), findsNothing);
       expect(boards.page, DashboardPage.weeklyPlan);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
