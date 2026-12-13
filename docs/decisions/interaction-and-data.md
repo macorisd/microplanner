@@ -233,9 +233,9 @@ plan retains the eight answered decisions and full-plan approval evidence.
   Standalone content has name, description and priority, with completion and
   weekly text color; it does not acquire all board-task properties.
 - Support dragging to reorder within a day and move to other days or weeks.
-  Multiple planned appearances of a board task must be possible. Also provide
-  Move to date in the lightweight editor: move the selected appearance to the
-  end of the chosen day, with linkage intact and deadline unchanged.
+  Multiple planned appearances of a board task must be possible. Move to date
+  moves the selected appearance to the end of the chosen day, with linkage intact
+  and deadline unchanged.
 - Picking up a weekly appearance hides it completely but retains its original
   gap. Only commit its new date/order on a valid drop; returning it or dropping
   outside restores the original. The floating row retains its exact geometry.
@@ -249,8 +249,14 @@ plan retains the eight answered decisions and full-plan approval evidence.
 - Schedule existing tasks from each day's From board picker and through Plan
   task in the full board task editor. Preserve unsaved task drafts.
 - Clicking a planned board item opens a lightweight editor for name, color and
-  completion, plus an Edit task action to its full existing task form. Preserve
-  the shared form, focus, keyboard, draft and save/error conventions.
+  completion. Remove from plan, Duplicate, Add to board / Edit task and Move to
+  date belong to the drag drop zones rather than this editor. Remove opens its
+  confirmation; Duplicate opens its linked/independent chooser; Add to board opens
+  the board chooser and prefilled creation form, Edit task its normal task editor,
+  and Move to date its existing date picker. Canceling keeps the source unchanged.
+  The user deferred an additional keyboard/screen-reader alternative for these
+  four actions in this iteration (Q10, 2026-12-13); retain existing accessibility
+  and keyboard behavior elsewhere. Preserve shared form and save/error conventions.
 - Board-task completion and uncompletion synchronize in both directions between
   its board and linked weekly appearances. Independent copies must not acquire
   a completion link accidentally.

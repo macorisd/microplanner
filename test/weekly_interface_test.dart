@@ -14,6 +14,7 @@ import 'package:microplanner/features/weekly_plan/data/weekly_actions.dart';
 import 'package:microplanner/features/weekly_plan/data/weekly_plan.dart';
 import 'package:microplanner/features/weekly_plan/data/weekly_view_storage.dart';
 import 'package:microplanner/features/weekly_plan/presentation/weekly_dialogs.dart';
+import 'package:microplanner/features/weekly_plan/presentation/weekly_action_dialogs.dart';
 import 'package:microplanner/features/weekly_plan/presentation/weekly_plan_screen.dart';
 import 'package:microplanner/features/weekly_plan/presentation/weekly_settings_page.dart';
 import 'support/fakes.dart';
@@ -72,7 +73,270 @@ Future<(Harness, BoardsProvider, WeeklyViewStorage)> setup(
   return (h, boards, views);
 }
 
+Future<TestGesture> hoverWeeklyAction(
+  WidgetTester tester,
+  Finder item,
+  WeeklyDropAction action,
+) async {
+  final gesture = await tester.startGesture(tester.getCenter(item));
+  await tester.pump(const Duration(milliseconds: 600));
+  await gesture.moveBy(const Offset(20, 0));
+  await tester.pump();
+  final target = find
+      .byKey(ValueKey('weekly-drop:${action.name}'))
+      .hitTestable()
+      .first;
+  await tester.ensureVisible(target);
+  await tester.pump();
+  await gesture.moveTo(tester.getCenter(target));
+  await tester.pump();
+  await gesture.moveBy(const Offset(1, 0));
+  await tester.pump();
+  return gesture;
+}
+
+Future<void> dropWeeklyAction(
+  WidgetTester tester,
+  Finder item,
+  WeeklyDropAction action,
+) async {
+  final gesture = await hoverWeeklyAction(tester, item, action);
+  await gesture.up();
+  await tester.pumpAndSettle();
+}
+
 void main() {
+  for (final (platform, size, scale) in [
+    (TargetPlatform.android, const Size(392, 820), 1.0),
+    (TargetPlatform.android, const Size(360, 740), 1.8),
+    (TargetPlatform.windows, const Size(1550, 900), 1.0),
+    (TargetPlatform.windows, const Size(768, 456), 1.0),
+  ]) {
+    testWidgets(
+      '$platform drag actions occupy the spare cell or bottom strip at scale $scale',
+      (tester) async {
+        final (h, _, _) = await setup(
+          tester,
+          const WeeklyPlanScreen(),
+          platform: platform,
+          size: size,
+          scale: scale,
+        );
+        final monday = PlanDate.key(PlanDate.start(DateTime.now(), 1));
+        await tester.runAsync(
+          () => WeeklyActions(
+            h.workspace,
+          ).create(monday, const WeeklyItem(id: 'zones', name: 'Zone item')),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('weekly-action-zones')), findsNothing);
+        final row = find.byKey(
+          ValueKey(
+            'weekly-row:${h.workspace.snapshot.weeklyPlacements.single.id}',
+          ),
+        );
+        final before = tester.getRect(row);
+        final gesture = await tester.startGesture(before.center);
+        await tester.pump(const Duration(milliseconds: 600));
+        expect(find.byKey(const ValueKey('weekly-action-zones')), findsNothing);
+        await gesture.moveBy(const Offset(20, 0));
+        await tester.pump();
+        expect(tester.getRect(row), before);
+        if (find
+            .byKey(const ValueKey('weekly-drop:remove'))
+            .evaluate()
+            .isEmpty) {
+          await gesture.moveTo(Offset(size.width - 80, size.height - 8));
+          for (var frame = 0; frame < 40; frame++) {
+            await tester.pump(const Duration(milliseconds: 32));
+          }
+        }
+        final remove = tester.getRect(
+          find.byKey(const ValueKey('weekly-drop:remove')),
+        );
+        final duplicate = tester.getRect(
+          find.byKey(const ValueKey('weekly-drop:duplicate')),
+        );
+        final board = tester.getRect(
+          find.byKey(const ValueKey('weekly-drop:board')),
+        );
+        final move = tester.getRect(
+          find.byKey(const ValueKey('weekly-drop:move')),
+        );
+        expect(remove.center.dx, lessThan(duplicate.center.dx));
+        if (size.width < 1050 && scale == 1) {
+          expect(board.top, greaterThan(remove.bottom));
+          expect(board.left, remove.left);
+        } else {
+          expect(board.center.dy, remove.center.dy);
+          expect(move.left, greaterThan(board.right));
+        }
+        await gesture.moveTo(duplicate.center);
+        await tester.pump();
+        await gesture.moveBy(const Offset(1, 0));
+        await tester.pump();
+        expect(find.text('Duplicate'), findsOneWidget);
+        expect(find.text('Duplicate item'), findsNothing);
+        await gesture.cancel();
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('weekly-action-zones')), findsNothing);
+        expect(find.text('Duplicate'), findsNothing);
+        tester
+            .widget<GridView>(find.byType(GridView).first)
+            .controller!
+            .jumpTo(0);
+        await tester.pump();
+        expect(tester.getRect(row), before);
+        expect(h.workspace.snapshot.weeklyPlacements.length, 1);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+  }
+
+  testWidgets(
+    'drop actions duplicate in place and confirm removal of only one appearance',
+    (tester) async {
+      final (h, _, _) = await setup(tester, const WeeklyPlanScreen());
+      final date = PlanDate.key(PlanDate.start(DateTime.now(), 1));
+      final actions = WeeklyActions(h.workspace);
+      await tester.runAsync(
+        () => actions.create(
+          date,
+          const WeeklyItem(id: 'original', name: 'Original'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final original = actions.data.weeklyPlacements.single.id;
+      await dropWeeklyAction(
+        tester,
+        find.text('Original').first,
+        WeeklyDropAction.duplicate,
+      );
+      final lastOption = tester.getRect(
+        find.widgetWithText(ListTile, 'Duplicate without link'),
+      );
+      expect(
+        tester.getRect(find.widgetWithText(TextButton, 'Cancel')).top -
+            lastOption.bottom,
+        closeTo(8, .01),
+      );
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(actions.data.weeklyPlacements.length, 1);
+      await dropWeeklyAction(
+        tester,
+        find.text('Original').first,
+        WeeklyDropAction.duplicate,
+      );
+      await tester.tap(find.text('Duplicate with link'));
+      await tester.runAsync(settleAsync);
+      await tester.pumpAndSettle();
+      expect(WeeklyData.day(actions.data, date).map((p) => p.itemId), [
+        'original',
+        'original',
+      ]);
+      await dropWeeklyAction(
+        tester,
+        find.text('Original').first,
+        WeeklyDropAction.duplicate,
+      );
+      await tester.tap(find.text('Duplicate without link'));
+      await tester.runAsync(settleAsync);
+      await tester.pumpAndSettle();
+      final rows = WeeklyData.day(actions.data, date);
+      expect(rows.first.id, original);
+      expect(rows[1].itemId, isNot('original'));
+      expect(rows[2].itemId, 'original');
+      await dropWeeklyAction(
+        tester,
+        find.text('Original').first,
+        WeeklyDropAction.remove,
+      );
+      expect(find.text('Remove from plan?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(actions.data.weeklyPlacements.length, 3);
+      await dropWeeklyAction(
+        tester,
+        find.text('Original').first,
+        WeeklyDropAction.remove,
+      );
+      await tester.tap(find.text('Delete'));
+      await tester.runAsync(settleAsync);
+      await tester.pumpAndSettle();
+      expect(actions.data.weeklyPlacements.length, 2);
+      expect(
+        actions.data.weeklyPlacements.any((p) => p.id == original),
+        isFalse,
+      );
+      expect(actions.data.weeklyItems.any((i) => i.id == 'original'), isTrue);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
+    'board-task and move targets open the existing forms without changing data on cancel',
+    (tester) async {
+      final (h, _, _) = await setup(tester, const WeeklyPlanScreen());
+      final date = PlanDate.key(PlanDate.start(DateTime.now(), 1));
+      await tester.runAsync(() async {
+        await h.workspace.mutate(
+          (s) => s.copyWith(
+            tasks: [
+              Task.create(
+                id: 'source',
+                name: 'Linked source',
+                boardId: 'default-board',
+                deadline: DateTime(2030, 1, 1),
+                type: TaskType.unassigned,
+                priority: TaskPriority.medium,
+              ),
+            ],
+          ),
+        );
+        await WeeklyActions(h.workspace).schedule('source', date);
+      });
+      await tester.pumpAndSettle();
+      final gesture = await hoverWeeklyAction(
+        tester,
+        find.text('Linked source'),
+        WeeklyDropAction.board,
+      );
+      expect(find.text('Edit task'), findsOneWidget);
+      expect(find.text('Add to board'), findsNothing);
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(find.text('Edit Task'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(h.workspace.snapshot.tasks.single.name, 'Linked source');
+      await dropWeeklyAction(
+        tester,
+        find.text('Linked source'),
+        WeeklyDropAction.move,
+      );
+      expect(find.byType(CalendarDatePicker), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(h.workspace.snapshot.weeklyPlacements.single.date, date);
+      expect(h.workspace.snapshot.tasks.single.deadline, DateTime(2030, 1, 1));
+      await tester.tap(find.text('Mon').first);
+      await tester.pumpAndSettle();
+      await dropWeeklyAction(
+        tester,
+        find.text('Linked source'),
+        WeeklyDropAction.board,
+      );
+      expect(find.text('Edit Task'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
   testWidgets(
     'long weekly names keep two-line previews and complete editor data',
     (tester) async {
@@ -622,7 +886,7 @@ void main() {
     },
   );
   testWidgets(
-    'Cancel in the full task editor returns to the intact weekly draft',
+    'the minimal editor saves its own draft and omits relocated actions',
     (tester) async {
       final (h, _, _) = await setup(
         tester,
@@ -652,14 +916,16 @@ void main() {
       await tester.tap(find.text('Board source'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).first, 'Mini draft');
-      await tester.tap(find.text('Edit task'));
       await tester.pumpAndSettle();
-      expect(
-        tester.widget<TextField>(find.byType(TextField).last).autofocus,
-        isFalse,
-      );
-      await tester.tap(find.text('Cancel').last);
-      await tester.pumpAndSettle();
+      for (final label in [
+        'Edit task',
+        'Add to board',
+        'Duplicate',
+        'Move to date',
+        'Remove from plan',
+      ]) {
+        expect(find.text(label), findsNothing);
+      }
       expect(
         tester.widget<TextField>(find.byType(TextField).first).controller!.text,
         'Mini draft',
@@ -709,11 +975,11 @@ void main() {
         await actions.duplicate(actions.data.weeklyPlacements.single.id, true);
       });
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Convert me').first);
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Add to board'));
-      await tester.tap(find.text('Add to board'));
-      await tester.pumpAndSettle();
+      await dropWeeklyAction(
+        tester,
+        find.text('Convert me').first,
+        WeeklyDropAction.board,
+      );
       expect(
         find.text('Creates one task for all 2 linked appearances.'),
         findsOneWidget,
@@ -726,8 +992,11 @@ void main() {
       await tester.pumpAndSettle();
       expect(h.workspace.snapshot.tasks, isEmpty);
       expect(h.workspace.snapshot.weeklyItems.single.taskId, isNull);
-      await tester.tap(find.text('Add to board'));
-      await tester.pumpAndSettle();
+      await dropWeeklyAction(
+        tester,
+        find.text('Convert me').first,
+        WeeklyDropAction.board,
+      );
       await tester.tap(find.text('Destination'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Create task'));

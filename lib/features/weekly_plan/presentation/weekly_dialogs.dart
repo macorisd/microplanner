@@ -14,9 +14,6 @@ import '../../../core/widgets/limited_text_field.dart';
 import '../../../core/widgets/pending_action.dart';
 import '../../boards/data/board_catalog.dart';
 import '../../tasks/data/models/task.dart';
-import '../../tasks/presentation/widgets/action_confirmation_dialog.dart';
-import '../../tasks/presentation/widgets/add_task_dialog.dart';
-import '../../tasks/presentation/widgets/edit_task_dialog.dart';
 import '../../tasks/presentation/widgets/editor_panel.dart';
 import '../../tasks/presentation/widgets/expanded_description.dart';
 import '../../tasks/presentation/widgets/form_dialog.dart';
@@ -78,6 +75,7 @@ Future<String?> chooseWeeklyBoard(
     final data = workspace.outbox?.projected ?? workspace.snapshot;
     return FormDialog(
       title: const Text('Choose a board'),
+      compactFooter: true,
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -263,7 +261,7 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
   late int _priority = _initial.priorityIndex;
   late bool _completed = _initial.isCompleted;
   late int? _color = _initial.textColor;
-  late String _date = widget.date;
+  late final String _date = widget.date;
   bool get _new => widget.placementId == null;
   WeeklyItem get _edited => _initial.copyWith(
     name: _name.text.trim(),
@@ -280,8 +278,7 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
       _edited.description != _initial.description ||
       _priority != _initial.priorityIndex ||
       _completed != _initial.isCompleted ||
-      _color != _initial.textColor ||
-      _date != widget.date;
+      _color != _initial.textColor;
   bool get _valid =>
       WorkspaceLimits.nameError(_name.text) == null &&
       WorkspaceLimits.descriptionError(_description.text) == null;
@@ -315,218 +312,6 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
             ),
     );
     if (saved && mounted) closeForm();
-  }
-
-  Future<void> _move() async {
-    final date = await pickOnce(
-      () => chooseWeeklyDate(context, PlanDate.parse(_date)),
-    );
-    if (date != null && mounted) setState(() => _date = PlanDate.key(date));
-  }
-
-  Future<void> _duplicate() async {
-    final linked = await pickOnce(
-      () => showMotionDialog<bool>(
-        context: context,
-        builder: (context) => FormDialog(
-          title: const Text('Duplicate item'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (_dirty)
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 12),
-                  child: Text(
-                    'Duplicating will also save your current changes.',
-                  ),
-                ),
-              ListTile(
-                leading: const Icon(Icons.link_rounded),
-                title: const Text('Duplicate with link'),
-                subtitle: const Text(
-                  'Share content and completion. Plan each appearance separately.',
-                ),
-                onTap: () => Navigator.pop(context, true),
-              ),
-              ListTile(
-                leading: const Icon(Icons.content_copy_rounded),
-                title: const Text('Duplicate without link'),
-                subtitle: const Text(
-                  'Create an independent item without a board, keeping its content and color.',
-                ),
-                onTap: () => Navigator.pop(context, false),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
-              child: const Text('Cancel'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (linked == null || !mounted) return;
-    if (await submitOnce(
-          () => _actions.save(
-            _original,
-            _edited,
-            placementId: widget.placementId,
-            date: _date,
-            duplicateLinked: linked,
-          ),
-        ) &&
-        mounted) {
-      closeForm();
-    }
-  }
-
-  Future<void> _remove() async {
-    var accepted = false;
-    await pickOnce(
-      () => showMotionDialog<void>(
-        context: context,
-        builder: (_) => ActionConfirmationDialog(
-          title: 'Remove from plan?',
-          message:
-              'Remove this appearance? Other planned appearances and its board task will be kept.',
-          actionLabel: 'Delete',
-          pendingLabel: 'Deleting…',
-          destructive: true,
-          onConfirm: () {
-            final future = _actions.remove(widget.placementId!);
-            final operation = _actions.workspace.outbox?.operations.lastOrNull;
-            if (operation != null && operation.failure == null) {
-              _actions.workspace.outbox!
-                  .durable(operation.id)
-                  .then((value) => accepted = value);
-            }
-            return future.then((value) {
-              accepted = value;
-              return value;
-            });
-          },
-        ),
-      ),
-    );
-    if (!mounted) return;
-    if (accepted ||
-        !_actions.data.weeklyPlacements.any(
-          (p) => p.id == widget.placementId,
-        )) {
-      closeForm();
-    }
-  }
-
-  Future<void> _fullTask() async {
-    final task = _original.tasks.firstWhere((t) => t.id == _initial.taskId);
-    var accepted = false;
-    await pickOnce(
-      () => showMotionDialog<void>(
-        context: context,
-        builder: (_) => EditTaskDialog(
-          task: task,
-          draft: task.copyWith(
-            name: _edited.name,
-            description: _edited.description,
-          ),
-          hasExternalChanges:
-              _color != _initial.textColor ||
-              _completed != _initial.isCompleted ||
-              _date != widget.date,
-          onAccepted: () => accepted = true,
-          onSave: (updated) => _actions.saveTask(
-            _original,
-            updated.copyWith(isCompleted: _completed),
-            _initial.id,
-            _color,
-            placementId: widget.placementId,
-            date: _date,
-          ),
-        ),
-      ),
-    );
-    if (accepted && mounted) closeForm();
-  }
-
-  Future<void> _addToBoard() async {
-    var accepted = false;
-    await pickOnce(() async {
-      final boardId = await chooseWeeklyBoard(
-        context,
-        appearances: _actions.data.weeklyPlacements
-            .where((p) => p.itemId == _initial.id)
-            .length,
-      );
-      if (boardId == null || !mounted) return;
-      final newTask = Task.create(
-        id: const Uuid().v4(),
-        name: _edited.name,
-        description: _edited.description,
-        boardId: boardId,
-        deadline: DateTime.now().add(const Duration(days: 1)),
-        type: TaskType.unassigned,
-        priority: TaskPriority.values[_priority],
-      );
-      await showMotionDialog<void>(
-        context: context,
-        builder: (_) => AddTaskDialog(
-          draft: newTask,
-          onCreated: () => accepted = true,
-          onSave:
-              ({
-                required name,
-                required deadline,
-                required type,
-                required priority,
-                subjectId,
-                description,
-              }) => _actions.convert(
-                _original,
-                _edited,
-                newTask.copyWith(
-                  name: name,
-                  deadline: deadline,
-                  type: type,
-                  priority: priority,
-                  subjectId: subjectId,
-                  description: description,
-                ),
-                placementId: widget.placementId,
-                date: _date,
-              ),
-          onSaveWithType:
-              ({
-                required name,
-                required deadline,
-                required type,
-                required priority,
-                subjectId,
-                description,
-                typeId,
-                reminderMinutes,
-              }) => _actions.convert(
-                _original,
-                _edited,
-                newTask.copyWith(
-                  name: name,
-                  deadline: deadline,
-                  type: type,
-                  priority: priority,
-                  subjectId: subjectId,
-                  description: description,
-                  typeId: typeId,
-                  reminderMinutes: reminderMinutes,
-                ),
-                placementId: widget.placementId,
-                date: _date,
-              ),
-        ),
-      );
-    });
-    if (accepted && mounted) closeForm();
   }
 
   @override
@@ -698,46 +483,6 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
                         setState(() => _completed = value);
                       },
               ),
-              if (!_new) ...[
-                const Divider(),
-                Wrap(
-                  spacing: 4,
-                  runSpacing: 4,
-                  children: [
-                    TextButton.icon(
-                      onPressed: _enabled && _valid
-                          ? (_initial.taskId == null ? _addToBoard : _fullTask)
-                          : null,
-                      icon: Icon(
-                        _initial.taskId == null
-                            ? Icons.dashboard_outlined
-                            : Icons.edit_outlined,
-                      ),
-                      label: Text(
-                        _initial.taskId == null ? 'Add to board' : 'Edit task',
-                      ),
-                    ),
-                    TextButton.icon(
-                      onPressed: _enabled && _valid ? _duplicate : null,
-                      icon: const Icon(Icons.content_copy_rounded),
-                      label: const Text('Duplicate'),
-                    ),
-                    TextButton.icon(
-                      onPressed: _enabled ? _move : null,
-                      icon: const Icon(Icons.event_outlined),
-                      label: const Text('Move to date'),
-                    ),
-                    TextButton.icon(
-                      onPressed: _enabled ? _remove : null,
-                      icon: const Icon(Icons.delete_outline_rounded),
-                      label: const Text('Remove from plan'),
-                      style: TextButton.styleFrom(
-                        foregroundColor: Colors.red.shade700,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
               SaveStatus(error: submissionError),
             ],
           ),
