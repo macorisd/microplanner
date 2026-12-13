@@ -82,10 +82,7 @@ Future<TestGesture> hoverWeeklyAction(
   await tester.pump(const Duration(milliseconds: 600));
   await gesture.moveBy(const Offset(20, 0));
   await tester.pump();
-  final target = find
-      .byKey(ValueKey('weekly-drop:${action.name}'))
-      .hitTestable()
-      .first;
+  final target = find.byKey(ValueKey('weekly-drop:${action.name}')).first;
   await tester.ensureVisible(target);
   await tester.pump();
   await gesture.moveTo(tester.getCenter(target));
@@ -138,14 +135,19 @@ void main() {
         final before = tester.getRect(row);
         final gesture = await tester.startGesture(before.center);
         await tester.pump(const Duration(milliseconds: 600));
-        expect(find.byKey(const ValueKey('weekly-action-zones')), findsNothing);
-        await gesture.moveBy(const Offset(20, 0));
-        await tester.pump();
+        if (platform == TargetPlatform.windows) {
+          await gesture.moveBy(const Offset(20, 0));
+          await tester.pump();
+        }
+        expect(
+          find.byKey(const ValueKey('weekly-action-zones')),
+          findsOneWidget,
+        );
         expect(tester.getRect(row), before);
-        if (find
-            .byKey(const ValueKey('weekly-drop:remove'))
-            .evaluate()
-            .isEmpty) {
+        if (tester
+                .getCenter(find.byKey(const ValueKey('weekly-drop:remove')))
+                .dy >=
+            size.height) {
           await gesture.moveTo(Offset(size.width - 80, size.height - 8));
           for (var frame = 0; frame < 40; frame++) {
             await tester.pump(const Duration(milliseconds: 32));
@@ -170,6 +172,34 @@ void main() {
         } else {
           expect(board.center.dy, remove.center.dy);
           expect(move.left, greaterThan(board.right));
+        }
+        await gesture.moveTo(duplicate.center);
+        await tester.pump();
+        await gesture.moveBy(const Offset(1, 0));
+        await tester.pump();
+        final zoneBounds = tester.getRect(
+          find.byKey(const ValueKey('weekly-action-zones')),
+        );
+        final pages = tester
+            .widget<PageView>(find.byType(PageView))
+            .controller!;
+        final initialPage = pages.page!;
+        for (final direction in [1, -1]) {
+          await gesture.moveTo(
+            Offset(direction == 1 ? size.width - 10 : 10, size.height / 2),
+          );
+          for (var frame = 0; frame < 45; frame++) {
+            await tester.pump(const Duration(milliseconds: 16));
+            expect(
+              find.byKey(const ValueKey('weekly-action-zones')),
+              findsOneWidget,
+            );
+            expect(
+              tester.getRect(find.byKey(const ValueKey('weekly-action-zones'))),
+              zoneBounds,
+            );
+          }
+          expect(pages.page, direction == 1 ? initialPage + 1 : initialPage);
         }
         await gesture.moveTo(duplicate.center);
         await tester.pump();
@@ -545,10 +575,20 @@ void main() {
         tester.getCenter(find.text('Held item')),
       );
       await tester.pump(const Duration(milliseconds: 600));
+      final actions = find.byKey(const ValueKey('weekly-action-zones'));
+      final actionBounds = tester.getRect(actions);
+      expect(
+        find.ancestor(of: actions, matching: find.byType(PageView)),
+        findsNothing,
+      );
       await gesture.moveTo(const Offset(382, 410));
-      Future<void> frames(int count) async {
+      Future<void> frames(int count, {bool held = true}) async {
         for (var i = 0; i < count; i++) {
           await tester.pump(const Duration(milliseconds: 16));
+          if (held) {
+            expect(actions, findsOneWidget);
+            expect(tester.getRect(actions), actionBounds);
+          }
         }
       }
 
@@ -582,7 +622,8 @@ void main() {
             .every((e) => (e.widget as Opacity).opacity == 1),
         isTrue,
       );
-      await frames(100);
+      await frames(100, held: false);
+      expect(actions, findsNothing);
       expect(pages.page, initial);
       expect(h.workspace.snapshot.weeklyPlacements.single.date, monday);
       expect(tester.takeException(), isNull);
@@ -762,6 +803,64 @@ void main() {
     );
     await tester.pumpWidget(const SizedBox());
   });
+
+  testWidgets(
+    'held weeks share target alignment and restore their own scroll on cancel',
+    (tester) async {
+      final (h, _, _) = await setup(
+        tester,
+        const WeeklyPlanScreen(),
+        size: const Size(392, 500),
+      );
+      final monday = PlanDate.start(DateTime.now(), 1);
+      final next = PlanDate.add(monday, 7);
+      await tester.runAsync(
+        () => WeeklyActions(h.workspace).create(
+          PlanDate.key(monday),
+          const WeeklyItem(id: 'scroll-drag', name: 'Scroll drag'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Finder grid(DateTime week) => find.descendant(
+        of: find.byKey(ValueKey('weekly-week:${PlanDate.key(week)}')),
+        matching: find.byType(GridView),
+      );
+      await tester.tap(find.byTooltip('Next week'));
+      await tester.pumpAndSettle();
+      tester.widget<GridView>(grid(next)).controller!.jumpTo(90);
+      await tester.pump();
+      await tester.tap(find.byTooltip('Previous week'));
+      await tester.pumpAndSettle();
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Scroll drag')),
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+      final bounds = tester.getRect(
+        find.byKey(const ValueKey('weekly-action-zones')),
+      );
+      await gesture.moveTo(const Offset(382, 250));
+      for (var frame = 0; frame < 45; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        expect(
+          tester.getRect(find.byKey(const ValueKey('weekly-action-zones'))),
+          bounds,
+        );
+      }
+      await gesture.moveTo(const Offset(250, 250));
+      await tester.pump();
+      expect(tester.widget<GridView>(grid(next)).controller!.offset, 0);
+      await gesture.cancel();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('weekly-action-zones')), findsNothing);
+      expect(tester.widget<GridView>(grid(next)).controller!.offset, 90);
+      expect(
+        h.workspace.snapshot.weeklyPlacements.single.date,
+        PlanDate.key(monday),
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   testWidgets('the first partial week retains a valid stored anchor', (
     tester,

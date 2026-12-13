@@ -211,14 +211,18 @@ user's eight survey answers and full-plan implementation approval that day.
   advancing weeks after each transition without releasing or re-entering it.
   Stop when the item leaves the arrow, the drag ends or the date limit is reached.
   Source: explicit PR #27 motion correction, 2026-12-11.
-- After a picked-up item starts moving, show four rounded drop zones in order:
+- As soon as an item is picked up, show four rounded drop zones in order,
+  including while the pointer remains at its pickup position:
   Remove from plan, Duplicate, Add to board / Edit task, Move to date. Use a 2x2
   layout in the eighth slot of the two-column week grid; use a bottom strip when
   no usable eighth slot exists, including seven-column Windows and expanded days.
   Reveal the relevant action name while hovering and act only on a valid release.
   Showing targets must not resize days or shift the retained source gap.
+  Keep the zones fixed behind the day cards during week navigation; only the
+  cards slide between weeks. Do not duplicate or translate the zones with pages.
   Duplicate and Choose a board use a compact content-to-Cancel gap while retaining
-  normal footer bottom/right padding. Source: PR #27 follow-up and Q09, 2026-12-13.
+  normal footer bottom/right padding. Source: PR #27 follow-up, Q09 and the user's
+  immediate-pickup/static-background correction, 2026-12-13.
 
 - A board-backed weekly row shows the board's icon immediately left of its
   title. Both default to the board color. The user can customize the title's
