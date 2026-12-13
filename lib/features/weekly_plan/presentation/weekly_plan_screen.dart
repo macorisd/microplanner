@@ -551,10 +551,10 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
         ),
       ],
     );
-    final todayAction = TextButton(
-      key: const ValueKey('weekly-today'),
-      onPressed: _today,
-      child: const Text('Today'),
+    final todayAction = _TodayDragTarget(
+      accepts: (id) =>
+          id == _dragged && data.weeklyPlacements.any((p) => p.id == id),
+      onToday: _today,
     );
     final currentWeek = PlanDate.start(
       DateTime.now(),
@@ -742,6 +742,61 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     }
     setState(() => _overWeekEdge = hovering);
   }
+}
+
+class _TodayDragTarget extends StatefulWidget {
+  const _TodayDragTarget({required this.accepts, required this.onToday});
+  final bool Function(String) accepts;
+  final VoidCallback onToday;
+
+  @override
+  State<_TodayDragTarget> createState() => _TodayDragTargetState();
+}
+
+class _TodayDragTargetState extends State<_TodayDragTarget> {
+  Timer? _timer;
+
+  void _cancel() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  @override
+  void dispose() {
+    _cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => DragTarget<String>(
+    onWillAcceptWithDetails: (details) {
+      if (!widget.accepts(details.data)) return false;
+      _cancel();
+      _timer = Timer(const Duration(milliseconds: 450), () {
+        if (mounted && widget.accepts(details.data)) widget.onToday();
+      });
+      return true;
+    },
+    onLeave: (_) => _cancel(),
+    onAcceptWithDetails: (_) {
+      _cancel();
+      widget.onToday();
+    },
+    builder: (_, candidates, _) => TextButton(
+      key: const ValueKey('weekly-today'),
+      onPressed: widget.onToday,
+      style: candidates.isEmpty
+          ? null
+          : TextButton.styleFrom(
+              backgroundColor: AppColors.primary,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+      child: const Text('Today'),
+    ),
+  );
 }
 
 class _WeekPager extends StatefulWidget {

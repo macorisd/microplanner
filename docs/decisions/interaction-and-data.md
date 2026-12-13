@@ -246,6 +246,10 @@ plan retains the eight answered decisions and full-plan approval evidence.
   weeks, absent within the current week. Its return action preserves the existing
   focused-day behavior. Two-line weekly title previews never truncate saved names.
   Source: explicit PR #27 refinement, 2026-12-11.
+  While holding a weekly item, hovering over the available Today button returns
+  to the current week without releasing or changing the item's planned date.
+  The user can continue dragging and choose its destination day. Preserve the
+  ordinary Today click and cancellation behavior. Source: 2026-12-13 refinement.
 - Schedule existing tasks from each day's From board picker and through Plan
   task in the full board task editor. Preserve unsaved task drafts.
 - Clicking a planned board item opens a lightweight editor for name, color and

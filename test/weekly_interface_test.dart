@@ -103,6 +103,77 @@ Future<void> dropWeeklyAction(
 }
 
 void main() {
+  for (final platform in [TargetPlatform.android, TargetPlatform.windows]) {
+    for (final direction in [-1, 1]) {
+      testWidgets(
+        '$platform Today retains a held item from week direction $direction',
+        (tester) async {
+          final (h, _, _) = await setup(
+            tester,
+            const WeeklyPlanScreen(),
+            platform: platform,
+            size: platform == TargetPlatform.windows
+                ? const Size(1550, 900)
+                : const Size(392, 820),
+          );
+          final current = PlanDate.start(DateTime.now(), 1);
+          final date = PlanDate.key(PlanDate.add(current, direction * 14));
+          await tester.runAsync(
+            () => WeeklyActions(h.workspace).create(
+              date,
+              const WeeklyItem(id: 'today-drag', name: 'Return held item'),
+            ),
+          );
+          await tester.pumpAndSettle();
+          for (var i = 0; i < 2; i++) {
+            await tester.tap(
+              find.byTooltip(direction < 0 ? 'Previous week' : 'Next week'),
+            );
+            await tester.pumpAndSettle();
+          }
+          final placement = h.workspace.snapshot.weeklyPlacements.single.id;
+          final row = find.byKey(ValueKey('weekly-row:$placement'));
+          final gesture = await tester.startGesture(tester.getCenter(row));
+          await tester.pump(const Duration(milliseconds: 600));
+          if (platform == TargetPlatform.windows) {
+            await gesture.moveBy(const Offset(20, 0));
+            await tester.pump();
+          }
+          final today = tester.getCenter(
+            find.byKey(const ValueKey('weekly-today')),
+          );
+          await gesture.moveTo(today);
+          await tester.pump(const Duration(milliseconds: 200));
+          await gesture.moveTo(Offset(today.dx, today.dy + 65));
+          await tester.pump(const Duration(milliseconds: 500));
+          expect(find.byKey(const ValueKey('weekly-today')), findsOneWidget);
+          await gesture.moveTo(today);
+          for (var frame = 0; frame < 50; frame++) {
+            await tester.pump(const Duration(milliseconds: 16));
+          }
+          expect(find.byKey(const ValueKey('weekly-today')), findsNothing);
+          expect(
+            find.byKey(ValueKey('weekly-day-header:${PlanDate.key(current)}')),
+            findsOneWidget,
+          );
+          expect(
+            find.byKey(ValueKey('weekly-row:$placement:feedback')),
+            findsOneWidget,
+          );
+          expect(h.workspace.snapshot.weeklyPlacements.single.date, date);
+          await gesture.cancel();
+          await tester.pumpAndSettle();
+          expect(
+            find.byKey(const ValueKey('weekly-action-zones')),
+            findsNothing,
+          );
+          expect(h.workspace.snapshot.weeklyPlacements.single.date, date);
+          expect(tester.takeException(), isNull);
+          await tester.pumpWidget(const SizedBox());
+        },
+      );
+    }
+  }
   for (final (platform, size, scale) in [
     (TargetPlatform.android, const Size(392, 820), 1.0),
     (TargetPlatform.android, const Size(360, 740), 1.8),
