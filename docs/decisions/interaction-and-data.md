@@ -249,7 +249,10 @@ plan retains the eight answered decisions and full-plan approval evidence.
   While holding a weekly item, hovering over the available Today button returns
   to the current week without releasing or changing the item's planned date.
   The user can continue dragging and choose its destination day. Preserve the
-  ordinary Today click and cancellation behavior. Source: 2026-12-13 refinement.
+  ordinary Today click and cancellation behavior. Clicking or dragging to Today
+  animates the return regardless of distance, directly revealing the current
+  week rather than racing through intermediate weeks. Respect reduced motion.
+  Source: 2026-12-13 refinement and correction.
 - Schedule existing tasks from each day's From board picker and through Plan
   task in the full board task editor. Preserve unsaved task drafts.
 - Clicking a planned board item opens a lightweight editor for name, color and

@@ -104,6 +104,101 @@ Future<void> dropWeeklyAction(
 
 void main() {
   for (final platform in [TargetPlatform.android, TargetPlatform.windows]) {
+    testWidgets('$platform distant Today honors reduced motion', (
+      tester,
+    ) async {
+      await setup(
+        tester,
+        const WeeklyPlanScreen(),
+        platform: platform,
+        reducedMotion: true,
+      );
+      final pages = tester.widget<PageView>(find.byType(PageView)).controller!;
+      final initial = pages.page!;
+      pages.jumpToPage(initial.toInt() + 1000);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('weekly-today')));
+      await tester.pump();
+      expect(pages.page, initial);
+      expect(pages.position.isScrollingNotifier.value, isFalse);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+    testWidgets(
+      '$platform distant Today can be interrupted by week navigation',
+      (tester) async {
+        await setup(tester, const WeeklyPlanScreen(), platform: platform);
+        final pages = tester
+            .widget<PageView>(find.byType(PageView))
+            .controller!;
+        final initial = pages.page!;
+        pages.jumpToPage(initial.toInt() + 1000);
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('weekly-today')));
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 80));
+        await tester.tap(find.byTooltip('Next week'));
+        await tester.pumpAndSettle();
+        expect(pages.page, initial + 1);
+        final next = PlanDate.add(PlanDate.start(DateTime.now(), 1), 7);
+        expect(
+          find.byKey(ValueKey('weekly-week:${PlanDate.key(next)}')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+    for (final weeks in [-1000, -2, 2, 1000]) {
+      testWidgets('$platform Today slides directly from $weeks weeks away', (
+        tester,
+      ) async {
+        await setup(tester, const WeeklyPlanScreen(), platform: platform);
+        final current = PlanDate.start(DateTime.now(), 1);
+        final source = PlanDate.add(current, weeks * 7);
+        final pages = tester
+            .widget<PageView>(find.byType(PageView))
+            .controller!;
+        final initial = pages.page!;
+        pages.jumpToPage(initial.toInt() + weeks);
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(ValueKey('weekly-week:${PlanDate.key(source)}')),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(const ValueKey('weekly-today')));
+        await tester.pump();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 80));
+        final sourcePanel = find.byKey(
+          ValueKey('weekly-week:${PlanDate.key(source)}'),
+        );
+        final destination = find.byKey(
+          ValueKey('weekly-week:${PlanDate.key(current)}'),
+        );
+        expect(sourcePanel, findsOneWidget);
+        expect(destination, findsOneWidget);
+        final sourceRect = tester.getRect(sourcePanel);
+        final destRect = tester.getRect(destination);
+        expect(
+          (sourceRect.left - destRect.left).abs(),
+          closeTo(sourceRect.width, 0.1),
+        );
+        expect(sourceRect.left.abs(), greaterThan(1));
+        expect(destRect.left.abs(), greaterThan(1));
+        // The animation travels one viewport, regardless of calendar distance.
+        expect((pages.page! - (initial + weeks)).abs(), lessThan(1));
+        await tester.pumpAndSettle();
+        expect(pages.page, initial);
+        expect(tester.getRect(destination).left, closeTo(0, 0.1));
+        expect(find.byKey(const ValueKey('weekly-today')), findsNothing);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      });
+    }
+  }
+  for (final platform in [TargetPlatform.android, TargetPlatform.windows]) {
     for (final direction in [-1, 1]) {
       testWidgets(
         '$platform Today retains a held item from week direction $direction',
@@ -139,18 +234,41 @@ void main() {
             await gesture.moveBy(const Offset(20, 0));
             await tester.pump();
           }
+          BoxDecoration surface(String key) =>
+              tester.widget<Container>(find.byKey(ValueKey(key))).decoration!
+                  as BoxDecoration;
+          expect(surface('weekly-today-surface'), surface('weekly-edge:1'));
+          final edgePoint = Offset(
+            tester.view.physicalSize.width - 10,
+            tester.view.physicalSize.height / 2,
+          );
+          await gesture.moveTo(edgePoint);
+          await tester.pump();
+          final activeEdge = surface('weekly-edge:1');
           final today = tester.getCenter(
             find.byKey(const ValueKey('weekly-today')),
           );
           await gesture.moveTo(today);
+          await tester.pump();
+          expect(surface('weekly-today-surface'), activeEdge);
           await tester.pump(const Duration(milliseconds: 200));
           await gesture.moveTo(Offset(today.dx, today.dy + 65));
+          await tester.pump();
+          expect(surface('weekly-today-surface'), surface('weekly-edge:1'));
           await tester.pump(const Duration(milliseconds: 500));
           expect(find.byKey(const ValueKey('weekly-today')), findsOneWidget);
           await gesture.moveTo(today);
-          for (var frame = 0; frame < 50; frame++) {
-            await tester.pump(const Duration(milliseconds: 16));
-          }
+          await tester.pump(const Duration(milliseconds: 449));
+          expect(find.byKey(const ValueKey('weekly-today')), findsOneWidget);
+          await tester.pump(const Duration(milliseconds: 1));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 80));
+          expect(find.byKey(ValueKey('weekly-week:$date')), findsOneWidget);
+          expect(
+            find.byKey(ValueKey('weekly-week:${PlanDate.key(current)}')),
+            findsOneWidget,
+          );
+          await tester.pumpAndSettle();
           expect(find.byKey(const ValueKey('weekly-today')), findsNothing);
           expect(
             find.byKey(ValueKey('weekly-day-header:${PlanDate.key(current)}')),

@@ -552,6 +552,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
       ],
     );
     final todayAction = _TodayDragTarget(
+      dragging: _dragged != null,
       accepts: (id) =>
           id == _dragged && data.weeklyPlacements.any((p) => p.id == id),
       onToday: _today,
@@ -745,7 +746,12 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
 }
 
 class _TodayDragTarget extends StatefulWidget {
-  const _TodayDragTarget({required this.accepts, required this.onToday});
+  const _TodayDragTarget({
+    required this.accepts,
+    required this.onToday,
+    required this.dragging,
+  });
+  final bool dragging;
   final bool Function(String) accepts;
   final VoidCallback onToday;
 
@@ -772,7 +778,7 @@ class _TodayDragTargetState extends State<_TodayDragTarget> {
     onWillAcceptWithDetails: (details) {
       if (!widget.accepts(details.data)) return false;
       _cancel();
-      _timer = Timer(const Duration(milliseconds: 450), () {
+      _timer = Timer(_weekNavigationDwell, () {
         if (mounted && widget.accepts(details.data)) widget.onToday();
       });
       return true;
@@ -782,19 +788,27 @@ class _TodayDragTargetState extends State<_TodayDragTarget> {
       _cancel();
       widget.onToday();
     },
-    builder: (_, candidates, _) => TextButton(
-      key: const ValueKey('weekly-today'),
-      onPressed: widget.onToday,
-      style: candidates.isEmpty
-          ? null
-          : TextButton.styleFrom(
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+    builder: (_, candidates, _) => Container(
+      key: const ValueKey('weekly-today-surface'),
+      decoration: widget.dragging
+          ? _weekNavigationDecoration(candidates.isNotEmpty)
+          : null,
+      child: TextButton(
+        key: const ValueKey('weekly-today'),
+        onPressed: widget.onToday,
+        style: !widget.dragging
+            ? null
+            : TextButton.styleFrom(
+                backgroundColor: Colors.transparent,
+                foregroundColor: Colors.white,
+                overlayColor: Colors.transparent,
+                animationDuration: Duration.zero,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
               ),
-            ),
-      child: const Text('Today'),
+        child: const Text('Today'),
+      ),
     ),
   );
 }
@@ -830,6 +844,9 @@ class _WeekPagerState extends State<_WeekPager> {
     keepPage: false,
   );
   int? _target, _dragStartPage;
+  int? _shortcutSlot;
+  DateTime? _shortcutWeek;
+  bool _rebasing = false;
   int _movement = 0;
   double _reducedSwipe = 0;
 
@@ -857,6 +874,14 @@ class _WeekPagerState extends State<_WeekPager> {
 
   void _moveTo(int index, {bool jump = false}) {
     final movement = ++_movement;
+    final previousTarget = _target;
+    if (_shortcutSlot != null) {
+      _shortcutSlot = null;
+      _shortcutWeek = null;
+      if (_pages.hasClients && previousTarget != null) {
+        _rebase(previousTarget);
+      }
+    }
     _target = index;
     _dragStartPage = null;
     if (!_pages.hasClients) {
@@ -865,28 +890,46 @@ class _WeekPagerState extends State<_WeekPager> {
       });
       return;
     }
-    if (jump ||
-        MediaQuery.disableAnimationsOf(context) ||
-        ((_pages.page ?? index) - index).abs() > 1) {
-      _pages.jumpToPage(index);
+    if (jump || MediaQuery.disableAnimationsOf(context)) {
+      _rebase(index);
       _target = null;
       return;
     }
+    final distance = index - (_pages.page ?? index);
+    if (distance.abs() > 1) {
+      // Show the actual destination in the adjacent slot, then rebase without
+      // painting intermediate weeks or changing the selected logical date.
+      final slot = _current + (distance > 0 ? 1 : -1);
+      setState(() {
+        _shortcutSlot = slot;
+        _shortcutWeek = _date(index);
+      });
+      _animateTo(slot, index, movement);
+      return;
+    }
+    _animateTo(index, index, movement);
+  }
+
+  void _animateTo(int slot, int index, int movement) {
     _pages
-        .animateToPage(
-          index,
-          duration: AppMotion.normal,
-          curve: AppMotion.curve,
-        )
+        .animateToPage(slot, duration: AppMotion.normal, curve: AppMotion.curve)
         .then((_) {
           if (!mounted || movement != _movement) return;
+          if (_shortcutSlot != null) {
+            setState(() {
+              _shortcutSlot = null;
+              _shortcutWeek = null;
+            });
+            _rebase(index);
+          }
           _target = null;
           _report(_current);
         });
   }
 
   bool _onScroll(ScrollNotification notification) {
-    if (notification.depth != 0 ||
+    if (_rebasing ||
+        notification.depth != 0 ||
         notification.metrics.axis != Axis.horizontal) {
       return false;
     }
@@ -903,6 +946,15 @@ class _WeekPagerState extends State<_WeekPager> {
       _report(current);
     }
     return false;
+  }
+
+  void _rebase(int index) {
+    _rebasing = true;
+    try {
+      _pages.jumpToPage(index);
+    } finally {
+      _rebasing = false;
+    }
   }
 
   void _cancelSwipe() {
@@ -956,7 +1008,9 @@ class _WeekPagerState extends State<_WeekPager> {
                 ? const _WeekScrollPhysics(parent: ClampingScrollPhysics())
                 : const NeverScrollableScrollPhysics(),
             itemCount: _count,
-            itemBuilder: (_, index) => widget.builder(_date(index)),
+            itemBuilder: (_, index) => widget.builder(
+              index == _shortcutSlot ? _shortcutWeek! : _date(index),
+            ),
           ),
         ),
       ),
@@ -1512,6 +1566,13 @@ class _WeekActionTargetState extends State<_WeekActionTarget> {
   );
 }
 
+const _weekNavigationDwell = Duration(milliseconds: 450);
+
+BoxDecoration _weekNavigationDecoration(bool active) => BoxDecoration(
+  color: AppColors.primary.withValues(alpha: active ? 1 : 0.6),
+  borderRadius: BorderRadius.circular(12),
+);
+
 class _WeekEdge extends StatefulWidget {
   const _WeekEdge({
     required this.direction,
@@ -1551,7 +1612,7 @@ class _WeekEdgeState extends State<_WeekEdge> {
       if (!_hovering) {
         _hovering = true;
         widget.onHover(true);
-        _timer = Timer(const Duration(milliseconds: 450), _advance);
+        _timer = Timer(_weekNavigationDwell, _advance);
       }
       return true;
     },
@@ -1561,14 +1622,10 @@ class _WeekEdgeState extends State<_WeekEdge> {
       widget.onHover(false);
     },
     builder: (context, candidates, rejected) => Container(
+      key: ValueKey('weekly-edge:${widget.direction}'),
       width: 32,
       height: 112,
-      decoration: BoxDecoration(
-        color: AppColors.primary.withValues(
-          alpha: candidates.isEmpty ? 0.6 : 1,
-        ),
-        borderRadius: BorderRadius.circular(12),
-      ),
+      decoration: _weekNavigationDecoration(candidates.isNotEmpty),
       child: Icon(
         widget.direction < 0
             ? Icons.chevron_left_rounded

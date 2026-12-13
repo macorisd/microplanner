@@ -198,10 +198,13 @@ user's eight survey answers and full-plan implementation approval that day.
   states and keep its arrows fixed relative to it regardless of date-text length.
   Today shares its row on both platforms; desktop title/refresh may use another
   row when necessary. Source: explicit PR #27 refinement, 2026-12-11.
-- The available Today button highlights as a weekly-item drag target; hovering
-  returns to the current week while retaining the held item. Its active target
-  uses the lateral arrows' solid primary background, white content and 12-pixel
-  rounded corners (explicit highlight refinement, 2026-12-13).
+- From item pickup, the available Today button uses exactly the lateral arrows'
+  primary background at 60% opacity, white content and 12-pixel rounded corners.
+  Hovering uses the same immediate solid-primary feedback and 450 ms dwell as
+  those arrows, retaining the held item on return. Do not add a separate button
+  color animation or hover overlay. All Today returns, clicked or dragged, slide
+  directly to the current week even from distant weeks, with the usual brief
+  transition and reduced-motion behavior (explicit correction, 2026-12-13).
 - Week navigation is a continuous horizontal pager. On Android the current and
   destination weeks follow the finger together: reveal the destination's day
   panels during the gesture, with no replacement, fade or reset at release.
