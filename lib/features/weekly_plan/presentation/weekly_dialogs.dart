@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
@@ -388,7 +387,7 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
                 enabled: _enabled,
                 validateOnBlur: true,
                 decoration: const InputDecoration(labelText: 'Name'),
-                style: TextStyle(color: Color(_color ?? defaultColor)),
+                style: const TextStyle(color: Colors.black),
               ),
               if (_initial.taskId == null) ...[
                 LimitedTextField(
@@ -506,32 +505,13 @@ class WeeklyColorPicker extends StatefulWidget {
 
 class _WeeklyColorPickerState extends State<WeeklyColorPicker> {
   late int? _color = widget.color;
-  late final _hex = TextEditingController(
-    text: (_color ?? widget.defaultColor)
-        .toRadixString(16)
-        .substring(2)
-        .toUpperCase(),
-  );
-  bool get _valid => RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(_hex.text);
   void _select(int? color) {
-    setState(() {
-      _color = color;
-      _hex.text = (color ?? widget.defaultColor)
-          .toRadixString(16)
-          .substring(2)
-          .toUpperCase();
-    });
-  }
-
-  @override
-  void dispose() {
-    _hex.dispose();
-    super.dispose();
+    setState(() => _color = color);
   }
 
   @override
   Widget build(BuildContext context) => TaskFormKeyboard(
-    canSubmit: _valid,
+    canSubmit: true,
     onSubmit: () => Navigator.pop(context, (color: _color)),
     child: FormDialog(
       title: const Text('Text color'),
@@ -542,6 +522,16 @@ class _WeeklyColorPickerState extends State<WeeklyColorPicker> {
           Align(
             alignment: Alignment.centerLeft,
             child: ChoiceChip(
+              avatar: Container(
+                key: const ValueKey('weekly-default-color-swatch'),
+                width: 18,
+                height: 18,
+                decoration: BoxDecoration(
+                  color: Color(widget.defaultColor),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.divider),
+                ),
+              ),
               label: const Text('Default color'),
               selected: _color == null,
               onSelected: (_) => _select(null),
@@ -596,63 +586,6 @@ class _WeeklyColorPickerState extends State<WeeklyColorPicker> {
                 ),
             ],
           ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: _hex,
-            decoration: InputDecoration(
-              labelText: 'Custom color',
-              prefixText: '#',
-              helperText: _valid ? 'Six hexadecimal digits' : null,
-              errorText: _valid ? null : 'Enter six hexadecimal digits.',
-            ),
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp('[0-9a-fA-F]')),
-              LengthLimitingTextInputFormatter(6),
-            ],
-            onChanged: (_) => setState(() {
-              if (_valid) _color = 0xff000000 | int.parse(_hex.text, radix: 16);
-            }),
-          ),
-          for (var channel = 0; channel < 3; channel++)
-            Row(
-              children: [
-                SizedBox(width: 20, child: Text(['R', 'G', 'B'][channel])),
-                Expanded(
-                  child: Slider(
-                    value:
-                        (((_color ?? widget.defaultColor) >>
-                                    ((2 - channel) * 8)) &
-                                255)
-                            .toDouble(),
-                    min: 0,
-                    max: 255,
-                    divisions: 255,
-                    semanticFormatterCallback: (value) =>
-                        '${['Red', 'Green', 'Blue'][channel]} ${value.round()}',
-                    onChanged: (value) {
-                      final shift = (2 - channel) * 8;
-                      _select(
-                        ((_color ?? widget.defaultColor) & ~(255 << shift)) |
-                            (value.round() << shift),
-                      );
-                    },
-                  ),
-                ),
-              ],
-            ),
-          const SizedBox(height: 12),
-          Container(
-            height: 40,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: AppColors.surfaceVariant,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              'Your planned item',
-              style: TextStyle(color: Color(_color ?? widget.defaultColor)),
-            ),
-          ),
         ],
       ),
       actions: [
@@ -662,9 +595,7 @@ class _WeeklyColorPickerState extends State<WeeklyColorPicker> {
           child: const Text('Cancel'),
         ),
         FilledButton(
-          onPressed: _valid
-              ? () => Navigator.pop(context, (color: _color))
-              : null,
+          onPressed: () => Navigator.pop(context, (color: _color)),
           child: const Text('Apply'),
         ),
       ],

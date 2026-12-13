@@ -240,6 +240,13 @@ user's eight survey answers and full-plan implementation approval that day.
 - A standalone weekly row has no board icon and defaults to black text. Its
   text color can also be customized. Weekly text-color choice does not change
   the approved board/subject preset palette or unrelated board card styling.
+- Weekly Text color offers only the existing black/preset swatches and Default
+  color; do not offer custom RGB sliders or hexadecimal input. The Name field
+  always renders in black, independently of the selected/inherited row color.
+  Show the resolved default color as a swatch on Default color; omit the separate
+  Your planned item preview below the palette.
+  Preserve existing saved colors until the user deliberately changes them.
+  Source: explicit PR #27 refinement, 2026-12-13.
 - Take Weeklo's lightweight, readable weekly-planning interaction as a reference
   while retaining microplanner's shared colors, components and form conventions.
   Do not treat Weeklo's other settings, rich text or visual effects as approved

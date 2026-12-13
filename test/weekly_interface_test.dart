@@ -8,6 +8,7 @@ import 'package:microplanner/core/theme/app_theme.dart';
 import 'package:microplanner/core/theme/app_colors.dart';
 import 'package:microplanner/core/constants/app_constants.dart';
 import 'package:microplanner/features/boards/data/models/board.dart';
+import 'package:microplanner/features/boards/data/board_catalog.dart';
 import 'package:microplanner/features/tasks/data/models/task.dart';
 import 'package:microplanner/features/boards/providers/boards_provider.dart';
 import 'package:microplanner/features/weekly_plan/data/weekly_actions.dart';
@@ -1139,7 +1140,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
   testWidgets(
-    'color validation keeps geometry stable and Enter applies a valid custom color',
+    'weekly colors offer presets only, preserve legacy color on cancel and apply with Enter',
     (tester) async {
       Object? result;
       await setup(
@@ -1150,7 +1151,7 @@ void main() {
               result = await showDialog<Object>(
                 context: context,
                 builder: (_) => const WeeklyColorPicker(
-                  color: null,
+                  color: 0xff123456,
                   defaultColor: 0xff000000,
                 ),
               );
@@ -1163,19 +1164,34 @@ void main() {
       );
       await tester.tap(find.text('Open color'));
       await tester.pumpAndSettle();
-      final original = tester.getRect(find.byType(Dialog));
-      final preview = tester.getRect(find.text('Your planned item'));
-      await tester.enterText(find.byType(TextField), 'AB');
+      expect(find.byType(TextField), findsNothing);
+      expect(find.byType(Slider), findsNothing);
+      expect(find.text('Your planned item'), findsNothing);
+      expect(
+        (tester
+                    .widget<Container>(
+                      find.byKey(const ValueKey('weekly-default-color-swatch')),
+                    )
+                    .decoration!
+                as BoxDecoration)
+            .color,
+        Colors.black,
+      );
+      await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
-      expect(tester.getRect(find.byType(Dialog)), original);
-      expect(tester.getRect(find.text('Your planned item')), preview);
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      expect(find.text('Text color'), findsOneWidget);
-      await tester.enterText(find.byType(TextField), '123456');
-      await tester.pump();
+      expect(result, isNull);
+      await tester.tap(find.text('Open color'));
+      await tester.pumpAndSettle();
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(result, (color: 0xff123456));
+      await tester.tap(find.text('Open color'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('#000000'));
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(result, (color: 0xff000000));
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -1211,6 +1227,37 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextFormField).first, 'Mini draft');
       await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField).first).style!.color,
+        Colors.black,
+      );
+      await tester.tap(find.text('Text color'));
+      await tester.pumpAndSettle();
+      expect(
+        (tester
+                    .widget<Container>(
+                      find.byKey(const ValueKey('weekly-default-color-swatch')),
+                    )
+                    .decoration!
+                as BoxDecoration)
+            .color,
+        Color(
+          h.workspace.snapshot.boards
+              .firstWhere((b) => b.id == 'default-board')
+              .color,
+        ),
+      );
+      await tester.tap(
+        find.byTooltip(
+          '#${boardColors.first.toRadixString(16).substring(2).toUpperCase()}',
+        ),
+      );
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField).first).style!.color,
+        Colors.black,
+      );
       for (final label in [
         'Edit task',
         'Add to board',

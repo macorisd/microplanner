@@ -232,6 +232,9 @@ plan retains the eight answered decisions and full-plan approval evidence.
 - Items can reference an existing board task or exist independently of boards.
   Standalone content has name, description and priority, with completion and
   weekly text color; it does not acquire all board-task properties.
+  Weekly text-color edits choose from the predefined palette or inherited
+  default only. Opening/canceling the picker or editing other fields does not
+  replace a previously saved color (including legacy custom values).
 - Support dragging to reorder within a day and move to other days or weeks.
   Multiple planned appearances of a board task must be possible. Move to date
   moves the selected appearance to the end of the chosen day, with linkage intact
