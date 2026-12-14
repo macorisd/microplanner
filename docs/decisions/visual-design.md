@@ -65,18 +65,22 @@ user refinements (initial consolidation 2026-11-02; audited against
   gaps and reduced vertical padding inside the original priority cards. Tall
   phones must show the entire form with the keyboard closed; smaller screens,
   enlarged text and an open keyboard may scroll.
-  The user's spacing refinement replaces the individual name/description
-  message reservations in task forms with one stable shared validation/save
-  message area inside the fixed footer, above the actions, so errors remain
-  visible with the keyboard open. Keep the affected field's error border
-  and show readable messages without moving controls. Use consistent 8-pixel
+  Name and Description validation errors replace their floating field labels
+  in readable red while invalid; restore the normal label when corrected.
+  Keep the label floating while an error is present, preserve the field's
+  accessible name and full error, and retain the error border without changing
+  field height. Keep pristine creation fields free of errors. General save,
+  storage and connection failures use a dismissible rounded floating notice
+  above the form, with full messages and the appropriate retry, refresh or
+  review action while preserving the draft. Remove the task-form footer's
+  reserved message area. Date, time and custom-reminder errors remain inside
+  their own selectors. This replaces the earlier shared footer-error design;
+  the user approved this proposal on 2026-12-14. Use consistent 8-pixel
   gaps between input surfaces and neighboring rows, including Name/Description
   and both sides of the Completed row. The form's completion mark is 28 pixels
   with a 16-pixel label, preserving the card mark's shape/colors/check; keep board
   cards at their existing size. Align the mark's left edge with the outer left
   edges of the fields above and below, without extra horizontal inset.
-  In exceptionally short windows, the single message area may scroll with the
-  form to preserve usable field space while keeping the action buttons fixed.
   Source: explicit user refinements during installed review, 2026-12-14.
   Plan task has a visible light-green rounded container and darkens while
   pressed. Use the existing primary-container colors with readable text/icon

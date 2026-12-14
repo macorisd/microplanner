@@ -57,8 +57,8 @@ class LimitedTextField extends StatefulWidget {
   final TextInputType? keyboardType;
   final String? errorText;
   final int validationLines;
-  final bool showValidationMessage;
-  final ValueChanged<String?>? onValidationChanged;
+  final bool errorInLabel;
+  final String Function(String error)? errorLabelBuilder;
   final List<TextInputFormatter> inputFormatters;
   const LimitedTextField({
     super.key,
@@ -78,8 +78,8 @@ class LimitedTextField extends StatefulWidget {
     this.keyboardType,
     this.errorText,
     this.validationLines = 1,
-    this.showValidationMessage = true,
-    this.onValidationChanged,
+    this.errorInLabel = false,
+    this.errorLabelBuilder,
     this.inputFormatters = const [],
   });
 
@@ -90,18 +90,19 @@ class LimitedTextField extends StatefulWidget {
 class _LimitedTextFieldState extends State<LimitedTextField> {
   final _fieldKey = GlobalKey<FormFieldState<String>>();
   String? _lastValidationError;
+  String? _labelError;
   int _validationRevision = 0;
 
   String? _validate(String? value) {
     final error = widget.validator(value);
-    if (widget.onValidationChanged != null && _lastValidationError != error) {
+    if (widget.errorInLabel && _lastValidationError != error) {
       _lastValidationError = error;
       final revision = ++_validationRevision;
-      // Validation can run during a field build. Notify the shared message
-      // area after the frame, retaining only the latest validation result.
+      // Validation may run during the field's build. Update its label after
+      // the frame, retaining only the latest result and preserving geometry.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && revision == _validationRevision) {
-          widget.onValidationChanged?.call(error);
+          setState(() => _labelError = error);
         }
       });
     }
@@ -135,56 +136,73 @@ class _LimitedTextFieldState extends State<LimitedTextField> {
       :inputFormatters,
       :decoration,
     ) = widget;
-    return TextFormField(
-      key: _fieldKey,
-      controller: controller,
-      autofocus: autofocus,
-      enabled: enabled,
-      maxLines: maxLines,
-      minLines: minLines,
-      expands: expands,
-      textAlignVertical: expands ? TextAlignVertical.top : null,
-      focusNode: focusNode,
-      style: style,
-      keyboardType: keyboardType,
-      textCapitalization:
-          Theme.of(context).platform == TargetPlatform.android &&
-              (keyboardType == null ||
-                  keyboardType == TextInputType.text ||
-                  keyboardType == TextInputType.multiline)
-          ? TextCapitalization.sentences
-          : TextCapitalization.none,
-      validator: _validate,
-      forceErrorText: errorText,
-      errorBuilder: (context, error) => widget.showValidationMessage
-          ? FormMessage(message: error, lines: validationLines)
-          : const SizedBox.shrink(),
-      autovalidateMode: AutovalidateMode.onUserInteraction,
-      onFieldSubmitted: onSubmitted,
-      onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
-      maxLength: limit,
-      maxLengthEnforcement: MaxLengthEnforcement.none,
-      inputFormatters: [...inputFormatters, ContractLengthFormatter(limit)],
-      buildCounter:
-          (
-            _, {
-            required currentLength,
-            required isFocused,
-            required maxLength,
-          }) => null,
-      decoration: decoration.copyWith(
-        helper: widget.showValidationMessage
-            ? FormMessage(lines: validationLines)
-            : const SizedBox.shrink(),
-        suffix: ValueListenableBuilder<TextEditingValue>(
-          valueListenable: controller,
-          builder: (context, value, _) => value.text.length < limit * 0.8
+    final labelError = widget.errorInLabel ? errorText ?? _labelError : null;
+    final showLabelError = labelError != null;
+    return Semantics(
+      label: showLabelError ? '${decoration.labelText}. $labelError' : null,
+      liveRegion: showLabelError,
+      child: TextFormField(
+        key: _fieldKey,
+        controller: controller,
+        autofocus: autofocus,
+        enabled: enabled,
+        maxLines: maxLines,
+        minLines: minLines,
+        expands: expands,
+        textAlignVertical: expands ? TextAlignVertical.top : null,
+        focusNode: focusNode,
+        style: style,
+        keyboardType: keyboardType,
+        textCapitalization:
+            Theme.of(context).platform == TargetPlatform.android &&
+                (keyboardType == null ||
+                    keyboardType == TextInputType.text ||
+                    keyboardType == TextInputType.multiline)
+            ? TextCapitalization.sentences
+            : TextCapitalization.none,
+        validator: _validate,
+        forceErrorText: errorText,
+        errorBuilder: (context, error) => widget.errorInLabel
+            ? const SizedBox.shrink()
+            : FormMessage(message: error, lines: validationLines),
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        onFieldSubmitted: onSubmitted,
+        onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+        maxLength: limit,
+        maxLengthEnforcement: MaxLengthEnforcement.none,
+        inputFormatters: [...inputFormatters, ContractLengthFormatter(limit)],
+        buildCounter:
+            (
+              _, {
+              required currentLength,
+              required isFocused,
+              required maxLength,
+            }) => null,
+        decoration: decoration.copyWith(
+          labelText: showLabelError
+              ? widget.errorLabelBuilder?.call(labelError) ?? labelError
+              : decoration.labelText,
+          floatingLabelBehavior: showLabelError
+              ? FloatingLabelBehavior.always
+              : decoration.floatingLabelBehavior,
+          floatingLabelStyle: showLabelError
+              ? (decoration.floatingLabelStyle ?? const TextStyle()).copyWith(
+                  color: Colors.red.shade700,
+                )
+              : decoration.floatingLabelStyle,
+          helper: widget.errorInLabel
               ? const SizedBox.shrink()
-              : Text(
-                  '${value.text.length}/$limit',
-                  semanticsLabel: '${value.text.length} of $limit characters',
-                  style: Theme.of(context).textTheme.labelSmall,
-                ),
+              : FormMessage(lines: validationLines),
+          suffix: ValueListenableBuilder<TextEditingValue>(
+            valueListenable: controller,
+            builder: (context, value, _) => value.text.length < limit * 0.8
+                ? const SizedBox.shrink()
+                : Text(
+                    '${value.text.length}/$limit',
+                    semanticsLabel: '${value.text.length} of $limit characters',
+                    style: Theme.of(context).textTheme.labelSmall,
+                  ),
+          ),
         ),
       ),
     );

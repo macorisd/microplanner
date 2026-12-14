@@ -101,14 +101,8 @@ class FormActions extends StatelessWidget {
 
 /// A compact, stationary action strip outside a dialog's scrolling content.
 class FormFooter extends StatelessWidget {
-  const FormFooter({
-    super.key,
-    required this.child,
-    this.compactTop = false,
-    this.message,
-  });
+  const FormFooter({super.key, required this.child, this.compactTop = false});
   final Widget child;
-  final Widget? message;
   final bool compactTop;
 
   @override
@@ -123,13 +117,7 @@ class FormFooter extends StatelessWidget {
               ? (compact ? 8 : 12)
               : 16,
         ).copyWith(top: compactTop ? 8 : null),
-        child: message == null
-            ? child
-            : Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [message!, const SizedBox(height: 8), child],
-              ),
+        child: child,
       ),
     );
   }

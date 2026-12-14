@@ -16,7 +16,7 @@ import '../../../boards/data/models/board_task_type.dart';
 import '../../../boards/data/board_catalog.dart';
 import '../../../boards/providers/boards_provider.dart';
 import '../../data/models/task.dart';
-import 'save_status.dart';
+import 'task_form_error_notice.dart';
 import '../../../../core/data/workspace_limits.dart';
 import '../../../../core/widgets/limited_text_field.dart';
 import '../../../../core/widgets/pending_action.dart';
@@ -65,8 +65,6 @@ class _EditTaskDialogState extends State<EditTaskDialog>
   String? _selectedSubjectId;
   String? _selectedTypeId;
   int? _reminderMinutes;
-  String? _nameValidationError;
-  String? _descriptionValidationError;
   late bool _completed;
   bool get _isLoading => actionBlocked;
   bool get _canSubmit =>
@@ -188,11 +186,6 @@ class _EditTaskDialogState extends State<EditTaskDialog>
     final touch = usesTouchControls(context);
     final compact = touch || MediaQuery.sizeOf(context).width < 600;
     final short = MediaQuery.sizeOf(context).height < 420;
-    final messageInBody = MediaQuery.sizeOf(context).height < 240;
-    final status = SaveStatus(
-      error: submissionError,
-      validationError: _nameValidationError ?? _descriptionValidationError,
-    );
     final boardsProvider = context.watch<BoardsProvider>();
     final typeOptions = boardsProvider.typesForBoard(widget.task.boardId);
     final customized = boardsProvider.workspace.snapshot.schemaVersion >= 2;
@@ -206,257 +199,265 @@ class _EditTaskDialogState extends State<EditTaskDialog>
       _selectedSubjectId = null;
     }
 
-    return PendingForm(
+    return TaskFormErrorNotice(
+      error: submissionError,
+      attempt: submissionAttempt,
       pending: _isLoading,
-      child: Dialog(
-        clipBehavior: Clip.antiAlias,
-        insetPadding: EdgeInsets.symmetric(
-          horizontal: compact ? 16 : 40,
-          vertical: short ? 12 : 24,
-        ),
-        child: TaskFormKeyboard(
-          descriptionFocus: _descriptionFocusNode,
-          canSubmit: _canSubmit,
-          onSubmit: _submit,
-          child: SizedBox(
-            key: const ValueKey('task-form-panel'),
-            width: 480,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: Padding(
-                      key: _panelKey,
-                      padding: EdgeInsets.fromLTRB(
-                        compact ? 16 : 24,
-                        compact ? 16 : 24,
-                        compact ? 16 : 24,
-                        8,
-                      ),
-                      child: Form(
-                        key: _formKey,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // Header
-                            Row(
-                              children: [
-                                Container(
-                                  width: 40,
-                                  height: 40,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.primaryLight,
-                                    borderRadius: BorderRadius.circular(10),
+      onRetry: _canSubmit ? _submit : null,
+      child: PendingForm(
+        pending: _isLoading,
+        child: Dialog(
+          clipBehavior: Clip.antiAlias,
+          insetPadding: EdgeInsets.symmetric(
+            horizontal: compact ? 16 : 40,
+            vertical: short ? 12 : 24,
+          ),
+          child: TaskFormKeyboard(
+            descriptionFocus: _descriptionFocusNode,
+            canSubmit: _canSubmit,
+            onSubmit: _submit,
+            child: SizedBox(
+              key: const ValueKey('task-form-panel'),
+              width: 480,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Padding(
+                        key: _panelKey,
+                        padding: EdgeInsets.fromLTRB(
+                          compact ? 16 : 24,
+                          compact ? 16 : 24,
+                          compact ? 16 : 24,
+                          8,
+                        ),
+                        child: Form(
+                          key: _formKey,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              // Header
+                              Row(
+                                children: [
+                                  Container(
+                                    width: 40,
+                                    height: 40,
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primaryLight,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: const Icon(
+                                      Icons.edit_outlined,
+                                      color: AppColors.primary,
+                                    ),
                                   ),
-                                  child: const Icon(
-                                    Icons.edit_outlined,
-                                    color: AppColors.primary,
+                                  const SizedBox(width: AppTheme.spacingMedium),
+                                  Expanded(
+                                    child: Text(
+                                      'Edit Task',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.headlineSmall,
+                                    ),
                                   ),
-                                ),
-                                const SizedBox(width: AppTheme.spacingMedium),
-                                Expanded(
-                                  child: Text(
-                                    'Edit Task',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.headlineSmall,
+                                  IconButton(
+                                    onPressed: _isLoading ? null : closeForm,
+                                    icon: const Icon(Icons.close_rounded),
+                                    style: IconButton.styleFrom(
+                                      foregroundColor: AppColors.textSecondary,
+                                    ),
                                   ),
-                                ),
-                                IconButton(
-                                  onPressed: _isLoading ? null : closeForm,
-                                  icon: const Icon(Icons.close_rounded),
-                                  style: IconButton.styleFrom(
-                                    foregroundColor: AppColors.textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: AppTheme.spacingLarge),
-
-                            // Task name
-                            LimitedTextField(
-                              controller: _nameController,
-                              validateOnBlur: true,
-                              showValidationMessage: false,
-                              onValidationChanged: (error) =>
-                                  setState(() => _nameValidationError = error),
-                              limit: WorkspaceLimits.name,
-                              enabled: !_isLoading,
-                              decoration: const InputDecoration(
-                                labelText: 'Task name',
-                                hintText: 'e.g., Math homework chapter 5',
+                                ],
                               ),
-                              validator: WorkspaceLimits.nameError,
-                              onSubmitted: (_) => _submit(),
-                            ),
-                            const SizedBox(height: AppTheme.spacingSmall),
+                              const SizedBox(height: AppTheme.spacingLarge),
 
-                            // Description
-                            ScrollbarTheme(
-                              data: const ScrollbarThemeData(
-                                crossAxisMargin: -4,
-                              ),
-                              child: LimitedTextField(
-                                controller: _descriptionController,
-                                showValidationMessage: false,
-                                onValidationChanged: (error) => setState(
-                                  () => _descriptionValidationError = error,
-                                ),
-                                limit: WorkspaceLimits.description,
-                                validator: WorkspaceLimits.descriptionError,
+                              // Task name
+                              LimitedTextField(
+                                controller: _nameController,
+                                validateOnBlur: true,
+                                errorInLabel: true,
+                                errorLabelBuilder: (error) =>
+                                    _nameController.text.trim().isEmpty
+                                    ? error
+                                    : 'Max. ${WorkspaceLimits.name} characters.',
+                                limit: WorkspaceLimits.name,
                                 enabled: !_isLoading,
-                                focusNode: _descriptionFocusNode,
-                                decoration: InputDecoration(
-                                  suffixIcon: DescriptionExpandButton(
-                                    onPressed: _isLoading
-                                        ? null
-                                        : () async {
-                                            final submit = await pickOnce<bool>(
-                                              () => expandDescription(
-                                                context,
-                                                _descriptionController,
-                                                taskName: _nameController.text,
-                                                panelKey: _panelKey,
-                                                footerKey: _footerKey,
-                                                canSubmit: () => _canSubmit,
-                                              ),
-                                            );
-                                            if (submit == true && mounted) {
-                                              _submit();
-                                            }
-                                          },
-                                  ),
-                                  labelText: 'Description (optional)',
-                                  hintText: 'Add details about this task...',
+                                decoration: const InputDecoration(
+                                  labelText: 'Task name',
+                                  hintText: 'e.g., Math homework chapter 5',
                                 ),
-                                maxLines: compact ? 2 : 3,
-                                minLines: 2,
+                                validator: WorkspaceLimits.nameError,
+                                onSubmitted: (_) => _submit(),
                               ),
-                            ),
+                              const SizedBox(height: AppTheme.spacingSmall),
 
-                            const SizedBox(height: AppTheme.spacingSmall),
-                            TaskFormCompletion(
-                              completed: _completed,
-                              enabled: !_isLoading,
-                              onChanged: _isLoading
-                                  ? null
-                                  : (value) =>
-                                        setState(() => _completed = value),
-                              onPlanTask:
-                                  widget.onPlanTask == null || _isLoading
-                                  ? null
-                                  : () => pickOnce(
-                                      () => widget.onPlanTask!(
-                                        widget.task.copyWith(
-                                          name: _nameController.text.trim(),
-                                          description:
-                                              _descriptionController.text
-                                                  .trim()
-                                                  .isEmpty
-                                              ? null
-                                              : _descriptionController.text
-                                                    .trim(),
-                                          priority: _priority,
-                                          isCompleted: _completed,
-                                          deadline: _selectedDeadline,
-                                          type: _type,
-                                          typeId: _selectedTypeId,
-                                          subjectId: _selectedSubjectId,
-                                          reminderMinutes: _reminderMinutes,
+                              // Description
+                              ScrollbarTheme(
+                                data: const ScrollbarThemeData(
+                                  crossAxisMargin: -4,
+                                ),
+                                child: LimitedTextField(
+                                  controller: _descriptionController,
+                                  errorInLabel: true,
+                                  errorLabelBuilder: (_) =>
+                                      'Max. ${NumberFormat.decimalPattern('en').format(WorkspaceLimits.description)} characters.',
+                                  limit: WorkspaceLimits.description,
+                                  validator: WorkspaceLimits.descriptionError,
+                                  enabled: !_isLoading,
+                                  focusNode: _descriptionFocusNode,
+                                  decoration: InputDecoration(
+                                    suffixIcon: DescriptionExpandButton(
+                                      onPressed: _isLoading
+                                          ? null
+                                          : () async {
+                                              final submit =
+                                                  await pickOnce<bool>(
+                                                    () => expandDescription(
+                                                      context,
+                                                      _descriptionController,
+                                                      taskName:
+                                                          _nameController.text,
+                                                      panelKey: _panelKey,
+                                                      footerKey: _footerKey,
+                                                      canSubmit: () =>
+                                                          _canSubmit,
+                                                    ),
+                                                  );
+                                              if (submit == true && mounted) {
+                                                _submit();
+                                              }
+                                            },
+                                    ),
+                                    labelText: 'Description (optional)',
+                                    hintText: 'Add details about this task...',
+                                  ),
+                                  maxLines: compact ? 2 : 3,
+                                  minLines: 2,
+                                ),
+                              ),
+
+                              const SizedBox(height: AppTheme.spacingSmall),
+                              TaskFormCompletion(
+                                completed: _completed,
+                                enabled: !_isLoading,
+                                onChanged: _isLoading
+                                    ? null
+                                    : (value) =>
+                                          setState(() => _completed = value),
+                                onPlanTask:
+                                    widget.onPlanTask == null || _isLoading
+                                    ? null
+                                    : () => pickOnce(
+                                        () => widget.onPlanTask!(
+                                          widget.task.copyWith(
+                                            name: _nameController.text.trim(),
+                                            description:
+                                                _descriptionController.text
+                                                    .trim()
+                                                    .isEmpty
+                                                ? null
+                                                : _descriptionController.text
+                                                      .trim(),
+                                            priority: _priority,
+                                            isCompleted: _completed,
+                                            deadline: _selectedDeadline,
+                                            type: _type,
+                                            typeId: _selectedTypeId,
+                                            subjectId: _selectedSubjectId,
+                                            reminderMinutes: _reminderMinutes,
+                                          ),
                                         ),
                                       ),
-                                    ),
-                            ),
-                            const SizedBox(height: AppTheme.spacingSmall),
+                              ),
+                              const SizedBox(height: AppTheme.spacingSmall),
 
-                            // Subject dropdown
-                            _buildSubjectDropdown(subjects),
-                            SizedBox(
-                              height: compact
-                                  ? AppTheme.spacingSmall
-                                  : AppTheme.spacingMedium,
-                            ),
+                              // Subject dropdown
+                              _buildSubjectDropdown(subjects),
+                              SizedBox(
+                                height: compact
+                                    ? AppTheme.spacingSmall
+                                    : AppTheme.spacingMedium,
+                              ),
 
-                            // Type dropdown
-                            _buildTypeDropdown(typeOptions, customized),
-                            SizedBox(
-                              height: compact
-                                  ? AppTheme.spacingSmall
-                                  : AppTheme.spacingMedium,
-                            ),
+                              // Type dropdown
+                              _buildTypeDropdown(typeOptions, customized),
+                              SizedBox(
+                                height: compact
+                                    ? AppTheme.spacingSmall
+                                    : AppTheme.spacingMedium,
+                              ),
 
-                            // Keep date and time together without changing picker behavior.
-                            _buildDateTimeFields(context),
-                            SizedBox(
-                              height: compact
-                                  ? AppTheme.spacingSmall
-                                  : AppTheme.spacingMedium,
-                            ),
+                              // Keep date and time together without changing picker behavior.
+                              _buildDateTimeFields(context),
+                              SizedBox(
+                                height: compact
+                                    ? AppTheme.spacingSmall
+                                    : AppTheme.spacingMedium,
+                              ),
 
-                            // Priority selector
-                            ReminderSelector(
-                              value: _reminderMinutes,
-                              defaultMinutes:
-                                  boardsProvider
-                                      .workspace
-                                      .snapshot
-                                      .notificationPreferences
-                                      ?.advanceMinutes ??
-                                  1440,
-                              onChanged: _isLoading
-                                  ? null
-                                  : (value) => setState(
-                                      () => _reminderMinutes = value,
-                                    ),
-                            ),
-                            SizedBox(
-                              height: compact
-                                  ? AppTheme.spacingSmall
-                                  : AppTheme.spacingMedium,
-                            ),
-                            _buildPrioritySelector(),
-                            if (messageInBody) status,
-                          ],
+                              // Priority selector
+                              ReminderSelector(
+                                value: _reminderMinutes,
+                                defaultMinutes:
+                                    boardsProvider
+                                        .workspace
+                                        .snapshot
+                                        .notificationPreferences
+                                        ?.advanceMinutes ??
+                                    1440,
+                                onChanged: _isLoading
+                                    ? null
+                                    : (value) => setState(
+                                        () => _reminderMinutes = value,
+                                      ),
+                              ),
+                              SizedBox(
+                                height: compact
+                                    ? AppTheme.spacingSmall
+                                    : AppTheme.spacingMedium,
+                              ),
+                              _buildPrioritySelector(),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                FormFooter(
-                  key: _footerKey,
-                  message: messageInBody ? null : status,
-                  child: FormActions(
-                    children: [
-                      TextButton(
-                        onPressed: _isLoading ? null : closeForm,
-                        style: TextButton.styleFrom(
-                          foregroundColor: Colors.red.shade700,
+                  FormFooter(
+                    key: _footerKey,
+                    child: FormActions(
+                      children: [
+                        TextButton(
+                          onPressed: _isLoading ? null : closeForm,
+                          style: TextButton.styleFrom(
+                            foregroundColor: Colors.red.shade700,
+                          ),
+                          child: const Text('Cancel'),
                         ),
-                        child: const Text('Cancel'),
-                      ),
-                      ElevatedButton(
-                        onPressed: _canSubmit ? _submit : null,
-                        child: isSubmitting
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  valueColor: AlwaysStoppedAnimation(
-                                    Colors.white,
+                        ElevatedButton(
+                          onPressed: _canSubmit ? _submit : null,
+                          child: isSubmitting
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    valueColor: AlwaysStoppedAnimation(
+                                      Colors.white,
+                                    ),
                                   ),
-                                ),
-                              )
-                            : const Text('Save changes'),
-                      ),
-                    ],
+                                )
+                              : const Text('Save changes'),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

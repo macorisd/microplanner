@@ -108,10 +108,27 @@ void main() {
       expect(find.text('High').hitTestable(), findsOneWidget);
       expect(find.text('Cancel').hitTestable(), findsOneWidget);
       final footerBefore = tester.getRect(find.byType(FormFooter));
+      await tester.ensureVisible(find.byType(EditableText).first);
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(EditableText).first, '');
       await tester.pumpAndSettle();
-      expect(find.text('Please enter a name.').hitTestable(), findsOneWidget);
+      await tester.ensureVisible(find.text('Please enter a name.'));
+      await tester.pumpAndSettle();
+      expect(find.text('Please enter a name.'), findsOneWidget);
+      // Floating labels forward taps to their field. Check their visible
+      // position rather than requiring the label itself to receive input.
+      expect(
+        tester.getTopLeft(find.text('Please enter a name.')).dy,
+        inInclusiveRange(0, 400),
+      );
       expect(tester.getRect(find.byType(FormFooter)), footerBefore);
+      expect(
+        find.descendant(
+          of: find.byType(FormFooter),
+          matching: find.text('Please enter a name.'),
+        ),
+        findsNothing,
+      );
       expect(tester.takeException(), isNull);
       await f.finish(tester);
     },
@@ -233,6 +250,148 @@ void main() {
       await f.finish(tester);
     },
   );
+  testWidgets(
+    'name errors replace the floating label until corrected without moving fields',
+    (tester) async {
+      final f = _Fixture();
+      await f.open(tester, creating: true);
+      final name = find.byType(TextFormField).first;
+      InputDecoration decoration() => tester
+          .widget<InputDecorator>(
+            find
+                .descendant(of: name, matching: find.byType(InputDecorator))
+                .first,
+          )
+          .decoration;
+      final fieldBefore = tester.getRect(name);
+      final footerBefore = tester.getRect(find.byType(FormFooter));
+      expect(decoration().labelText, 'Task name');
+      expect(find.text('Please enter a name.'), findsNothing);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      expect(decoration().labelText, 'Please enter a name.');
+      expect(decoration().floatingLabelBehavior, FloatingLabelBehavior.always);
+      expect(decoration().floatingLabelStyle!.color, Colors.red.shade700);
+      final semantics = tester.getSemantics(name).getSemanticsData();
+      expect('${semantics.label} ${semantics.hint}', contains('Task name'));
+      expect(
+        '${semantics.label} ${semantics.hint}',
+        contains('Please enter a name.'),
+      );
+      expect(tester.getRect(name), fieldBefore);
+      expect(tester.getRect(find.byType(FormFooter)), footerBefore);
+      await tester.enterText(name, 'Corrected name');
+      await tester.pumpAndSettle();
+      expect(decoration().labelText, 'Task name');
+      expect(find.text('Please enter a name.'), findsNothing);
+      expect(tester.getRect(name), fieldBefore);
+      await f.finish(tester);
+    },
+  );
+
+  testWidgets(
+    'oversized recovery drafts show both limits in their field labels',
+    (tester) async {
+      final f = _Fixture();
+      await f.open(
+        tester,
+        draft: f.task.copyWith(name: 'N' * 301, description: 'D' * 20001),
+      );
+      final panelBefore = tester.getRect(
+        find.byKey(const ValueKey('task-form-panel')),
+      );
+      expect(tester.state<FormState>(find.byType(Form)).validate(), isFalse);
+      await tester.pumpAndSettle();
+      expect(find.text('Max. 300 characters.'), findsOneWidget);
+      expect(find.text('Max. 20,000 characters.'), findsOneWidget);
+      expect(
+        tester.getRect(find.byKey(const ValueKey('task-form-panel'))),
+        panelBefore,
+      );
+      expect(
+        find.byKey(const ValueKey('task-form-error-notice')),
+        findsNothing,
+      );
+      await f.finish(tester);
+    },
+  );
+
+  testWidgets(
+    'general failure notice preserves geometry and draft across dismissal and retry',
+    (tester) async {
+      final f = _Fixture();
+      var attempts = 0;
+      await f.open(
+        tester,
+        save: (task) async {
+          if (++attempts < 3) return false;
+          return f.tasks.updateTask(task, original: f.task);
+        },
+      );
+      final name = find.byType(TextFormField).first;
+      await tester.enterText(name, 'Retried task');
+      await tester.pumpAndSettle();
+      final fieldBefore = tester.getRect(name);
+      final footerBefore = tester.getRect(find.byType(FormFooter));
+      await tester.tap(find.text('Save changes'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('task-form-error-notice')),
+        findsOneWidget,
+      );
+      expect(
+        find.text('The action could not be completed. Please try again.'),
+        findsOneWidget,
+      );
+      expect(tester.getRect(name), fieldBefore);
+      expect(tester.getRect(find.byType(FormFooter)), footerBefore);
+      await tester.tap(find.byTooltip('Dismiss error'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('task-form-error-notice')),
+        findsNothing,
+      );
+      expect(find.text('Retried task'), findsOneWidget);
+      await tester.tap(find.text('Save changes'));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('task-form-error-notice')),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Try again'));
+      await tester.runAsync(settleAsync);
+      await tester.pumpAndSettle();
+      expect(attempts, 3);
+      expect(find.byType(EditTaskDialog), findsNothing);
+      expect(f.h.workspace.snapshot.tasks.single.name, 'Retried task');
+      expect(f.h.server.writes, 1);
+      await f.finish(tester);
+    },
+  );
+
+  testWidgets(
+    'short windows keep the complete general error and retry reachable',
+    (tester) async {
+      final f = _Fixture();
+      await f.open(
+        tester,
+        size: const Size(342, 162),
+        platform: TargetPlatform.windows,
+        save: (_) async => false,
+      );
+      await tester.enterText(find.byType(TextFormField).first, 'Changed task');
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save changes'));
+      await tester.pumpAndSettle();
+      final notice = find.byKey(const ValueKey('task-form-error-notice'));
+      expect(notice, findsOneWidget);
+      await tester.ensureVisible(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(find.text('Try again').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await f.finish(tester);
+    },
+  );
 }
 
 class _Fixture {
@@ -255,6 +414,9 @@ class _Fixture {
     bool creating = false,
     Size size = const Size(393, 873),
     double keyboard = 0,
+    Task? draft,
+    Future<bool> Function(Task)? save,
+    TargetPlatform platform = TargetPlatform.android,
   }) async {
     h.server.states['A'] = snapshot('Board').copyWith(
       tasks: [task],
@@ -293,7 +455,7 @@ class _Fixture {
         child: MaterialApp(
           theme: ThemeData(
             useMaterial3: true,
-            platform: TargetPlatform.android,
+            platform: platform,
             colorScheme: AppTheme.lightColorScheme,
           ),
           localizationsDelegates: const [
@@ -304,7 +466,9 @@ class _Fixture {
           supportedLocales: const [Locale('en', 'GB')],
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
-              padding: const EdgeInsets.only(top: 34, bottom: 16),
+              padding: platform == TargetPlatform.android
+                  ? const EdgeInsets.only(top: 34, bottom: 16)
+                  : EdgeInsets.zero,
               viewInsets: EdgeInsets.only(bottom: keyboard),
             ),
             child: child!,
@@ -322,8 +486,11 @@ class _Fixture {
                         )
                       : EditTaskDialog(
                           task: task,
-                          onSave: (updated) =>
-                              tasks.updateTask(updated, original: task),
+                          draft: draft,
+                          onSave:
+                              save ??
+                              (updated) =>
+                                  tasks.updateTask(updated, original: task),
                           onPlanTask: (draft) async {
                             planned = draft;
                           },
