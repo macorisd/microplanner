@@ -45,6 +45,7 @@ void main() {
                             required deadline,
                             required type,
                             required priority,
+                            isCompleted = false,
                             subjectId,
                             description,
                           }) async => false,

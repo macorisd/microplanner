@@ -5,11 +5,12 @@ import '../../../../core/data/workspace_controller.dart';
 
 class SaveStatus extends StatelessWidget {
   final String? error;
-  const SaveStatus({super.key, this.error});
+  final String? validationError;
+  const SaveStatus({super.key, this.error, this.validationError});
   @override
   Widget build(BuildContext context) {
     final workspace = context.watch<WorkspaceController>();
-    final message = workspace.error ?? error;
+    final message = validationError ?? workspace.error ?? error;
     return FormMessage(message: message);
   }
 }

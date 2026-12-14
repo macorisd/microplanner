@@ -185,6 +185,7 @@ class TasksProvider extends ChangeNotifier {
     String? description,
     String? typeId,
     int? reminderMinutes,
+    bool isCompleted = false,
   }) async {
     final boardId = boards.currentBoardId;
     if (boardId == null) return false;
@@ -207,6 +208,7 @@ class TasksProvider extends ChangeNotifier {
             ? null
             : WorkspaceSnapshot.legacyTypeId(boardId, type.index));
     task.reminderMinutes = reminderMinutes;
+    task.isCompleted = isCompleted;
     _latestCreatedTask = (
       id: task.id,
       boardId: boardId,

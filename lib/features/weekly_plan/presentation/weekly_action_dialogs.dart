@@ -162,7 +162,7 @@ Future<void> performWeeklyDropAction(
         deadline: DateTime.now().add(const Duration(days: 1)),
         type: TaskType.unassigned,
         priority: TaskPriority.values[item.priorityIndex],
-      );
+      )..isCompleted = item.isCompleted;
       await showMotionDialog<void>(
         context: context,
         builder: (_) => AddTaskDialog(
@@ -173,6 +173,7 @@ Future<void> performWeeklyDropAction(
                 required deadline,
                 required type,
                 required priority,
+                isCompleted = false,
                 subjectId,
                 description,
               }) => actions.convert(
@@ -183,11 +184,13 @@ Future<void> performWeeklyDropAction(
                   deadline: deadline,
                   type: type,
                   priority: priority,
+                  isCompleted: isCompleted,
                   subjectId: subjectId,
                   description: description,
                 ),
                 placementId: placementId,
                 date: placement.date,
+                isCompleted: isCompleted,
               ),
           onSaveWithType:
               ({
@@ -195,6 +198,7 @@ Future<void> performWeeklyDropAction(
                 required deadline,
                 required type,
                 required priority,
+                isCompleted = false,
                 subjectId,
                 description,
                 typeId,
@@ -207,6 +211,7 @@ Future<void> performWeeklyDropAction(
                   deadline: deadline,
                   type: type,
                   priority: priority,
+                  isCompleted: isCompleted,
                   subjectId: subjectId,
                   description: description,
                   typeId: typeId,
@@ -214,6 +219,7 @@ Future<void> performWeeklyDropAction(
                 ),
                 placementId: placementId,
                 date: placement.date,
+                isCompleted: isCompleted,
               ),
         ),
       );

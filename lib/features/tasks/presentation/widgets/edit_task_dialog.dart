@@ -24,6 +24,7 @@ import '../../../../core/utils/task_date_range.dart';
 import 'subject_dropdown.dart';
 import 'task_date_picker.dart';
 import 'reminder_selector.dart';
+import 'task_completion.dart';
 
 /// Dialog for editing an existing task
 class EditTaskDialog extends StatefulWidget {
@@ -64,6 +65,9 @@ class _EditTaskDialogState extends State<EditTaskDialog>
   String? _selectedSubjectId;
   String? _selectedTypeId;
   int? _reminderMinutes;
+  String? _nameValidationError;
+  String? _descriptionValidationError;
+  late bool _completed;
   bool get _isLoading => actionBlocked;
   bool get _canSubmit =>
       !_isLoading &&
@@ -93,6 +97,7 @@ class _EditTaskDialogState extends State<EditTaskDialog>
     _selectedSubjectId = draft.subjectId;
     _selectedTypeId = draft.typeId;
     _reminderMinutes = draft.reminderMinutes;
+    _completed = draft.isCompleted;
     _nameController.addListener(_textChanged);
     _descriptionController.addListener(_textChanged);
   }
@@ -133,6 +138,7 @@ class _EditTaskDialogState extends State<EditTaskDialog>
       typeId: _selectedTypeId,
       reminderMinutes: _reminderMinutes,
       priority: _priority,
+      isCompleted: _completed,
       subjectId: _selectedSubjectId,
       description: _descriptionController.text.trim().isEmpty
           ? null
@@ -166,6 +172,7 @@ class _EditTaskDialogState extends State<EditTaskDialog>
   }
 
   bool get _hasChanges =>
+      _completed != widget.task.isCompleted ||
       _nameController.text.trim() != widget.task.name.trim() ||
       _descriptionController.text.trim() !=
           (widget.task.description?.trim() ?? '') ||
@@ -181,6 +188,11 @@ class _EditTaskDialogState extends State<EditTaskDialog>
     final touch = usesTouchControls(context);
     final compact = touch || MediaQuery.sizeOf(context).width < 600;
     final short = MediaQuery.sizeOf(context).height < 420;
+    final messageInBody = MediaQuery.sizeOf(context).height < 240;
+    final status = SaveStatus(
+      error: submissionError,
+      validationError: _nameValidationError ?? _descriptionValidationError,
+    );
     final boardsProvider = context.watch<BoardsProvider>();
     final typeOptions = boardsProvider.typesForBoard(widget.task.boardId);
     final customized = boardsProvider.workspace.snapshot.schemaVersion >= 2;
@@ -269,6 +281,9 @@ class _EditTaskDialogState extends State<EditTaskDialog>
                             LimitedTextField(
                               controller: _nameController,
                               validateOnBlur: true,
+                              showValidationMessage: false,
+                              onValidationChanged: (error) =>
+                                  setState(() => _nameValidationError = error),
                               limit: WorkspaceLimits.name,
                               enabled: !_isLoading,
                               decoration: const InputDecoration(
@@ -278,7 +293,7 @@ class _EditTaskDialogState extends State<EditTaskDialog>
                               validator: WorkspaceLimits.nameError,
                               onSubmitted: (_) => _submit(),
                             ),
-                            // The reserved validation line provides field separation.
+                            const SizedBox(height: AppTheme.spacingSmall),
 
                             // Description
                             ScrollbarTheme(
@@ -287,6 +302,10 @@ class _EditTaskDialogState extends State<EditTaskDialog>
                               ),
                               child: LimitedTextField(
                                 controller: _descriptionController,
+                                showValidationMessage: false,
+                                onValidationChanged: (error) => setState(
+                                  () => _descriptionValidationError = error,
+                                ),
                                 limit: WorkspaceLimits.description,
                                 validator: WorkspaceLimits.descriptionError,
                                 enabled: !_isLoading,
@@ -314,35 +333,69 @@ class _EditTaskDialogState extends State<EditTaskDialog>
                                   labelText: 'Description (optional)',
                                   hintText: 'Add details about this task...',
                                 ),
-                                maxLines: 3,
+                                maxLines: compact ? 2 : 3,
                                 minLines: 2,
                               ),
                             ),
 
+                            const SizedBox(height: AppTheme.spacingSmall),
+                            TaskFormCompletion(
+                              completed: _completed,
+                              enabled: !_isLoading,
+                              onChanged: _isLoading
+                                  ? null
+                                  : (value) =>
+                                        setState(() => _completed = value),
+                              onPlanTask:
+                                  widget.onPlanTask == null || _isLoading
+                                  ? null
+                                  : () => pickOnce(
+                                      () => widget.onPlanTask!(
+                                        widget.task.copyWith(
+                                          name: _nameController.text.trim(),
+                                          description:
+                                              _descriptionController.text
+                                                  .trim()
+                                                  .isEmpty
+                                              ? null
+                                              : _descriptionController.text
+                                                    .trim(),
+                                          priority: _priority,
+                                          isCompleted: _completed,
+                                          deadline: _selectedDeadline,
+                                          type: _type,
+                                          typeId: _selectedTypeId,
+                                          subjectId: _selectedSubjectId,
+                                          reminderMinutes: _reminderMinutes,
+                                        ),
+                                      ),
+                                    ),
+                            ),
+                            const SizedBox(height: AppTheme.spacingSmall),
+
                             // Subject dropdown
                             _buildSubjectDropdown(subjects),
-                            const SizedBox(height: AppTheme.spacingMedium),
+                            SizedBox(
+                              height: compact
+                                  ? AppTheme.spacingSmall
+                                  : AppTheme.spacingMedium,
+                            ),
 
                             // Type dropdown
                             _buildTypeDropdown(typeOptions, customized),
-                            const SizedBox(height: AppTheme.spacingMedium),
+                            SizedBox(
+                              height: compact
+                                  ? AppTheme.spacingSmall
+                                  : AppTheme.spacingMedium,
+                            ),
 
-                            // Deadline date and time
-                            if (MediaQuery.sizeOf(context).width < 600) ...[
-                              _buildDeadlinePicker(context),
-                              const SizedBox(height: AppTheme.spacingSmall),
-                              _buildTimePicker(context),
-                            ] else
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: _buildDeadlinePicker(context),
-                                  ),
-                                  const SizedBox(width: AppTheme.spacingSmall),
-                                  _buildTimePicker(context),
-                                ],
-                              ),
-                            const SizedBox(height: AppTheme.spacingMedium),
+                            // Keep date and time together without changing picker behavior.
+                            _buildDateTimeFields(context),
+                            SizedBox(
+                              height: compact
+                                  ? AppTheme.spacingSmall
+                                  : AppTheme.spacingMedium,
+                            ),
 
                             // Priority selector
                             ReminderSelector(
@@ -360,44 +413,13 @@ class _EditTaskDialogState extends State<EditTaskDialog>
                                       () => _reminderMinutes = value,
                                     ),
                             ),
-                            const SizedBox(height: AppTheme.spacingMedium),
+                            SizedBox(
+                              height: compact
+                                  ? AppTheme.spacingSmall
+                                  : AppTheme.spacingMedium,
+                            ),
                             _buildPrioritySelector(),
-                            if (widget.onPlanTask != null)
-                              Align(
-                                alignment: Alignment.centerLeft,
-                                child: TextButton.icon(
-                                  onPressed: _isLoading
-                                      ? null
-                                      : () => pickOnce(
-                                          () => widget.onPlanTask!(
-                                            widget.task.copyWith(
-                                              name: _nameController.text.trim(),
-                                              description:
-                                                  _descriptionController.text
-                                                      .trim()
-                                                      .isEmpty
-                                                  ? null
-                                                  : _descriptionController.text
-                                                        .trim(),
-                                              priority: _priority,
-                                              deadline: _selectedDeadline,
-                                              type: _type,
-                                              typeId: _selectedTypeId,
-                                              subjectId: _selectedSubjectId,
-                                              reminderMinutes: _reminderMinutes,
-                                            ),
-                                          ),
-                                        ),
-                                  icon: const Icon(
-                                    Icons.event_available_outlined,
-                                  ),
-                                  label: const Text('Plan task'),
-                                ),
-                              ),
-
-                            // The stable status area also provides footer spacing.
-                            // Actions
-                            SaveStatus(error: submissionError),
+                            if (messageInBody) status,
                           ],
                         ),
                       ),
@@ -406,6 +428,7 @@ class _EditTaskDialogState extends State<EditTaskDialog>
                 ),
                 FormFooter(
                   key: _footerKey,
+                  message: messageInBody ? null : status,
                   child: FormActions(
                     children: [
                       TextButton(
@@ -445,6 +468,29 @@ class _EditTaskDialogState extends State<EditTaskDialog>
     subjects: subjects,
     value: _selectedSubjectId,
     onChanged: (value) => setState(() => _selectedSubjectId = value),
+  );
+
+  Widget _buildDateTimeFields(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+      if (constraints.maxWidth < 300 * scale) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildDeadlinePicker(context),
+            const SizedBox(height: AppTheme.spacingSmall),
+            _buildTimePicker(context, fullWidth: true),
+          ],
+        );
+      }
+      return Row(
+        children: [
+          Expanded(child: _buildDeadlinePicker(context)),
+          const SizedBox(width: AppTheme.spacingSmall),
+          _buildTimePicker(context),
+        ],
+      );
+    },
   );
 
   Widget _buildDeadlinePicker(BuildContext context) {
@@ -491,7 +537,12 @@ class _EditTaskDialogState extends State<EditTaskDialog>
       },
       borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
       child: Container(
-        padding: const EdgeInsets.all(AppTheme.spacingMedium),
+        padding: EdgeInsets.symmetric(
+          horizontal: MediaQuery.sizeOf(context).width < 600
+              ? 12
+              : AppTheme.spacingMedium,
+          vertical: AppTheme.spacingMedium,
+        ),
         decoration: BoxDecoration(
           color: AppColors.surfaceVariant,
           borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
@@ -503,7 +554,11 @@ class _EditTaskDialogState extends State<EditTaskDialog>
               color: AppColors.textSecondary,
               size: 20,
             ),
-            const SizedBox(width: AppTheme.spacingMedium),
+            SizedBox(
+              width: MediaQuery.sizeOf(context).width < 600
+                  ? 8
+                  : AppTheme.spacingMedium,
+            ),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -514,7 +569,11 @@ class _EditTaskDialogState extends State<EditTaskDialog>
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    DateFormat('EEE, MMM d, y').format(_deadline),
+                    DateFormat(
+                      MediaQuery.sizeOf(context).width < 600
+                          ? 'd MMM y'
+                          : 'EEE, MMM d, y',
+                    ).format(_deadline),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodyMedium,
@@ -529,8 +588,7 @@ class _EditTaskDialogState extends State<EditTaskDialog>
     );
   }
 
-  Widget _buildTimePicker(BuildContext context) {
-    final fullWidth = MediaQuery.sizeOf(context).width < 600;
+  Widget _buildTimePicker(BuildContext context, {bool fullWidth = false}) {
     return InkWell(
       onTap: () async {
         final time = await pickOnce(
@@ -565,7 +623,12 @@ class _EditTaskDialogState extends State<EditTaskDialog>
       },
       borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
       child: Container(
-        padding: const EdgeInsets.all(AppTheme.spacingMedium),
+        padding: EdgeInsets.symmetric(
+          horizontal: MediaQuery.sizeOf(context).width < 600
+              ? 12
+              : AppTheme.spacingMedium,
+          vertical: AppTheme.spacingMedium,
+        ),
         decoration: BoxDecoration(
           color: AppColors.surfaceVariant,
           borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
@@ -578,7 +641,11 @@ class _EditTaskDialogState extends State<EditTaskDialog>
               color: AppColors.textSecondary,
               size: 20,
             ),
-            const SizedBox(width: AppTheme.spacingMedium),
+            SizedBox(
+              width: MediaQuery.sizeOf(context).width < 600
+                  ? 8
+                  : AppTheme.spacingMedium,
+            ),
             Flexible(
               fit: fullWidth ? FlexFit.tight : FlexFit.loose,
               child: Column(
@@ -716,8 +783,10 @@ class _EditTaskDialogState extends State<EditTaskDialog>
                   borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
                   child: AnimatedContainer(
                     duration: AppMotion.duration(context, AppMotion.fast),
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppTheme.spacingMedium,
+                    padding: EdgeInsets.symmetric(
+                      vertical: MediaQuery.sizeOf(context).width < 600
+                          ? AppTheme.spacingSmall
+                          : AppTheme.spacingMedium,
                     ),
                     decoration: BoxDecoration(
                       color: isSelected

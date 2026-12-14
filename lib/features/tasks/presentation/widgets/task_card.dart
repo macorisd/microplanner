@@ -16,6 +16,7 @@ import '../../data/models/task.dart';
 import '../../providers/tasks_provider.dart';
 import '../../providers/task_transitions.dart';
 import 'task_transition_visual.dart';
+import 'task_completion.dart';
 
 /// Tasks edit through the card; completion and deletion stay independent.
 class TaskCard extends StatefulWidget {
@@ -200,7 +201,7 @@ class _TaskCardState extends State<TaskCard> {
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              _CompletionMark(completed: task.isCompleted),
+                              TaskCompletionMark(completed: task.isCompleted),
                               SizedBox(
                                 width: touch ? 12 : AppTheme.spacingMedium,
                               ),
@@ -414,37 +415,6 @@ class _TaskCardState extends State<TaskCard> {
         ),
       ),
     ],
-  );
-}
-
-class _CompletionMark extends StatelessWidget {
-  final bool completed;
-
-  const _CompletionMark({required this.completed});
-
-  @override
-  Widget build(BuildContext context) => AnimatedContainer(
-    duration: AppMotion.duration(context, AppMotion.fast),
-    width: 24,
-    height: 24,
-    decoration: BoxDecoration(
-      color: completed ? AppColors.success : Colors.transparent,
-      borderRadius: BorderRadius.circular(6),
-      border: Border.all(
-        width: 2,
-        color: completed ? AppColors.success : AppColors.textTertiary,
-      ),
-    ),
-    child: MotionSwap(
-      child: completed
-          ? const Icon(
-              Icons.check_rounded,
-              key: ValueKey('checked'),
-              size: 16,
-              color: Colors.white,
-            )
-          : const SizedBox.shrink(key: ValueKey('unchecked')),
-    ),
   );
 }
 

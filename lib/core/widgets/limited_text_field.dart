@@ -57,6 +57,8 @@ class LimitedTextField extends StatefulWidget {
   final TextInputType? keyboardType;
   final String? errorText;
   final int validationLines;
+  final bool showValidationMessage;
+  final ValueChanged<String?>? onValidationChanged;
   final List<TextInputFormatter> inputFormatters;
   const LimitedTextField({
     super.key,
@@ -76,6 +78,8 @@ class LimitedTextField extends StatefulWidget {
     this.keyboardType,
     this.errorText,
     this.validationLines = 1,
+    this.showValidationMessage = true,
+    this.onValidationChanged,
     this.inputFormatters = const [],
   });
 
@@ -85,6 +89,24 @@ class LimitedTextField extends StatefulWidget {
 
 class _LimitedTextFieldState extends State<LimitedTextField> {
   final _fieldKey = GlobalKey<FormFieldState<String>>();
+  String? _lastValidationError;
+  int _validationRevision = 0;
+
+  String? _validate(String? value) {
+    final error = widget.validator(value);
+    if (widget.onValidationChanged != null && _lastValidationError != error) {
+      _lastValidationError = error;
+      final revision = ++_validationRevision;
+      // Validation can run during a field build. Notify the shared message
+      // area after the frame, retaining only the latest validation result.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && revision == _validationRevision) {
+          widget.onValidationChanged?.call(error);
+        }
+      });
+    }
+    return error;
+  }
 
   @override
   Widget build(BuildContext context) => Focus(
@@ -106,7 +128,6 @@ class _LimitedTextFieldState extends State<LimitedTextField> {
       :focusNode,
       :style,
       :keyboardType,
-      :validator,
       :errorText,
       :validationLines,
       :onSubmitted,
@@ -133,10 +154,11 @@ class _LimitedTextFieldState extends State<LimitedTextField> {
                   keyboardType == TextInputType.multiline)
           ? TextCapitalization.sentences
           : TextCapitalization.none,
-      validator: validator,
+      validator: _validate,
       forceErrorText: errorText,
-      errorBuilder: (context, error) =>
-          FormMessage(message: error, lines: validationLines),
+      errorBuilder: (context, error) => widget.showValidationMessage
+          ? FormMessage(message: error, lines: validationLines)
+          : const SizedBox.shrink(),
       autovalidateMode: AutovalidateMode.onUserInteraction,
       onFieldSubmitted: onSubmitted,
       onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
@@ -151,7 +173,9 @@ class _LimitedTextFieldState extends State<LimitedTextField> {
             required maxLength,
           }) => null,
       decoration: decoration.copyWith(
-        helper: FormMessage(lines: validationLines),
+        helper: widget.showValidationMessage
+            ? FormMessage(lines: validationLines)
+            : const SizedBox.shrink(),
         suffix: ValueListenableBuilder<TextEditingValue>(
           valueListenable: controller,
           builder: (context, value, _) => value.text.length < limit * 0.8

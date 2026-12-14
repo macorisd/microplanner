@@ -42,6 +42,42 @@ user refinements (initial consolidation 2026-11-02; audited against
 
 ## Forms and cards
 
+- Task-form space improvements must preserve the existing rounded dialog frame,
+  field shapes, typography, palette, icons and control states. The user rejected
+  the installed full-screen option C on 2026-12-14; its earlier selection is
+  superseded. Improve spacing and placement within the existing visual language.
+  Completed must reuse the task cards' completion control appearance rather than
+  introduce a generic checkbox/list-tile style. Preview the replacement as a
+  simple dimensioned SVG showing each block's precise perimeter at the phone's
+  proportions for user approval before another implementation or installation;
+  do not generate a raster redesign. Source: user's preview-format clarification,
+  2026-12-14.
+  The replacement keeps this order: Task name, Description, a shared row for
+  Completed and Plan task, Subject, Task type, a shared row for Deadline and
+  Time, Reminder, then Priority. Preserve the priority exclamation marks
+  (`!`, `!!`, `!!!`); modest size and spacing changes are allowed. Completed
+  belongs in both New Task and Edit Task, initially unchecked for a new task.
+  The selected option C established the field order, not a new visual style.
+  Source: explicit user clarification, 2026-12-14.
+  The dimensioned SVG was approved that day: retain the dialog's 20-pixel outer
+  radius, 12-pixel field radii and 16-pixel mobile side insets. Keep normal input
+  typography and the fixed footer; recover space with paired controls, compact
+  gaps and reduced vertical padding inside the original priority cards. Tall
+  phones must show the entire form with the keyboard closed; smaller screens,
+  enlarged text and an open keyboard may scroll.
+  The user's spacing refinement replaces the individual name/description
+  message reservations in task forms with one stable shared validation/save
+  message area inside the fixed footer, above the actions, so errors remain
+  visible with the keyboard open. Keep the affected field's error border
+  and show readable messages without moving controls. Use consistent 8-pixel
+  gaps between input surfaces and neighboring rows, including Name/Description
+  and both sides of the Completed row. The form's completion mark is 28 pixels
+  with a 16-pixel label, preserving the card mark's shape/colors/check; keep board
+  cards at their existing size. Align the mark's left edge with the outer left
+  edges of the fields above and below, without extra horizontal inset.
+  In exceptionally short windows, the single message area may scroll with the
+  form to preserve usable field space while keeping the action buttons fixed.
+  Source: explicit user refinements during installed review, 2026-12-14.
 - Form action standardization, user decision 2026-11-06, applies on Windows and
   Android and to future forms. Creation forms use "Cancel" and "Create X";
   editing forms use "Cancel" and "Save changes"; deletion confirmations use
