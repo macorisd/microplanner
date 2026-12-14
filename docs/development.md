@@ -115,6 +115,15 @@ session revocation is retained securely for retry. Unexpired local sessions may
 read their own cache while offline; expired or server-rejected sessions return
 to sign-in.
 
+Weekly planning uses schema 3: shared content records reference canonical tasks
+or hold independent content, while separate placements own a calendar date and
+manual position. Task deadlines and reminders remain independent. Synced weekly
+preferences live in the workspace; viewed week, focused day and scroll offsets
+use account-scoped device storage and are erased with account deletion. Imports
+remap content and placement IDs alongside task IDs. The API negotiates a schema-2
+read view for older clients and rejects downgrade writes after an account starts
+using weekly data; see the rollout notes in [Cloud and releases](cloud-and-releases.md).
+
 If old Hive data exist, the app offers an import. The confirmation names the
 destination Google account. Import preserves existing cloud data, remaps IDs and
 commits the data and migration receipt atomically. A receipt prevents retrying

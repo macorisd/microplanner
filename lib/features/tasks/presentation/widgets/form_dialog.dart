@@ -10,15 +10,18 @@ class FormDialog extends StatelessWidget {
     required this.title,
     required this.content,
     required this.actions,
+    this.compactFooter = false,
   });
 
   final Widget title;
   final Widget content;
   final List<Widget> actions;
+  final bool compactFooter;
 
   @override
   Widget build(BuildContext context) => EditorPanel(
     dialog: true,
+    compactFooter: compactFooter,
     footer: FormActions(children: actions),
     child: Column(
       mainAxisSize: MainAxisSize.min,

@@ -26,6 +26,11 @@ user refinements (initial consolidation 2026-11-02; audited against
 - Use the shared spacing scale (4/8/16/24/32 logical pixels) and radius tokens
   (8/12/16/20/24). Match neighboring controls in size, alignment and emphasis.
   Keep the soft, minimal, rounded style and readable contrast in every state.
+- Preserve visual quality after every UI change: review contrast, alignment,
+  spacing, proportions and visual balance in the complete component and its
+  relevant states. A technically working control is not sufficient. Avoid
+  overlapping indicators that obscure content or make a small control look busy.
+  Source: explicit user correction and screenshot, 2026-12-13.
 - New settings, account views and controls must follow the same visual language
   as the existing task forms/sidebar. A new feature is not a separate redesign.
 - Cancel actions are red consistently. Destructive actions and confirmations must
@@ -160,6 +165,104 @@ user refinements (initial consolidation 2026-11-02; audited against
 - While a newly accepted task is pending synchronization, its card and transition
   keep showing the selected subject, task type, deadline, time and priority.
   Synchronization feedback must not replace or hide task metadata.
+
+## Weekly planning rows
+
+Source: explicit user requirements on 2026-12-11, captured in the
+[0.14.0 plan](../plans/plan-20261211T154622028Z-version0.14.0.md), refined by the
+user's eight survey answers and full-plan implementation approval that day.
+
+- Android shows days in a two-column portrait grid. Wide Windows uses seven
+  day columns and adapts to a grid when narrow. Both support expanding a day.
+- Every day header uses the same fixed gray surface, including today. Do not
+  offer highlighted-day customization. Keep today's date/icon/border marker.
+  Source: user refinement of PR #27, 2026-12-11.
+- Keep weekly day headers compact to leave more room for their items. Reduce
+  their normal height while allowing labels to grow with enlarged text; retain
+  the day, date, today marker and Add action. Source: PR #27 follow-up, 2026-12-11.
+- Empty days have blank bodies, without an Add item button or placeholder text.
+  Keep creation available through the header's + menu. The week selector reserves
+  fixed slots for both navigation arrows and centers the date between them;
+  different date-range lengths must not move either arrow. Source: explicit
+  PR #27 follow-up, 2026-12-11.
+- Weekly items use compact line-height rows rather than a 48-pixel minimum.
+  Keep padding small, allow enlarged text to grow within the two-line limit, and
+  make each row's touch area match its visible bounds without overlapping its
+  neighbors. Compare filled days against Weeklo on the physical phone. A dragged
+  item keeps its exact source width and text layout; hide its source completely
+  while preserving its space, including after navigating away and back.
+  Highlighting a destination day must not change its content bounds.
+  Source: explicit PR #27 density and drag correction, 2026-12-11.
+  Paint the insertion line above stationary item surfaces so it stays visible
+  across the target row; only the floating dragged item may cover it.
+  Source: explicit user screenshot correction, 2026-12-13.
+- Match the first item's visible top inset below the day header to its left inset.
+  Weekly titles occupy at most two lines, with an ellipsis at the end of the
+  second, including expanded days and drag feedback. Preserve complete names in
+  data, accessibility labels and editors. Source: PR #27 refinement, 2026-12-11.
+- Today appears to the right of the selector when viewing a past week and to its
+  left when viewing a future week. Hide it in the current week and center the
+  selector in the available toolbar. Preserve the selector's width in all three
+  states and keep its arrows fixed relative to it regardless of date-text length.
+  Today shares its row on both platforms; desktop title/refresh may use another
+  row when necessary. Source: explicit PR #27 refinement, 2026-12-11.
+- From item pickup, the available Today button uses exactly the lateral arrows'
+  primary background at 60% opacity, white content and 12-pixel rounded corners.
+  Hovering uses the same immediate solid-primary feedback and 450 ms dwell as
+  those arrows, retaining the held item on return. Do not add a separate button
+  color animation or hover overlay. All Today returns, clicked or dragged, slide
+  directly to the current week even from distant weeks, with the usual brief
+  transition and reduced-motion behavior (explicit correction, 2026-12-13).
+- Week navigation is a continuous horizontal pager. On Android the current and
+  destination weeks follow the finger together: reveal the destination's day
+  panels during the gesture, with no replacement, fade or reset at release.
+  Reversing direction and settling must remain continuous. This supersedes the
+  earlier instruction to hide neighboring-week previews. Keep row dragging,
+  drawer gestures and reduced motion working. Android's Today action
+  always shares a row with the week selector; Refresh belongs in the app bar.
+  Source: explicit correction of PR #27, 2026-12-11.
+- Arrow navigation, swipe settling and dragging across a week edge use the same
+  brief week transition. Holding a dragged item over either lateral arrow keeps
+  advancing weeks after each transition without releasing or re-entering it.
+  Stop when the item leaves the arrow, the drag ends or the date limit is reached.
+  Source: explicit PR #27 motion correction, 2026-12-11.
+- As soon as an item is picked up, show four rounded drop zones in order,
+  including while the pointer remains at its pickup position:
+  Remove from plan, Duplicate, Add to board / Edit task, Move to date. Use a 2x2
+  layout in the eighth slot of the two-column week grid; use a bottom strip when
+  no usable eighth slot exists, including seven-column Windows and expanded days.
+  Reveal the relevant action name while hovering and act only on a valid release.
+  Showing targets must not resize days or shift the retained source gap.
+  Hide the zones while the held item is over either week-navigation edge arrow,
+  including repeated navigation, and show them again as soon as it leaves the
+  arrow. This supersedes displaying a stationary grid during edge navigation.
+  Today's rounded perimeter must paint continuously above its gray header,
+  including both upper corners, on Windows and Android.
+  Duplicate and Choose a board use a compact content-to-Cancel gap while retaining
+  normal footer bottom/right padding. Source: PR #27 follow-up, Q09 and the user's
+  immediate-pickup/static-background correction, 2026-12-13.
+
+- A board-backed weekly row shows the board's icon immediately left of its
+  title. Both default to the board color. The user can customize the title's
+  color; the icon always retains the board color.
+- A standalone weekly row has no board icon and defaults to black text. Its
+  text color can also be customized. Weekly text-color choice does not change
+  the approved board/subject preset palette or unrelated board card styling.
+- Weekly Text color offers only the existing black/preset swatches and Default
+  color; do not offer custom RGB sliders or hexadecimal input. The Name field
+  always renders in black, independently of the selected/inherited row color.
+  Show the resolved default color as a swatch on Default color; omit the separate
+  Your planned item preview below the palette.
+  Label that choice "Default color (from board)" for board-backed items and
+  "Default color" for standalone items, including when a custom preset is active.
+  Keep that swatch unobscured in every state; indicate selection with the chip's
+  background and outline rather than a checkmark over the color sample.
+  Preserve existing saved colors until the user deliberately changes them.
+  Source: explicit PR #27 refinement, 2026-12-13.
+- Take Weeklo's lightweight, readable weekly-planning interaction as a reference
+  while retaining microplanner's shared colors, components and form conventions.
+  Do not treat Weeklo's other settings, rich text or visual effects as approved
+  additions. The plan retains question history and remaining proposals.
 
 ## Platform appearance and motion
 

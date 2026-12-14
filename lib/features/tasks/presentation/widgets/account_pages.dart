@@ -2,6 +2,7 @@ import '../../../../core/widgets/form_actions.dart';
 import 'form_dialog.dart';
 import 'notifications_page.dart';
 import 'account_deletion_page.dart';
+import '../../../weekly_plan/presentation/weekly_settings_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -255,6 +256,7 @@ class _SettingsPageState extends State<SettingsPage> {
       'Default lists of task types',
       'Notifications',
       'Account',
+      'Weekly Planner',
     ][_page];
     return CallbackShortcuts(
       bindings: {const SingleActivator(LogicalKeyboardKey.escape): _back},
@@ -285,6 +287,12 @@ class _SettingsPageState extends State<SettingsPage> {
                   if (_page == 0) ...[
                     const SizedBox(height: 8),
                     SettingsEntry(
+                      title: 'Weekly Planner',
+                      icon: Icons.calendar_view_week_outlined,
+                      onTap: () => _open(6),
+                    ),
+                    const SizedBox(height: 8),
+                    SettingsEntry(
                       title: 'Notifications',
                       icon: Icons.notifications_none_rounded,
                       onTap: () => _open(4),
@@ -298,6 +306,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   ],
                   if (_page == 4) const NotificationsPage(),
                   if (_page == 5) const AccountDeletionPage(),
+                  if (_page == 6) const WeeklySettingsPage(),
                   if (_page == 1)
                     SettingsEntry(
                       title: 'Boards',

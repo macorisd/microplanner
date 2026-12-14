@@ -10,6 +10,11 @@ practices, not optional examples.
 - For UI work, inspect and interact with the actual Windows app using computer
   use and the physical Android app using ADB. Tests/build success alone does not
   establish visual quality. Read visual and interaction decisions first.
+- After each visible change, critically inspect contrast, alignment, spacing
+  and balance in the full UI, including selected/unselected and applicable
+  hover/focus states. Correct visible defects before delivery; screenshots and
+  passing assertions alone do not demonstrate acceptable visual design.
+  Source: explicit user quality requirement, 2026-12-13.
 - Update the user's **normal installation**, retaining the real account, session
   and data. Use the cloud board **Prueba Desarrollo**, kept last, for varied test
   tasks. Preserve personal boards/tasks/order. Leave the updated normal app

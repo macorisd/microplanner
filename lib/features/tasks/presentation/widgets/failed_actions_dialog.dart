@@ -1,6 +1,7 @@
 import '../../../../core/widgets/form_actions.dart';
 import 'form_dialog.dart';
 import 'dart:async';
+import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/data/workspace_controller.dart';
@@ -19,6 +20,73 @@ import 'subject_dialog.dart';
 class FailedActionsDialog extends StatelessWidget {
   final String owner;
   const FailedActionsDialog({super.key, required this.owner});
+
+  void _reviewWeekly(BuildContext context, WorkspaceOperation operation) {
+    final content = operation.delta.items.where(
+      (item) => item.kind == 'weeklyItems' || item.kind == 'tasks',
+    );
+    final details = <String>[];
+    for (final item in content) {
+      final row = item.after ?? item.before;
+      if (row == null) continue;
+      if (row['name'] is String) details.add(row['name'] as String);
+      if (row['description'] case final String description) {
+        details.add(description);
+      }
+      if (row['priorityIndex'] case final int priority) {
+        details.add(
+          'Priority: ${['Low', 'Medium', 'High'][priority.clamp(0, 2)]}',
+        );
+      }
+      if (row['isCompleted'] case final bool completed) {
+        details.add(completed ? 'Completed' : 'Not completed');
+      }
+    }
+    final dates = <String>{};
+    for (final item in operation.delta.items.where(
+      (item) => item.kind == 'weeklyPlacements',
+    )) {
+      if (item.before?['date'] case final String date) dates.add(date);
+      if (item.after?['date'] case final String date) dates.add(date);
+    }
+    if (dates.isNotEmpty) {
+      details.add('Planned dates: ${(dates.toList()..sort()).join(', ')}');
+    }
+    final text = details.isEmpty
+        ? 'Your weekly planner preferences have been kept in this saved action.'
+        : details.join('\n\n');
+    showDialog<void>(
+      context: context,
+      builder: (context) => FormDialog(
+        title: const Text('Review saved weekly action'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              operation.failure ?? 'Review your saved details before retrying.',
+            ),
+            const SizedBox(height: 16),
+            SelectableText(text),
+            const SizedBox(height: 16),
+            const Text(
+              'Your draft is kept until you discard it. Retry is available when it can be applied safely to your current plan.',
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Clipboard.setData(ClipboardData(text: text)),
+            child: const Text('Copy details'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
 
   Task? _draft(WorkspaceOperation operation) {
     if (operation.delta.items.length != 1) return null;
@@ -356,6 +424,14 @@ class FailedActionsDialog extends StatelessWidget {
                       FormActions(
                         alignment: MainAxisAlignment.start,
                         children: [
+                          if (operation.delta.items.any(
+                            (item) => item.kind.startsWith('weekly'),
+                          ))
+                            TextButton(
+                              onPressed: () =>
+                                  _reviewWeekly(context, operation),
+                              child: const Text('Review draft'),
+                            ),
                           if (editable)
                             TextButton(
                               onPressed: workspace.canWrite && !taskBusy

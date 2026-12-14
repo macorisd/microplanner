@@ -16,12 +16,14 @@ class EditorPanel extends StatelessWidget {
     this.onSubmit,
     this.canSubmit = false,
     this.footer,
+    this.compactFooter = false,
   });
   final Widget child;
   final bool dialog;
   final VoidCallback? onSubmit;
   final bool canSubmit;
   final Widget? footer;
+  final bool compactFooter;
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +36,7 @@ class EditorPanel extends StatelessWidget {
         compact ? AppTheme.spacingMedium : AppTheme.spacingLarge,
         footer == null
             ? (compact ? AppTheme.spacingMedium : AppTheme.spacingLarge)
-            : AppTheme.spacingSmall,
+            : (compactFooter ? 0 : AppTheme.spacingSmall),
       ),
       child: child,
     );
@@ -54,7 +56,7 @@ class EditorPanel extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Flexible(child: contents),
-                    FormFooter(child: footer!),
+                    FormFooter(compactTop: compactFooter, child: footer!),
                   ],
                 ),
         ),

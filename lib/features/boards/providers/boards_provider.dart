@@ -337,7 +337,7 @@ class BoardsProvider extends ChangeNotifier {
         ],
         boardTypes: [
           ...s.boardTypes,
-          if (s.schemaVersion == 2) ...WorkspaceSnapshot.defaultBoardTypes(id),
+          if (s.schemaVersion >= 2) ...WorkspaceSnapshot.defaultBoardTypes(id),
         ],
       ),
     );

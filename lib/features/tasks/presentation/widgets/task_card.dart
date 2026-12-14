@@ -246,7 +246,7 @@ class _TaskCardState extends State<TaskCard> {
                             selector: (_, boards) => (
                               boards.getSubjectById(task.subjectId),
                               boards.getTypeById(task.typeId),
-                              boards.workspace.snapshot.schemaVersion == 2,
+                              boards.workspace.snapshot.schemaVersion >= 2,
                             ),
                             builder: (context, values, _) {
                               final subject = values.$1;

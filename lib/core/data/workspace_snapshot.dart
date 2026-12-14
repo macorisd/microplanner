@@ -6,6 +6,7 @@ import '../../features/boards/data/models/board_task_type.dart';
 import '../../features/boards/data/models/subject.dart';
 import '../../features/boards/data/board_catalog.dart';
 import '../../features/tasks/data/models/task.dart';
+import '../../features/weekly_plan/data/weekly_plan.dart';
 
 class WorkspaceSnapshot {
   final int revision;
@@ -16,6 +17,9 @@ class WorkspaceSnapshot {
   final List<BoardTaskType> boardTypes;
   final List<TaskTypeList> typeLists;
   final NotificationPreferences? notificationPreferences;
+  final List<WeeklyItem> weeklyItems;
+  final List<WeeklyPlacement> weeklyPlacements;
+  final WeeklyPreferences weeklyPreferences;
   const WorkspaceSnapshot({
     this.revision = 0,
     this.boards = const [],
@@ -25,13 +29,38 @@ class WorkspaceSnapshot {
     this.boardTypes = const [],
     this.typeLists = const [],
     this.notificationPreferences,
+    this.weeklyItems = const [],
+    this.weeklyPlacements = const [],
+    this.weeklyPreferences = const WeeklyPreferences(),
   });
 
   factory WorkspaceSnapshot.fromJson(
     Map<String, dynamic> json, {
     bool upgradeLegacy = true,
   }) {
+    final version = json['schemaVersion'] as int? ?? 1;
+    if (version < 1 || version > 3) {
+      throw const FormatException(
+        'Update microplanner to read this workspace.',
+      );
+    }
     final parsed = WorkspaceSnapshot(
+      weeklyItems: ((json['weeklyItems'] as List?) ?? const [])
+          .map(
+            (row) => WeeklyItem.fromJson(Map<String, dynamic>.from(row as Map)),
+          )
+          .toList(),
+      weeklyPlacements: ((json['weeklyPlacements'] as List?) ?? const [])
+          .map(
+            (row) =>
+                WeeklyPlacement.fromJson(Map<String, dynamic>.from(row as Map)),
+          )
+          .toList(),
+      weeklyPreferences: json['weeklyPreferences'] == null
+          ? const WeeklyPreferences()
+          : WeeklyPreferences.fromJson(
+              Map<String, dynamic>.from(json['weeklyPreferences'] as Map),
+            ),
       revision: json['revision'] as int? ?? 0,
       notificationPreferences: json['notificationPreferences'] == null
           ? null
@@ -143,7 +172,7 @@ class WorkspaceSnapshot {
   }
 
   WorkspaceSnapshot upgraded() {
-    if (schemaVersion == 2) return this;
+    if (schemaVersion >= 2) return this;
     final order = <String, int>{};
     final migratedSubjects = subjects.map((subject) {
       final next = order[subject.boardId] ?? 0;
@@ -182,6 +211,13 @@ class WorkspaceSnapshot {
   }
 
   Map<String, dynamic> toJson() => {
+    if (schemaVersion >= 3) ...{
+      'weeklyItems': weeklyItems.map((item) => item.toJson()).toList(),
+      'weeklyPlacements': weeklyPlacements
+          .map((item) => item.toJson())
+          .toList(),
+      'weeklyPreferences': weeklyPreferences.toJson(),
+    },
     if (notificationPreferences != null)
       'notificationPreferences': notificationPreferences!.toJson(),
     'revision': revision,
@@ -192,8 +228,8 @@ class WorkspaceSnapshot {
             'name': b.name,
             'createdAt': b.createdAt.toUtc().toIso8601String(),
             'sortOrder': b.sortOrder,
-            if (schemaVersion == 2) 'icon': b.icon,
-            if (schemaVersion == 2) 'color': b.color,
+            if (schemaVersion >= 2) 'icon': b.icon,
+            if (schemaVersion >= 2) 'color': b.color,
           },
         )
         .toList(),
@@ -204,7 +240,7 @@ class WorkspaceSnapshot {
             'name': s.name,
             'boardId': s.boardId,
             'color': s.color,
-            if (schemaVersion == 2) 'sortOrder': s.sortOrder,
+            if (schemaVersion >= 2) 'sortOrder': s.sortOrder,
           },
         )
         .toList(),
@@ -221,15 +257,15 @@ class WorkspaceSnapshot {
             'boardId': t.boardId,
             'subjectId': t.subjectId,
             'description': t.description,
-            if (schemaVersion == 2) 'typeId': t.typeId,
+            if (schemaVersion >= 2) 'typeId': t.typeId,
             'reminderMinutes': t.reminderMinutes,
           },
         )
         .toList(),
-    if (schemaVersion == 2) 'schemaVersion': 2,
-    if (schemaVersion == 2)
+    if (schemaVersion >= 2) 'schemaVersion': schemaVersion,
+    if (schemaVersion >= 2)
       'boardTypes': boardTypes.map((type) => type.toJson()).toList(),
-    if (schemaVersion == 2)
+    if (schemaVersion >= 2)
       'typeLists': typeLists.map((list) => list.toJson()).toList(),
   };
   Map<String, dynamic> get data =>
@@ -242,17 +278,52 @@ class WorkspaceSnapshot {
     List<BoardTaskType>? boardTypes,
     List<TaskTypeList>? typeLists,
     NotificationPreferences? notificationPreferences,
-  }) => WorkspaceSnapshot(
-    revision: revision,
-    boards: boards ?? this.boards,
-    subjects: subjects ?? this.subjects,
-    tasks: tasks ?? this.tasks,
-    schemaVersion: schemaVersion ?? this.schemaVersion,
-    boardTypes: boardTypes ?? this.boardTypes,
-    typeLists: typeLists ?? this.typeLists,
-    notificationPreferences:
-        notificationPreferences ?? this.notificationPreferences,
-  );
+    List<WeeklyItem>? weeklyItems,
+    List<WeeklyPlacement>? weeklyPlacements,
+    WeeklyPreferences? weeklyPreferences,
+  }) {
+    final nextTasks = tasks ?? this.tasks;
+    final taskIds = nextTasks.map((task) => task.id).toSet();
+    final oldTasks = {for (final task in this.tasks) task.id: task};
+    final oldBoards = {for (final board in this.boards) board.id: board};
+    final items = (weeklyItems ?? this.weeklyItems).map((item) {
+      final source = oldTasks[item.taskId];
+      if (item.taskId == null ||
+          taskIds.contains(item.taskId) ||
+          source == null) {
+        return item;
+      }
+      return item.copyWith(
+        taskId: null,
+        name: source.name,
+        description: source.description,
+        priorityIndex: source.priorityIndex,
+        isCompleted: source.isCompleted,
+        textColor:
+            item.textColor ?? oldBoards[source.boardId]?.color ?? 0xff000000,
+      );
+    }).toList();
+    return WorkspaceSnapshot(
+      revision: revision,
+      boards: boards ?? this.boards,
+      subjects: subjects ?? this.subjects,
+      tasks: tasks ?? this.tasks,
+      schemaVersion:
+          weeklyItems != null ||
+              weeklyPlacements != null ||
+              weeklyPreferences != null
+          ? 3
+          : schemaVersion ?? this.schemaVersion,
+      boardTypes: boardTypes ?? this.boardTypes,
+      typeLists: typeLists ?? this.typeLists,
+      notificationPreferences:
+          notificationPreferences ?? this.notificationPreferences,
+      weeklyItems: items,
+      weeklyPlacements: weeklyPlacements ?? this.weeklyPlacements,
+      weeklyPreferences: weeklyPreferences ?? this.weeklyPreferences,
+    );
+  }
+
   WorkspaceSnapshot clone() =>
       WorkspaceSnapshot.fromJson(toJson(), upgradeLegacy: false);
 }

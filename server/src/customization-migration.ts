@@ -41,9 +41,10 @@ export function legacyTypeId(boardId: string, index: number) {
 
 /** Upgrade a legacy snapshot in memory; callers persist it atomically. */
 export function upgradeWorkspace(data: WorkspaceData): WorkspaceData {
-  if (data.schemaVersion === 2) return data;
+  if ((data.schemaVersion ?? 1) >= 2) return data;
   const orders = new Map<string, number>();
   return {
+    ...(data.notificationPreferences === undefined ? {} : { notificationPreferences: data.notificationPreferences }),
     schemaVersion: 2,
     boards: data.boards.map(board => ({ ...board, icon: 'board', color: 0xff7986cb })),
     subjects: data.subjects.map(subject => {

@@ -37,6 +37,7 @@ class ApiClient {
   }) async {
     final request = http.Request(method, baseUrl.resolve(path));
     request.headers['Content-Type'] = 'application/json';
+    request.headers['X-Workspace-Schema'] = '3';
     if (token != null) request.headers['Authorization'] = 'Bearer $token';
     if (body != null) request.body = jsonEncode(body);
     try {

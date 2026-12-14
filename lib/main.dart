@@ -22,6 +22,7 @@ import 'features/boards/data/board_selection_storage.dart';
 import 'features/boards/data/board_column_storage.dart';
 import 'features/tasks/data/models/task.dart';
 import 'features/tasks/providers/tasks_provider.dart';
+import 'features/weekly_plan/data/weekly_view_storage.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -51,6 +52,7 @@ Future<Widget> _initializeApplication() async {
   final legacy = HiveLegacyWorkspace();
   const selection = PrivateBoardSelectionStorage(storage);
   const columns = PrivateBoardColumnStorage(storage);
+  final weeklyView = WeeklyViewStorage(storage);
   late final BoardsProvider boards;
   late final NotificationController notifications;
   final auth = AuthService(
@@ -61,6 +63,7 @@ Future<Widget> _initializeApplication() async {
       await boards.drainPreferences(owner);
       await selection.erase(owner);
       await columns.erase(owner);
+      await weeklyView.erase(owner);
       await legacy.erase(owner);
       await cache.erase(owner);
     },
@@ -93,6 +96,7 @@ Future<Widget> _initializeApplication() async {
       ChangeNotifierProvider.value(value: boards),
       ChangeNotifierProvider.value(value: tasks),
       ChangeNotifierProvider.value(value: notifications),
+      Provider<WeeklyViewStorage>.value(value: weeklyView),
     ],
     child: const PlannerApp(),
   );

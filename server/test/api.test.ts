@@ -9,6 +9,7 @@ import { readConfig } from '../src/config.js';
 import { Repository } from '../src/repository.js';
 import type { Workspace } from '../src/domain.js';
 import { upgradeWorkspace } from '../src/customization-migration.js';
+import { upgradeWeekly } from '../src/weekly-plan.js';
 import { createRuntime } from '../src/runtime.js';
 
 let mongo: MongoMemoryReplSet;
@@ -46,7 +47,7 @@ async function login(sub = randomUUID()) {
   assert.equal(response.statusCode, 200, response.body);
   return response.json<{ token: string; user: { id: string } }>();
 }
-const headers = (token: string) => ({ authorization: `Bearer ${token}` });
+const headers = (token: string) => ({ authorization: `Bearer ${token}`, 'x-workspace-schema': '3' });
 async function state(token: string): Promise<Workspace> {
   const response = await app.inject({ url: '/workspace', headers: headers(token) });
   assert.equal(response.statusCode, 200, response.body); return response.json();
@@ -431,7 +432,10 @@ test('account deletion requires a fresh matching identity, erases every owner re
     description: null, deadline: '2027-01-01T12:00:00Z', createdAt: '2026-11-18T12:00:00Z',
     typeIndex: 0, priorityIndex: 0, isCompleted: false,
   });
-  const workspace = { ...upgradeWorkspace(seed), revision: seed.revision };
+  const workspace = { ...upgradeWeekly(seed), revision: seed.revision };
+  workspace.weeklyItems = [{ id: 'weekly-item', taskId: 'task', name: 'Task', description: null,
+    priorityIndex: 0, isCompleted: false, textColor: null }];
+  workspace.weeklyPlacements = [{ id: 'weekly-placement', itemId: 'weekly-item', date: '2026-12-11', position: 0 }];
   assert.equal((await save(a.token, workspace)).statusCode, 200);
   await repo.db.collection('imports').insertOne({ ownerId });
   await repo.challenge('http://127.0.0.1:3001/oauth/callback', 'unused', { ownerId, token: a.token });
@@ -449,6 +453,7 @@ test('account deletion requires a fresh matching identity, erases every owner re
   assert.equal((await request('commit', { grant }, a.token)).statusCode, 503);
   failure.mock.restore();
   assert.equal((await state(second.token)).tasks.length, 1);
+  assert.equal((await state(second.token)).weeklyPlacements!.length, 1);
   assert.deepEqual((await status()).json(), { status: 'active' });
 
   const keeperBefore = await state(keeper.token);
@@ -471,7 +476,7 @@ test('account deletion requires a fresh matching identity, erases every owner re
   assert.ok([200, 401, 409].includes(written.statusCode));
   assert.ok([200, 400, 401, 409].includes(imported.statusCode));
   assert.deepEqual((await status()).json(), { status: 'deleted' });
-  for (const name of ['boards', 'subjects', 'tasks', 'boardTypes', 'typeLists', 'imports',
+  for (const name of ['boards', 'subjects', 'tasks', 'boardTypes', 'typeLists', 'weeklyItems', 'weeklyPlacements', 'imports',
     'sessions', 'operationReceipts', 'oauthChallenges', 'deletionGrants']) {
     assert.equal(await repo.db.collection(name).countDocuments({ ownerId }), 0, name);
   }
@@ -511,4 +516,71 @@ test('Windows deletion uses a separate Google challenge bound to its original se
   assert.deepEqual(Object.keys(result.json()), ['grant']);
   assert.equal((await complete('/account/deletion/windows/complete', user.token)).statusCode, 401);
   assert.equal((await state(user.token)).boards.length, 1);
+});
+
+
+test('weekly planning round-trips, imports atomically and protects older clients and other accounts', async () => {
+  const a = await repo.login({ sub: randomUUID(), email: 'weekly-a@example.com' });
+  const b = await repo.login({ sub: randomUUID(), email: 'weekly-b@example.com' });
+  const base = await state(a.token);
+  const data = upgradeWeekly(base);
+  data.tasks.push({ id: 'weekly-task', name: 'Board source', boardId: 'default-board',
+    subjectId: null, typeId: null, description: 'Source details', priorityIndex: 2, typeIndex: 0,
+    deadline: '2027-01-03T22:55:00Z', createdAt: '2026-12-11T00:00:00Z', isCompleted: false });
+  data.weeklyItems = [
+    { id: 'linked-content', taskId: 'weekly-task', name: 'Board source', description: 'Source details', priorityIndex: 2, isCompleted: false, textColor: null },
+    { id: 'standalone', taskId: null, name: 'Independent', description: 'Notes', priorityIndex: 1, isCompleted: true, textColor: 0xff112233 },
+  ];
+  data.weeklyPlacements = [
+    { id: 'monday', itemId: 'linked-content', date: '2026-12-07', position: 0 },
+    { id: 'wednesday', itemId: 'linked-content', date: '2026-12-09', position: 0 },
+    { id: 'independent-row', itemId: 'standalone', date: '2026-12-09', position: 1 },
+  ];
+  const initial = { ...data, revision: base.revision };
+  const operation = randomUUID();
+  assert.equal((await save(a.token, initial, operation)).statusCode, 200);
+  assert.equal((await save(a.token, initial, operation)).statusCode, 200);
+  const saved = await state(a.token);
+  assert.equal(saved.revision, base.revision + 1);
+  assert.equal(saved.schemaVersion, 3);
+  assert.equal(saved.weeklyPlacements!.length, 3);
+  assert.equal(saved.tasks[0]!.deadline, '2027-01-03T22:55:00Z');
+  saved.weeklyPreferences = { ...saved.weeklyPreferences!, firstWeekday: 7, showCompleted: false };
+  assert.equal((await save(a.token, saved)).statusCode, 200);
+  const legacyRead = await app.inject({ url: '/workspace', headers: { authorization: `Bearer ${a.token}` } });
+  assert.equal(legacyRead.statusCode, 200);
+  const legacy = legacyRead.json<Workspace>();
+  assert.equal(legacy.schemaVersion, 2);
+  assert.equal(legacy.weeklyItems, undefined);
+  assert.equal(legacy.boardTypes!.length, saved.boardTypes!.length);
+  assert.equal(legacy.tasks[0]!.typeId, null);
+  legacy.tasks[0]!.name = 'Unsafe old write';
+  const rejected = await save(a.token, legacy);
+  assert.equal(rejected.statusCode, 409);
+  assert.equal(rejected.json().code, 'client_upgrade_required');
+  assert.equal((await state(a.token)).tasks[0]!.name, 'Board source');
+  assert.equal((await state(b.token)).weeklyItems, undefined);
+  const bState = await state(b.token);
+  const foreign = { ...upgradeWeekly(bState), revision: bState.revision,
+    weeklyItems: saved.weeklyItems, weeklyPlacements: saved.weeklyPlacements };
+  assert.equal((await save(b.token, foreign)).statusCode, 400);
+  const current = await state(a.token);
+  const imported = { ...data, boards: data.boards.map(board => ({ ...board, name: 'Imported weekly source' })) };
+  const sourceId = randomUUID();
+  const response = await app.inject({ method: 'POST', url: '/workspace/import', headers: headers(a.token),
+    payload: { revision: current.revision, operationId: randomUUID(), sourceId, data: imported } });
+  assert.equal(response.statusCode, 200, response.body);
+  const merged = await state(a.token);
+  assert.equal(merged.weeklyPlacements!.length, 6);
+  assert.equal(merged.weeklyItems!.length, 4);
+  assert.equal(merged.weeklyPreferences!.firstWeekday, 7);
+  assert.equal(merged.weeklyPreferences!.showCompleted, false);
+  const importedSource = merged.weeklyItems!.find(item => item.taskId !== null && item.id !== 'linked-content')!;
+  assert.notEqual(importedSource.taskId, 'weekly-task');
+  assert.ok(merged.tasks.some(task => task.id === importedSource.taskId));
+  assert.equal(new Set(merged.weeklyPlacements!.map(row => `${row.date}:${row.position}`)).size, 6);
+  const replay = await app.inject({ method: 'POST', url: '/workspace/import', headers: headers(a.token),
+    payload: { revision: merged.revision, operationId: randomUUID(), sourceId, data: imported } });
+  assert.equal(replay.statusCode, 200);
+  assert.equal((await state(a.token)).weeklyPlacements!.length, 6);
 });
