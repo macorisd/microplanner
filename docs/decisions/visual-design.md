@@ -193,6 +193,9 @@ user's eight survey answers and full-plan implementation approval that day.
   while preserving its space, including after navigating away and back.
   Highlighting a destination day must not change its content bounds.
   Source: explicit PR #27 density and drag correction, 2026-12-11.
+  Paint the insertion line above stationary item surfaces so it stays visible
+  across the target row; only the floating dragged item may cover it.
+  Source: explicit user screenshot correction, 2026-12-13.
 - Match the first item's visible top inset below the day header to its left inset.
   Weekly titles occupy at most two lines, with an ellipsis at the end of the
   second, including expanded days and drag feedback. Preserve complete names in
@@ -250,6 +253,8 @@ user's eight survey answers and full-plan implementation approval that day.
   always renders in black, independently of the selected/inherited row color.
   Show the resolved default color as a swatch on Default color; omit the separate
   Your planned item preview below the palette.
+  Label that choice "Default color (from board)" for board-backed items and
+  "Default color" for standalone items, including when a custom preset is active.
   Keep that swatch unobscured in every state; indicate selection with the chip's
   background and outline rather than a checkmark over the color sample.
   Preserve existing saved colors until the user deliberately changes them.

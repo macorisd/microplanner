@@ -2088,6 +2088,7 @@ class _DayPanelState extends State<_DayPanel> {
                         }
                       },
                       builder: (context, candidates, rejected) => DecoratedBox(
+                        position: DecorationPosition.foreground,
                         decoration: BoxDecoration(
                           border: Border(
                             top: BorderSide(

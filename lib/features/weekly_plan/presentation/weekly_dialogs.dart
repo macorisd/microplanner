@@ -463,6 +463,7 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
                       builder: (_) => WeeklyColorPicker(
                         color: _color,
                         defaultColor: defaultColor,
+                        fromBoard: _initial.taskId != null,
                       ),
                     ),
                   );
@@ -496,9 +497,11 @@ class WeeklyColorPicker extends StatefulWidget {
     super.key,
     required this.color,
     required this.defaultColor,
+    this.fromBoard = false,
   });
   final int? color;
   final int defaultColor;
+  final bool fromBoard;
   @override
   State<WeeklyColorPicker> createState() => _WeeklyColorPickerState();
 }
@@ -539,7 +542,11 @@ class _WeeklyColorPickerState extends State<WeeklyColorPicker> {
                   border: Border.all(color: AppColors.divider),
                 ),
               ),
-              label: const Text('Default color'),
+              label: Text(
+                widget.fromBoard
+                    ? 'Default color (from board)'
+                    : 'Default color',
+              ),
               selected: _color == null,
               onSelected: (_) => _select(null),
             ),

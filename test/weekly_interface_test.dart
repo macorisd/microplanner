@@ -1,4 +1,7 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -618,6 +621,103 @@ void main() {
     },
   );
 
+  for (final platform in [TargetPlatform.android, TargetPlatform.windows]) {
+    testWidgets(
+      '$platform insertion line covers stationary rows but not feedback',
+      (tester) async {
+        final (h, _, _) = await setup(
+          tester,
+          const WeeklyPlanScreen(),
+          platform: platform,
+        );
+        final monday = PlanDate.key(PlanDate.start(DateTime.now(), 1));
+        await tester.runAsync(
+          () => h.workspace.mutate(
+            (s) => s.copyWith(
+              weeklyItems: [
+                for (var i = 0; i < 3; i++)
+                  WeeklyItem(id: 'line$i', name: ['Coding', 'GTA', 'ICAI'][i]),
+              ],
+              weeklyPlacements: [
+                for (var i = 0; i < 3; i++)
+                  WeeklyPlacement(
+                    id: 'line-row$i',
+                    itemId: 'line$i',
+                    date: monday,
+                    position: i,
+                  ),
+              ],
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final target = tester.getRect(
+          find.byKey(const ValueKey('weekly-row:line-row1')),
+        );
+        final source = tester.getRect(
+          find.byKey(const ValueKey('weekly-row:line-row2')),
+        );
+        final gesture = await tester.startGesture(source.center);
+        await tester.pump(const Duration(milliseconds: 600));
+        await gesture.moveBy(const Offset(20, 0));
+        await tester.pump();
+        await gesture.moveTo(Offset(target.center.dx + 40, target.top + 3));
+        await tester.pump();
+        await gesture.moveBy(const Offset(1, 0));
+        await tester.pump();
+        final feedback = tester.getRect(
+          find.byKey(const ValueKey('weekly-row:line-row2:feedback')),
+        );
+        final lineY = target.top.ceilToDouble() + 0.5;
+        final exposedPoint = Offset(target.left + 18, lineY);
+        final coveredPoint = Offset(feedback.center.dx, lineY);
+        expect(feedback.contains(exposedPoint), isFalse);
+        expect(feedback.contains(coveredPoint), isTrue);
+        final layer =
+            tester.binding.renderViews.single.debugLayer! as OffsetLayer;
+        final pixels = await tester.runAsync(() async {
+          final image = await layer.toImage(
+            Offset.zero & tester.view.physicalSize,
+          );
+          try {
+            final data = await image.toByteData(
+              format: ui.ImageByteFormat.rawRgba,
+            );
+            return (bytes: data!.buffer.asUint8List(), width: image.width);
+          } finally {
+            image.dispose();
+          }
+        });
+        Color pixel(Offset point) {
+          final offset =
+              (point.dy.floor() * pixels!.width + point.dx.floor()) * 4;
+          final bytes = pixels.bytes;
+          return Color.fromARGB(
+            bytes[offset + 3],
+            bytes[offset],
+            bytes[offset + 1],
+            bytes[offset + 2],
+          );
+        }
+
+        expect(pixel(exposedPoint), AppColors.primary);
+        expect(pixel(coveredPoint), AppColors.surface);
+        await gesture.cancel();
+        await tester.pumpAndSettle();
+        expect(WeeklyData.day(h.workspace.snapshot, monday).map((p) => p.id), [
+          'line-row0',
+          'line-row1',
+          'line-row2',
+        ]);
+        expect(
+          tester.getRect(find.byKey(const ValueKey('weekly-row:line-row2'))),
+          source,
+        );
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+  }
+
   testWidgets(
     'dense rows have exact tap bounds and retain their gap and feedback geometry',
     (tester) async {
@@ -1233,6 +1333,7 @@ void main() {
       );
       await tester.tap(find.text('Text color'));
       await tester.pumpAndSettle();
+      expect(find.text('Default color (from board)'), findsOneWidget);
       expect(
         (tester
                     .widget<Container>(
