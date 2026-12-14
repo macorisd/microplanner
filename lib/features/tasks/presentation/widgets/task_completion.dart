@@ -95,6 +95,22 @@ class TaskFormCompletion extends StatelessWidget {
         Expanded(
           child: TextButton.icon(
             onPressed: enabled ? onPlanTask : null,
+            style:
+                TextButton.styleFrom(
+                  foregroundColor: AppColors.textPrimary,
+                  backgroundColor: AppColors.primaryLight,
+                  minimumSize: const Size(0, 48),
+                ).copyWith(
+                  backgroundColor: WidgetStateProperty.resolveWith((states) {
+                    if (states.contains(WidgetState.pressed)) {
+                      return Color.alphaBlend(
+                        AppColors.primary.withValues(alpha: 0.24),
+                        AppColors.primaryLight,
+                      );
+                    }
+                    return AppColors.primaryLight;
+                  }),
+                ),
             icon: const Icon(Icons.event_available_outlined),
             label: const Text('Plan task'),
           ),

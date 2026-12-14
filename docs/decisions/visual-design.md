@@ -78,6 +78,10 @@ user refinements (initial consolidation 2026-11-02; audited against
   In exceptionally short windows, the single message area may scroll with the
   form to preserve usable field space while keeping the action buttons fixed.
   Source: explicit user refinements during installed review, 2026-12-14.
+  Plan task has a visible light-green rounded container and darkens while
+  pressed. Use the existing primary-container colors with readable text/icon
+  contrast and preserve its row alignment and touch target. Source: explicit
+  follow-up on PR #28, 2026-12-14.
 - Form action standardization, user decision 2026-11-06, applies on Windows and
   Android and to future forms. Creation forms use "Cancel" and "Create X";
   editing forms use "Cancel" and "Save changes"; deletion confirmations use

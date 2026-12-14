@@ -7,6 +7,7 @@ import 'package:microplanner/core/constants/app_constants.dart';
 import 'package:microplanner/core/data/workspace_controller.dart';
 import 'package:microplanner/core/theme/app_motion.dart';
 import 'package:microplanner/core/theme/app_theme.dart';
+import 'package:microplanner/core/theme/app_colors.dart';
 import 'package:microplanner/core/widgets/form_actions.dart';
 import 'package:microplanner/features/boards/providers/boards_provider.dart';
 import 'package:microplanner/features/tasks/data/models/task.dart';
@@ -200,7 +201,30 @@ void main() {
       await f.open(tester);
       await tester.tap(find.text('Completed'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Plan task'));
+      final planButton = find
+          .ancestor(
+            of: find.text('Plan task'),
+            matching: find.byWidgetPredicate((widget) => widget is TextButton),
+          )
+          .first;
+      Color background() => tester
+          .widget<Material>(
+            find
+                .descendant(of: planButton, matching: find.byType(Material))
+                .first,
+          )
+          .color!;
+      final idle = background();
+      expect(idle, AppColors.primaryLight);
+      final press = await tester.startGesture(tester.getCenter(planButton));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(
+        background().computeLuminance(),
+        lessThan(idle.computeLuminance()),
+      );
+      expect(f.planned, isNull);
+      await press.up();
       await tester.pumpAndSettle();
       expect(f.planned!.isCompleted, isTrue);
       expect(f.h.workspace.snapshot.tasks.single.isCompleted, isFalse);
