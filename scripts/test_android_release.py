@@ -13,15 +13,16 @@ class ReleaseTests(unittest.TestCase):
     def fake_api(self, method, path, data=None, binary=False):
         self.calls.append((method, path))
         if path == '/actions/runs/1':
-            return {'conclusion': 'success', 'event': 'pull_request_target',
+            return {'conclusion': 'success', 'event': 'pull_request',
                     'path': '.github/workflows/version-release.yml',
-                    'head_repository': {'full_name': release.REPO}, 'head_sha': 'b' * 40}
+                    'head_repository': {'full_name': release.REPO}, 'head_sha': 'a' * 40}
         if path.startswith('/commits/'):
             return [{'number': 3, 'merged_at': '2026-10-22', 'base': {'ref': 'main'}}]
         if path == '/pulls/3':
             metadata = {'schema': 1, 'version': '0.2.0', 'tagPrefix': 'v',
                         'mainBranch': 'main', 'branch': 'feature/android-releases'}
             return {'merged': True, 'merge_commit_sha': 'a' * 40,
+                    'base': {'ref': 'main', 'repo': {'full_name': release.REPO}},
                     'head': {'sha': 'b' * 40, 'ref': 'feature/android-releases',
                              'repo': {'full_name': release.REPO}},
                     'body': '<!-- release-metadata ' + json.dumps(metadata) + ' -->'}
@@ -96,8 +97,32 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(release.resolve({'repository': {'full_name': release.REPO},
                                             'workflow_run': {'id': 1}}), {'skip': 'true'})
 
+    def test_historical_target_run_still_resolves_its_source_head(self):
+        def api(method, path, *args, **kwargs):
+            value = self.fake_api(method, path, *args, **kwargs)
+            return {**value, 'event': 'pull_request_target', 'head_sha': 'b' * 40} if path == '/actions/runs/1' else value
+        with patch.object(release, 'api', api):
+            result = release.resolve({'repository': {'full_name': release.REPO},
+                                      'workflow_run': {'id': 1}})
+        self.assertEqual(result['sha'], 'a' * 40)
+
+    def test_run_must_match_the_actual_merged_pr_and_base_repository(self):
+        for change in ({'head_sha': 'd' * 40}, {'base_repository': 'attacker/fork'}):
+            with self.subTest(change=change):
+                def api(method, path, *args, **kwargs):
+                    value = self.fake_api(method, path, *args, **kwargs)
+                    if path == '/actions/runs/1' and 'head_sha' in change:
+                        value = {**value, 'head_sha': change['head_sha']}
+                    if path == '/pulls/3' and 'base_repository' in change:
+                        value = {**value, 'base': {'ref': 'main', 'repo': {'full_name': change['base_repository']}}}
+                    return value
+                with patch.object(release, 'api', api):
+                    self.assertEqual(release.resolve({'repository': {'full_name': release.REPO},
+                                                      'workflow_run': {'id': 1}}), {'skip': 'true'})
+
     def test_untrusted_origin_and_failed_run_are_rejected(self):
-        for changed in ({'conclusion': 'failure'}, {'event': 'pull_request'},
+        for changed in ({'conclusion': 'failure'}, {'event': 'push'}, {'event': 'workflow_dispatch'},
+                        {'path': '.github/workflows/checks.yml'},
                         {'head_repository': {'full_name': 'attacker/fork'}}):
             def api(method, path, *args, **kwargs):
                 return {**self.fake_api(method, path, *args, **kwargs), **changed}

@@ -136,13 +136,19 @@ PRs, release notes, logs or tracked files. Public fingerprints may be recorded.
 
 ## Publication sequence and recovery
 
-1. A versioned PR merges. `Release version on merge` verifies it and creates an
-   immutable annotated version tag at its actual merge commit.
+1. A versioned same-repository PR merges into `main`. `Release version on merge`
+   uses `pull_request` with activity `closed`, verifies the actual merge and creates
+   an immutable annotated version tag at that merge commit. It executes only its
+   embedded Python; it never checks out or executes PR code. Do not restore the
+   former `pull_request_target` trigger: GitHub's default public-repository event
+   policy blocks it. Keep that policy enabled.
 2. `Publish Android APK` uses `workflow_run` on successful completion. This also
    works for the first implementation merge: the new workflow is then on `main`.
    It does not depend on a tag push from `GITHUB_TOKEN` triggering another workflow.
 3. A read-only resolver verifies the originating workflow, associated merged PR,
-   tag and main ancestry. The build checks out that exact merge SHA.
+   tag and main ancestry. Accept the merge SHA from a merged `pull_request` run or
+   the source head from a historical `pull_request_target` run, while verifying
+   the same-repository PR and exact tagged merge. The build checks out that SHA.
 4. API, Flutter and release-safeguard tests pass before the key is restored. A
    pinned Flutter SDK builds the APK. Package/version/certificate/checksum are
    verified, and the temporary key is removed.
