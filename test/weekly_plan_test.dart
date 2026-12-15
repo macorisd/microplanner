@@ -42,6 +42,173 @@ WorkspaceSnapshot fixture() {
 
 void main() {
   test(
+    'retired reopening changes do not block other accepted preference edits',
+    () {
+      final initial = fixture();
+      final before = {
+        ...initial.weeklyPreferences.toJson(),
+      'id': 'notifications',
+        'reopenLinkedItems': true,
+      };
+      final delta = WorkspaceDelta([
+      WorkspaceDeltaItem('weeklyPreferences', 'notifications', before, {
+          ...before,
+          'reopenLinkedItems': false,
+          'showWeekNumbers': true,
+        }),
+      ]);
+      final applied = delta.apply(initial)!;
+      expect(applied.weeklyPreferences.showWeekNumbers, isTrue);
+      expect(
+        applied.weeklyPreferences.toJson(),
+        isNot(contains('reopenLinkedItems')),
+      );
+    },
+  );
+  test(
+    'an accepted legacy standalone group-completion intent survives the upgrade',
+    () {
+      final initial = fixture().copyWith(
+        weeklyItems: [fixture().weeklyItems.single.copyWith(taskId: null)],
+      );
+      final before = initial.weeklyItems.single.toJson();
+      final intent = WorkspaceDelta([
+        WorkspaceDeltaItem('weeklyItems', 'item', before, {
+          ...before,
+          'isCompleted': true,
+        }),
+      ]);
+      final restored = intent.apply(initial)!;
+      expect(restored.weeklyPlacements.every((p) => p.isCompleted), isTrue);
+      expect(restored.tasks.single.isCompleted, isFalse);
+    },
+  );
+  test(
+    'legacy visible completion migrates once and explicit daily states survive a round trip',
+    () {
+      final old = fixture().toJson();
+      old['schemaVersion'] = 3;
+      (old['tasks'] as List).single['isCompleted'] = true;
+      for (final row in old['weeklyPlacements'] as List) {
+        (row as Map).remove('isCompleted');
+      }
+      final preferences = old['weeklyPreferences'] as Map;
+      preferences.remove('completeLinkedItems');
+      preferences.remove('reopenLinkedItems');
+      final migrated = WorkspaceSnapshot.fromJson(old);
+      expect(migrated.weeklyPlacements.every((p) => p.isCompleted), isTrue);
+      final daily = migrated.copyWith(
+        weeklyPlacements: [
+          migrated.weeklyPlacements.first.copyWith(isCompleted: false),
+          migrated.weeklyPlacements.last,
+        ],
+      );
+      expect(daily.schemaVersion, 4);
+      expect(daily.clone().weeklyPlacements.map((p) => p.isCompleted), [
+        false,
+        true,
+      ]);
+      expect(daily.weeklyPreferences.completeLinkedItems, isTrue);
+      expect(
+        daily.weeklyPreferences.toJson(),
+        isNot(contains('reopenLinkedItems')),
+      );
+      final retired = {
+        ...daily.weeklyPreferences.toJson(),
+        'reopenLinkedItems': true,
+      };
+      expect(
+        WeeklyPreferences.fromJson(retired).toJson(),
+        isNot(contains('reopenLinkedItems')),
+      );
+    },
+  );
+
+  test(
+    'canonical completion derives on each rebase using current preferences and never on refresh',
+    () {
+      final initial = fixture();
+      final finish = WorkspaceDelta.between(
+        initial,
+        initial.copyWith(
+          tasks: [initial.tasks.single.copyWith(isCompleted: true)],
+        ),
+      );
+      expect(finish.items.map((i) => i.kind), ['tasks']);
+      final complete = finish.apply(initial)!;
+      expect(complete.weeklyPlacements.every((p) => p.isCompleted), isTrue);
+      final overridden = complete.copyWith(
+        weeklyPlacements: [
+          complete.weeklyPlacements.first.copyWith(isCompleted: false),
+          complete.weeklyPlacements.last,
+        ],
+      );
+      expect(
+        const WorkspaceDelta(
+          [],
+        ).apply(overridden)!.weeklyPlacements.map((p) => p.isCompleted),
+        [false, true],
+      );
+      final disabled = initial.copyWith(
+        weeklyPreferences: initial.weeklyPreferences.copyWith(
+          completeLinkedItems: false,
+        ),
+      );
+      expect(
+        finish.apply(disabled)!.weeklyPlacements.every((p) => !p.isCompleted),
+        isTrue,
+      );
+      final reopen = WorkspaceDelta.between(
+        complete,
+        complete.copyWith(
+          tasks: [complete.tasks.single.copyWith(isCompleted: false)],
+        ),
+      );
+      expect(
+        reopen.apply(overridden)!.weeklyPlacements.map((p) => p.isCompleted),
+        [false, true],
+      );
+    },
+  );
+
+  test(
+    'new scheduling obeys completion preference while copies inherit only the source daily state',
+    () async {
+      final h = Harness();
+      await h.initialize();
+      await h.login('A');
+      final task = fixture().tasks.single.copyWith(isCompleted: true);
+      await h.workspace.mutate((s) => s.copyWith(tasks: [task]));
+      final actions = WeeklyActions(h.workspace);
+      await actions.schedule(task.id, '2026-12-14');
+      final first = actions.data.weeklyPlacements.single.id;
+      expect(actions.data.weeklyPlacements.single.isCompleted, isTrue);
+      await actions.preferences(
+        actions.data.weeklyPreferences.copyWith(completeLinkedItems: false),
+      );
+      await actions.schedule(task.id, '2026-12-16');
+      expect(actions.data.weeklyPlacements.last.isCompleted, isFalse);
+      await actions.duplicate(first, true);
+      await actions.duplicate(first, false);
+      expect(
+        actions.data.weeklyPlacements
+            .where((p) => p.date == '2026-12-14')
+            .every((p) => p.isCompleted),
+        isTrue,
+      );
+      await actions.toggleCompletion(first);
+      expect(
+        actions.data.weeklyPlacements
+            .where((p) => p.date == '2026-12-14' && p.isCompleted)
+            .length,
+        2,
+      );
+      expect(actions.data.tasks.single.isCompleted, isTrue);
+      h.dispose();
+    },
+  );
+
+  test(
     'legacy highlighted days are ignored while other preferences survive',
     () {
       final preferences = WeeklyPreferences.fromJson({
@@ -100,7 +267,8 @@ void main() {
       );
       final after = actions.data;
       expect(after.tasks.single.name, 'Prepare in board');
-      expect(after.tasks.single.isCompleted, isTrue);
+      expect(after.tasks.single.isCompleted, isFalse);
+      expect(after.weeklyPlacements.every((p) => p.isCompleted), isTrue);
       expect(after.weeklyItems.single.taskId, 'converted-task');
       expect(after.weeklyPlacements.map((p) => p.date).toSet(), {
         '2026-12-07',
@@ -113,7 +281,7 @@ void main() {
   );
 
   test(
-    'completion from a weekly appearance changes the canonical task and independent copies stay independent',
+    'completion changes only one appearance and preserves the board task and both copy modes',
     () async {
       final h = Harness();
       await h.initialize();
@@ -133,10 +301,15 @@ void main() {
         await actions.save(
           before,
           WeeklyData.resolve(before, linked).copyWith(isCompleted: true),
+          placementId: originalPlacement,
         ),
         isTrue,
       );
-      expect(actions.data.tasks.single.isCompleted, isTrue);
+      expect(actions.data.tasks.single.isCompleted, isFalse);
+      expect(
+        actions.data.weeklyPlacements.where((p) => p.isCompleted).single.id,
+        originalPlacement,
+      );
       expect(
         actions.data.weeklyItems
             .firstWhere((item) => item.taskId == null)
@@ -210,7 +383,7 @@ void main() {
         weeklyPreferences: const WeeklyPreferences(firstWeekday: 7),
       );
       final applied = WorkspaceDelta.between(old, next).apply(old)!;
-      expect(applied.schemaVersion, 3);
+      expect(applied.schemaVersion, 4);
       expect(applied.boardTypes.length, old.boardTypes.length);
       expect(applied.weeklyPreferences.firstWeekday, 7);
       expect(applied.weeklyPlacements, isEmpty);

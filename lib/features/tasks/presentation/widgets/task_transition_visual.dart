@@ -234,12 +234,18 @@ class AnimatedTaskTitle extends StatefulWidget {
   final TextStyle style;
   final bool completed;
   final TaskVisual? visual;
+  final double? strikeProgress;
+  final int? maxLines;
+  final TextOverflow overflow;
   const AnimatedTaskTitle({
     super.key,
     required this.text,
     required this.style,
     required this.completed,
     required this.visual,
+    this.strikeProgress,
+    this.maxLines,
+    this.overflow = TextOverflow.clip,
   });
   @override
   State<AnimatedTaskTitle> createState() => _AnimatedTaskTitleState();
@@ -295,8 +301,16 @@ class _AnimatedTaskTitleState extends State<AnimatedTaskTitle>
         completed: widget.completed,
         reduced: reduced,
         clock: _clock,
+        strikeProgress: widget.strikeProgress,
+        maxLines: widget.maxLines,
+        overflow: widget.overflow,
       ),
-      child: Text(widget.text, style: widget.style),
+      child: Text(
+        widget.text,
+        style: widget.style,
+        maxLines: widget.maxLines,
+        overflow: widget.overflow,
+      ),
     );
   }
 }
@@ -309,6 +323,9 @@ class _StrikePainter extends CustomPainter {
   final TaskVisual? visual;
   final bool completed, reduced;
   final Animation<double>? clock;
+  final double? strikeProgress;
+  final int? maxLines;
+  final TextOverflow overflow;
   _StrikePainter({
     required this.text,
     required this.style,
@@ -318,17 +335,25 @@ class _StrikePainter extends CustomPainter {
     required this.completed,
     required this.reduced,
     required this.clock,
+    required this.strikeProgress,
+    required this.maxLines,
+    required this.overflow,
   }) : super(repaint: visual == null || reduced ? null : clock);
   @override
   void paint(Canvas canvas, Size size) {
-    final value = visual == null || reduced
+    final value = reduced
         ? (completed ? 1.0 : 0.0)
-        : _strike(visual!, DateTime.now());
+        : strikeProgress ??
+              (visual == null
+                  ? (completed ? 1.0 : 0.0)
+                  : _strike(visual!, DateTime.now()));
     if (value <= 0) return;
     final painter = TextPainter(
       text: TextSpan(text: text, style: style),
       textDirection: direction,
       textScaler: scaler,
+      maxLines: maxLines,
+      ellipsis: overflow == TextOverflow.ellipsis ? '\u2026' : null,
     )..layout(maxWidth: size.width);
     final lines = painter.computeLineMetrics();
     final total = lines.fold<double>(0, (sum, line) => sum + line.width);
@@ -365,5 +390,8 @@ class _StrikePainter extends CustomPainter {
       old.completed != completed ||
       old.scaler != scaler ||
       old.direction != direction ||
-      old.reduced != reduced;
+      old.reduced != reduced ||
+      old.strikeProgress != strikeProgress ||
+      old.maxLines != maxLines ||
+      old.overflow != overflow;
 }

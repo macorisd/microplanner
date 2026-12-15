@@ -100,7 +100,7 @@ class WorkspaceDelta {
   WorkspaceSnapshot? apply(WorkspaceSnapshot current) {
     final result = current.toJson();
     if (items.any((item) => item.kind.startsWith('weekly'))) {
-      result['schemaVersion'] = 3;
+      result['schemaVersion'] = 4;
     }
     final lists = {for (final kind in kinds) kind: _rows(result[kind])};
     final indexes = {
@@ -185,6 +185,11 @@ class WorkspaceDelta {
           updated['typeId'] = nextType;
         }
         for (final key in {...old.keys, ...next.keys}) {
+          // Retiring this preference must not strand unrelated queued settings.
+          // Exact recorded request bodies remain untouched for receipt replay.
+          if (item.kind == 'weeklyPreferences' && key == 'reopenLinkedItems') {
+            continue;
+          }
           if (_valueEqual(old[key], next[key])) continue;
           if (!_valueEqual(updated[key], old[key]) &&
               !_valueEqual(updated[key], next[key])) {
@@ -215,7 +220,24 @@ class WorkspaceDelta {
           : updatedRows;
     }
     try {
-      final snapshot = WorkspaceSnapshot.fromJson(result);
+      // Accepted pre-upgrade shared-completion intents retain their original
+      // group-wide meaning once. New editors write placement completion only.
+      for (final item in items) {
+        if (item.kind == 'weeklyItems' &&
+            item.before != null &&
+            item.after != null &&
+            item.before!['taskId'] == item.after!['taskId'] &&
+            item.before!['isCompleted'] != item.after!['isCompleted']) {
+          for (final row in result['weeklyPlacements'] as List? ?? const []) {
+            if (row['itemId'] == item.id) {
+              row['isCompleted'] = item.after!['isCompleted'];
+            }
+          }
+        }
+      }
+      final snapshot = WorkspaceSnapshot.fromJson(
+        result,
+      ).withTaskCompletionFrom(current);
       return WorkspaceLimits.validate(snapshot, previous: current) == null
           ? snapshot
           : null;

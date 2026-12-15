@@ -218,14 +218,22 @@ export async function buildApp(repo: Repository, config: Config, options: {
     return { status: 'signed_out' };
   });
   app.get('/workspace', { preHandler: authenticate }, async request =>
-    workspaceForClient(await repo.workspace(request.ownerId!), request.headers['x-workspace-schema'] === '3'));
+    workspaceForClient(await repo.workspace(request.ownerId!), request.headers['x-workspace-schema']));
   app.put('/workspace', { preHandler: authenticate }, async request => {
     const body = saveSchema.parse(request.body);
-    return workspaceForClient(await repo.save(request.ownerId!, body.revision, body.operationId, body.data), request.headers['x-workspace-schema'] === '3');
+    if (request.headers['x-workspace-schema'] !== '4') {
+      if (body.data.schemaVersion === 4) throw new ApiError(409, 'client_upgrade_required', 'Update microplanner before editing this workspace.');
+      workspaceForClient(await repo.workspace(request.ownerId!), request.headers['x-workspace-schema']);
+    }
+    return workspaceForClient(await repo.save(request.ownerId!, body.revision, body.operationId, body.data), request.headers['x-workspace-schema']);
   });
   app.post('/workspace/import', { preHandler: authenticate }, async request => {
     const body = importSchema.parse(request.body);
-    return workspaceForClient(await repo.save(request.ownerId!, body.revision, body.operationId, body.data, body.sourceId), request.headers['x-workspace-schema'] === '3');
+    if (request.headers['x-workspace-schema'] !== '4') {
+      if (body.data.schemaVersion === 4) throw new ApiError(409, 'client_upgrade_required', 'Update microplanner before importing this workspace.');
+      workspaceForClient(await repo.workspace(request.ownerId!), request.headers['x-workspace-schema']);
+    }
+    return workspaceForClient(await repo.save(request.ownerId!, body.revision, body.operationId, body.data, body.sourceId), request.headers['x-workspace-schema']);
   });
   return app;
 }

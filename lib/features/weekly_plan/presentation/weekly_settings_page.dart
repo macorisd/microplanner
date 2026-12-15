@@ -78,6 +78,18 @@ class _WeeklySettingsPageState extends State<WeeklySettingsPage>
         ),
         SwitchListTile.adaptive(
           contentPadding: EdgeInsets.zero,
+          title: const Text('Complete linked plan items'),
+          subtitle: const Text(
+            'When a board task is marked as completed, also complete its linked items in the weekly plan.',
+          ),
+          value: preferences.completeLinkedItems,
+          onChanged: enabled
+              ? (value) =>
+                    _change(preferences.copyWith(completeLinkedItems: value))
+              : null,
+        ),
+        SwitchListTile.adaptive(
+          contentPadding: EdgeInsets.zero,
           title: const Text('Show week numbers'),
           subtitle: const Text('ISO week numbers alongside the date range.'),
           value: preferences.showWeekNumbers,

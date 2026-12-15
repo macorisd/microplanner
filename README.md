@@ -103,6 +103,7 @@ Android downloads appear in Releases after publication.
 <!-- release-history:start -->
 | Version | Changes |
 | --- | --- |
+| 0.15.0 | <ul><li>Complete each planned day's work independently, with configurable completion from board tasks.</li><li>Drag to complete, copy, edit or delete; drop on the week dates to move to a date.</li></ul> |
 | [0.14.1](https://github.com/macorisd/microplanner/releases/tag/v0.14.1) | <ul><li>Fit task forms on tall phones while preserving rounded fields and priority icons.</li><li>Use a larger aligned Completed control, earlier Plan task, and consistent field spacing with compact validation labels and floating save-error notices.</li></ul> |
 | [0.14.0](https://github.com/macorisd/microplanner/releases/tag/v0.14.0) | <ul><li>Plan weeks with linked board tasks, standalone items, duplication and drag-and-drop scheduling.</li><li>Configure your weekly view in Settings > Weekly Planner.</li></ul> |
 | [0.13.0](https://github.com/macorisd/microplanner/releases/tag/v0.13.0) | Permanently delete your microplanner account from Settings > Account. |

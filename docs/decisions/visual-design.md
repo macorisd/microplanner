@@ -244,6 +244,13 @@ user's eight survey answers and full-plan implementation approval that day.
   Weekly titles occupy at most two lines, with an ellipsis at the end of the
   second, including expanded days and drag feedback. Preserve complete names in
   data, accessibility labels and editors. Source: PR #27 refinement, 2026-12-11.
+- Weekly titles animate completion and its reversal using the board title's
+  left-to-right strike drawing and timing. Preserve the two-line ellipsis and row
+  geometry, honor reduced motion, and do not replay completed titles on initial
+  display. Keep the priority exclamation marks at the right for both complete and
+  incomplete appearances; completion must not replace them with a tick. If completed
+  items are hidden, let the strike finish before removing a newly completed row.
+  Source: explicit PR #30 refinement, 2026-12-15.
 - Today appears to the right of the selector when viewing a past week and to its
   left when viewing a future week. Hide it in the current week and center the
   selector in the available toolbar. Preserve the selector's width in all three
@@ -257,6 +264,11 @@ user's eight survey answers and full-plan implementation approval that day.
   color animation or hover overlay. All Today returns, clicked or dragged, slide
   directly to the current week even from distant weeks, with the usual brief
   transition and reduced-motion behavior (explicit correction, 2026-12-13).
+  The displayed week-date range is also a highlighted drop target while holding
+  an item, with consistent rounded navigation-target styling. Releasing there
+  opens the existing date picker titled "Move to date". Preserve selector width,
+  fixed arrow slots and the ordinary toolbar layout. Source: explicit user
+  refinement, 2026-12-15.
 - Week navigation is a continuous horizontal pager. On Android the current and
   destination weeks follow the finger together: reveal the destination's day
   panels during the gesture, with no replacement, fade or reset at release.
@@ -272,7 +284,11 @@ user's eight survey answers and full-plan implementation approval that day.
   Source: explicit PR #27 motion correction, 2026-12-11.
 - As soon as an item is picked up, show four rounded drop zones in order,
   including while the pointer remains at its pickup position:
-  Remove from plan, Duplicate, Add to board / Edit task, Move to date. Use a 2x2
+  Mark as completed / Mark as incomplete, Copy, Add to board / Edit task, Delete.
+  Give completion a readable green distinct from Copy's primary color; preserve
+  the established completion-control style and distinguish deletion in red.
+  This action order supersedes the earlier one; Move to date is reached through
+  the week-date range. Source: explicit user request, 2026-12-15. Use a 2x2
   layout in the eighth slot of the two-column week grid; use a bottom strip when
   no usable eighth slot exists, including seven-column Windows and expanded days.
   Reveal the relevant action name while hovering and act only on a valid release.
@@ -282,7 +298,7 @@ user's eight survey answers and full-plan implementation approval that day.
   arrow. This supersedes displaying a stationary grid during edge navigation.
   Today's rounded perimeter must paint continuously above its gray header,
   including both upper corners, on Windows and Android.
-  Duplicate and Choose a board use a compact content-to-Cancel gap while retaining
+  Copy item and Choose a board use a compact content-to-Cancel gap while retaining
   normal footer bottom/right padding. Source: PR #27 follow-up, Q09 and the user's
   immediate-pickup/static-background correction, 2026-12-13.
 

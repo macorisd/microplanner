@@ -11,6 +11,7 @@ Future<DateTime?> showTaskDatePicker({
   required DateTime lastDate,
   required Locale locale,
   required DatePickerEntryMode initialEntryMode,
+  String title = 'Select date',
   TransitionBuilder? builder,
 }) => showDialog<DateTime>(
   context: context,
@@ -23,6 +24,7 @@ Future<DateTime?> showTaskDatePicker({
         firstDate: firstDate,
         lastDate: lastDate,
         input: initialEntryMode == DatePickerEntryMode.inputOnly,
+        title: title,
       ),
     );
     return builder?.call(context, child) ?? child;
@@ -35,12 +37,14 @@ class TaskDatePickerDialog extends StatefulWidget {
   final DateTime firstDate;
   final DateTime lastDate;
   final bool input;
+  final String title;
   const TaskDatePickerDialog({
     super.key,
     required this.initialDate,
     required this.firstDate,
     required this.lastDate,
     this.input = false,
+    this.title = 'Select date',
   });
   @override
   State<TaskDatePickerDialog> createState() => _TaskDatePickerDialogState();
@@ -171,7 +175,7 @@ class _TaskDatePickerDialogState extends State<TaskDatePickerDialog> {
                         Align(
                           alignment: Alignment.centerLeft,
                           child: Text(
-                            'Select date',
+                            widget.title,
                             style: Theme.of(context).textTheme.titleLarge,
                           ),
                         ),

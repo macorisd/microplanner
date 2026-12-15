@@ -1,10 +1,69 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { dataSchema } from '../src/domain.js';
-import { plannedDate, upgradeWeekly } from '../src/weekly-plan.js';
+import { plannedDate, upgradeWeekly, upgradeDailyCompletion, propagateTaskCompletion, workspaceForClient } from '../src/weekly-plan.js';
 
 const legacy = { boards: [{ id: 'b', name: 'Board', createdAt: '2026-12-11T00:00:00Z', sortOrder: 0 }],
   subjects: [], tasks: [], notificationPreferences: { advanceMinutes: 45, atDeadline: true } };
+
+function dailyFixture() {
+  const data = upgradeWeekly(legacy);
+  data.tasks = [{ id: 't', boardId: 'b', name: 'Task', description: null,
+    deadline: '2027-01-01T00:00:00Z', createdAt: '2026-12-11T00:00:00Z',
+    subjectId: null, typeIndex: 0, typeId: null, priorityIndex: 1, isCompleted: true }];
+  data.weeklyItems = [{ id: 'i', taskId: 't', name: 'Task', description: null,
+    priorityIndex: 1, isCompleted: false, textColor: null }];
+  data.weeklyPlacements = [
+    { id: 'p', itemId: 'i', date: '2026-12-14', position: 0 },
+    { id: 'q', itemId: 'i', date: '2026-12-16', position: 0, isCompleted: false },
+  ];
+  return data;
+}
+
+test('daily migration uses the legacy visible state once and preserves explicit overrides', () => {
+  const old = dailyFixture();
+  const data = upgradeDailyCompletion(old);
+  assert.equal(old.schemaVersion, 3);
+  assert.equal(data.schemaVersion, 4);
+  assert.deepEqual(data.weeklyPlacements!.map(p => p.isCompleted), [true, false]);
+  assert.deepEqual(upgradeDailyCompletion(data), data);
+  assert.equal(dataSchema.safeParse(data).success, true);
+  assert.equal(dataSchema.safeParse({ ...data, weeklyPlacements: old.weeklyPlacements }).success, false);
+  assert.equal(dataSchema.safeParse({ ...data, weeklyPreferences: { ...data.weeklyPreferences,
+    completeLinkedItems: false, reopenLinkedItems: true } }).success, true);
+  const retired = upgradeDailyCompletion({ ...data, weeklyPreferences: {
+    ...data.weeklyPreferences!, completeLinkedItems: false, reopenLinkedItems: true } });
+  assert.equal('reopenLinkedItems' in retired.weeklyPreferences!, false);
+  const viewed = workspaceForClient({ ...old, revision: 3 }, '4');
+  assert.equal(viewed.schemaVersion, 4);
+  assert.equal(viewed.revision, 3);
+  assert.throws(() => workspaceForClient({ ...data, revision: 3 }, '3'), /Update microplanner/);
+});
+
+test('completion obeys its setting; reopening always preserves daily history, including old clients', () => {
+  for (const complete of [true, false]) {
+    const previous = upgradeDailyCompletion(dailyFixture());
+    previous.weeklyPreferences = { ...previous.weeklyPreferences!, completeLinkedItems: complete };
+    const next = structuredClone(previous);
+    next.tasks[0]!.isCompleted = false;
+    const undone = propagateTaskCompletion(previous, next);
+    assert.deepEqual(undone.weeklyPlacements!.map(p => p.isCompleted), [true, false]);
+    for (const retired of [true, false]) {
+      const oldClient = structuredClone(next);
+      oldClient.weeklyPreferences!.reopenLinkedItems = retired;
+      oldClient.weeklyPlacements![0]!.isCompleted = false;
+      const preserved = propagateTaskCompletion(previous, oldClient);
+      assert.deepEqual(preserved.weeklyPlacements!.map(p => p.isCompleted), [true, false]);
+      assert.equal('reopenLinkedItems' in preserved.weeklyPreferences!, false);
+    }
+    const finished = propagateTaskCompletion(next, previous);
+    assert.deepEqual(finished.weeklyPlacements!.map(p => p.isCompleted), complete ? [true, true] : [true, false]);
+    assert.deepEqual(propagateTaskCompletion(previous, previous), previous);
+    const edited = structuredClone(previous);
+    edited.weeklyPlacements![0]!.isCompleted = false;
+    assert.deepEqual(propagateTaskCompletion(previous, edited).weeklyPlacements!.map(p => p.isCompleted), [false, false]);
+  }
+});
 test('weekly upgrade retains existing identities and notification preferences', () => {
   const data = upgradeWeekly(legacy);
   assert.equal(data.schemaVersion, 3);

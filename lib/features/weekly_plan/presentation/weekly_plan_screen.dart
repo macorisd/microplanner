@@ -10,6 +10,8 @@ import '../../../core/data/workspace_snapshot.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../boards/data/board_catalog.dart';
+import '../../tasks/presentation/widgets/task_transition_visual.dart';
+import '../../tasks/providers/task_transitions.dart';
 import '../data/weekly_actions.dart';
 import '../data/weekly_plan.dart';
 import '../data/weekly_view_storage.dart';
@@ -311,6 +313,17 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
 
   void _dropAction(String id, WeeklyDropAction action) {
     if (_modal) return;
+    if (action == WeeklyDropAction.complete) {
+      _finishDrag();
+      unawaited(
+        _run(
+          WeeklyActions(
+            context.read<WorkspaceController>(),
+          ).toggleCompletion(id),
+        ),
+      );
+      return;
+    }
     _modal = true;
     _finishDrag();
     // Let the avatar and its targets detach before opening a modal route.
@@ -326,6 +339,41 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
           action,
           onWrite: (future) => unawaited(_run(future)),
         );
+      } finally {
+        _modal = false;
+      }
+    });
+  }
+
+  void _moveToDate(String id) {
+    if (_modal) return;
+    _modal = true;
+    _finishDrag();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        if (!mounted || context.read<WorkspaceController>().ownerId != _owner) {
+          return;
+        }
+        final actions = WeeklyActions(context.read<WorkspaceController>());
+        final placement = actions.data.weeklyPlacements
+            .where((p) => p.id == id)
+            .firstOrNull;
+        if (placement == null ||
+            actions.itemLocked(placement.itemId) ||
+            actions.dayLocked(placement.date)) {
+          return;
+        }
+        final date = await chooseWeeklyDate(
+          context,
+          PlanDate.parse(placement.date),
+          title: 'Move to date',
+        );
+        if (date != null &&
+            mounted &&
+            actions.active &&
+            PlanDate.key(date) != placement.date) {
+          unawaited(_run(actions.move(id, PlanDate.key(date))));
+        }
       } finally {
         _modal = false;
       }
@@ -523,24 +571,48 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
           icon: const Icon(Icons.chevron_left_rounded),
         ),
         Expanded(
-          child: TextButton(
-            key: const ValueKey('weekly-week-selector'),
-            onPressed: _jump,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  range,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+          child: DragTarget<String>(
+            onWillAcceptWithDetails: (details) =>
+                details.data == _dragged &&
+                draggedPlacement != null &&
+                !actions.itemLocked(draggedPlacement.itemId) &&
+                !actions.dayLocked(draggedPlacement.date),
+            onAcceptWithDetails: (details) => _moveToDate(details.data),
+            builder: (context, candidates, rejected) => DecoratedBox(
+              decoration: _dragged != null
+                  ? _weekNavigationDecoration(candidates.isNotEmpty)
+                  : const BoxDecoration(),
+              child: TextButton(
+                key: const ValueKey('weekly-week-selector'),
+                onPressed: _jump,
+                style: _dragged == null
+                    ? null
+                    : TextButton.styleFrom(
+                        animationDuration: Duration.zero,
+                        backgroundColor: Colors.transparent,
+                        foregroundColor: Colors.white,
+                        overlayColor: Colors.transparent,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      range,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    if (preferences.showWeekNumbers)
+                      Text(
+                        PlanDate.isoLabel(start),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                  ],
                 ),
-                if (preferences.showWeekNumbers)
-                  Text(
-                    PlanDate.isoLabel(start),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 11),
-                  ),
-              ],
+              ),
             ),
           ),
         ),
@@ -681,6 +753,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
                     child: _WeeklyDragActions(
                       hidden: _overWeekEdge,
                       placementId: draggedPlacement?.id,
+                      completed: draggedPlacement?.isCompleted ?? false,
                       linked:
                           draggedItem?.taskId != null &&
                           tasks.containsKey(draggedItem!.taskId),
@@ -1238,6 +1311,7 @@ class _WeeklyDragActions extends StatefulWidget {
     required this.placementId,
     required this.hidden,
     required this.linked,
+    required this.completed,
     required this.enabled,
     required this.android,
     required this.focused,
@@ -1248,7 +1322,7 @@ class _WeeklyDragActions extends StatefulWidget {
   });
   final String? placementId;
   final bool hidden;
-  final bool linked, enabled, android, focused;
+  final bool linked, completed, enabled, android, focused;
   final ValueNotifier<double?> dragOffset;
   final ValueChanged<WeeklyDropAction?> onHover;
   final ValueChanged<WeeklyDropAction> onAction;
@@ -1343,6 +1417,7 @@ class _WeeklyDragActionsState extends State<_WeeklyDragActions> {
           child: AbsorbPointer(
             child: _WeekActionZones(
               linked: widget.linked,
+              completed: widget.completed,
               columns: _columns,
               enabled: widget.enabled,
               hovered: _hovered,
@@ -1390,11 +1465,12 @@ class _WeeklyDragActionsState extends State<_WeeklyDragActions> {
 class _WeekActionZones extends StatelessWidget {
   const _WeekActionZones({
     required this.linked,
+    required this.completed,
     required this.columns,
     required this.enabled,
     required this.hovered,
   });
-  final bool linked, enabled;
+  final bool linked, completed, enabled;
   final int columns;
   final WeeklyDropAction? hovered;
 
@@ -1418,6 +1494,7 @@ class _WeekActionZones extends StatelessWidget {
             key: ValueKey('weekly-drop:${action.name}'),
             action: action,
             linked: linked,
+            completed: completed,
             enabled: enabled,
             active: hovered == action,
           ),
@@ -1431,11 +1508,12 @@ class _WeekActionTarget extends StatefulWidget {
     super.key,
     required this.action,
     required this.linked,
+    required this.completed,
     required this.enabled,
     required this.active,
   });
   final WeeklyDropAction action;
-  final bool linked, enabled, active;
+  final bool linked, completed, enabled, active;
 
   @override
   State<_WeekActionTarget> createState() => _WeekActionTargetState();
@@ -1478,7 +1556,10 @@ class _WeekActionTargetState extends State<_WeekActionTarget> {
         final maximum = math.min(240.0, root.size.width - 16);
         final painter = TextPainter(
           text: TextSpan(
-            text: widget.action.label(widget.linked),
+            text: widget.action.label(
+              widget.linked,
+              completed: widget.completed,
+            ),
             style: style,
           ),
           textDirection: Directionality.of(context),
@@ -1505,7 +1586,10 @@ class _WeekActionTargetState extends State<_WeekActionTarget> {
                   vertical: 8,
                 ),
                 child: Text(
-                  widget.action.label(widget.linked),
+                  widget.action.label(
+                    widget.linked,
+                    completed: widget.completed,
+                  ),
                   style: style,
                   textAlign: TextAlign.center,
                 ),
@@ -1547,23 +1631,20 @@ class _WeekActionTargetState extends State<_WeekActionTarget> {
         ? null
         : BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: widget.action == WeeklyDropAction.remove
-                  ? Colors.red.shade700
-                  : AppColors.primary,
-              width: 2,
-            ),
+            border: Border.all(color: _actionColor, width: 2),
           ),
     child: Icon(
-      widget.action.icon(widget.linked),
+      widget.action.icon(widget.linked, completed: widget.completed),
       size: 24,
-      color: !widget.enabled
-          ? AppColors.textSecondary
-          : widget.action == WeeklyDropAction.remove
-          ? Colors.red.shade700
-          : AppColors.primary,
+      color: !widget.enabled ? AppColors.textSecondary : _actionColor,
     ),
   );
+
+  Color get _actionColor => switch (widget.action) {
+    WeeklyDropAction.complete => Colors.green.shade700,
+    WeeklyDropAction.remove => Colors.red.shade700,
+    _ => AppColors.primary,
+  };
 }
 
 const _weekNavigationDwell = Duration(milliseconds: 450);
@@ -1680,6 +1761,27 @@ class _DayPanel extends StatefulWidget {
 }
 
 class _DayPanelState extends State<_DayPanel> {
+  final _completionHolds = <String, Timer>{};
+
+  bool _visible(WeeklyPlacement placement) =>
+      widget.data.weeklyPreferences.showCompleted ||
+      !placement.isCompleted ||
+      _completionHolds.containsKey(placement.id) ||
+      widget.dragged == placement.id;
+
+  void _clearCompletionHolds() {
+    for (final timer in _completionHolds.values) {
+      timer.cancel();
+    }
+    _completionHolds.clear();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) _clearCompletionHolds();
+  }
+
   late final ScrollController _scroll = ScrollController(
     initialScrollOffset: widget.initialOffset,
   )..addListener(() => widget.onScroll(_scroll.offset));
@@ -1700,6 +1802,33 @@ class _DayPanelState extends State<_DayPanel> {
   @override
   void didUpdateWidget(covariant _DayPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.date != oldWidget.date ||
+        widget.data.weeklyPreferences.showCompleted ||
+        MediaQuery.disableAnimationsOf(context)) {
+      _clearCompletionHolds();
+    } else {
+      final current = {
+        for (final p in WeeklyData.day(widget.data, widget.date)) p.id: p,
+      };
+      for (final id in _completionHolds.keys.toList()) {
+        if (current[id]?.isCompleted != true) {
+          _completionHolds.remove(id)?.cancel();
+        }
+      }
+      if (!oldWidget.data.weeklyPreferences.showCompleted) {
+        for (final before in WeeklyData.day(oldWidget.data, oldWidget.date)) {
+          if (!before.isCompleted && current[before.id]?.isCompleted == true) {
+            _completionHolds.remove(before.id)?.cancel();
+            _completionHolds[before.id] = Timer(
+              TaskTransitions.baseDuration,
+              () {
+                if (mounted) setState(() => _completionHolds.remove(before.id));
+              },
+            );
+          }
+        }
+      }
+    }
     if (widget.reveal != oldWidget.reveal &&
         widget.data.weeklyPlacements.any(
           (p) => p.id == widget.reveal && p.date == widget.date,
@@ -1762,13 +1891,10 @@ class _DayPanelState extends State<_DayPanel> {
   }
 
   void _relative(String id, int direction) {
-    final rows = WeeklyData.day(widget.data, widget.date)
-        .where(
-          (p) =>
-              widget.data.weeklyPreferences.showCompleted ||
-              widget.items[p.itemId]?.isCompleted != true,
-        )
-        .toList();
+    final rows = WeeklyData.day(
+      widget.data,
+      widget.date,
+    ).where(_visible).toList();
     final index = rows.indexWhere((p) => p.id == id);
     if (index < 0 || !_accept(id)) return;
     if (direction < 0 && index > 0) widget.onMove(id, rows[index - 1].id);
@@ -1779,6 +1905,7 @@ class _DayPanelState extends State<_DayPanel> {
 
   @override
   void dispose() {
+    _clearCompletionHolds();
     _stopScroll();
     _scroll.dispose();
     super.dispose();
@@ -1789,13 +1916,7 @@ class _DayPanelState extends State<_DayPanel> {
     final date = PlanDate.parse(widget.date, checkBounds: false);
     final today = widget.date == PlanDate.key(DateTime.now());
     final all = WeeklyData.day(widget.data, widget.date);
-    final rows = all
-        .where(
-          (p) =>
-              widget.data.weeklyPreferences.showCompleted ||
-              widget.items[p.itemId]?.isCompleted != true,
-        )
-        .toList();
+    final rows = all.where(_visible).toList();
     final validDay = date.year >= 1900 && date.year <= 2999;
     final dayLocked = !validDay || widget.actions.dayLocked(widget.date);
     return DragTarget<String>(
@@ -1920,210 +2041,246 @@ class _DayPanelState extends State<_DayPanel> {
                       return const SizedBox(height: 32);
                     }
                     final placement = rows[index];
-                    final item = widget.items[placement.itemId];
+                    final item = widget.items[placement.itemId]?.copyWith(
+                      isCompleted: placement.isCompleted,
+                    );
                     if (item == null) {
                       return const Text('Item unavailable. Refresh to reload.');
                     }
-                    final locked =
-                        dayLocked || widget.actions.itemLocked(item.id);
-                    Widget row({bool feedback = false}) => Material(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(10),
-                      child: InkWell(
-                        key: ValueKey(
-                          'weekly-row:${placement.id}${feedback ? ':feedback' : ''}',
-                        ),
-                        onTap: locked || feedback
-                            ? null
-                            : () => widget.onEdit(placement.id),
-                        borderRadius: BorderRadius.circular(10),
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minHeight: widget.focused ? 24 : 20,
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 4,
-                              vertical: 1,
-                            ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                if (widget.icons[item.id]
-                                    case final IconData icon) ...[
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 2),
-                                    child: Icon(
-                                      icon,
-                                      size: 16,
-                                      color: Color(widget.iconColors[item.id]!),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                ],
-                                Expanded(
-                                  child: AnimatedDefaultTextStyle(
-                                    duration: AppMotion.duration(
-                                      context,
-                                      AppMotion.fast,
-                                    ),
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .bodyMedium!
-                                        .copyWith(
-                                          fontSize: widget.focused ? 16 : 13,
-                                          height: 1.3,
-                                          color: Color(widget.colors[item.id]!)
-                                              .withValues(
-                                                alpha: item.isCompleted
-                                                    ? 0.45
-                                                    : 1,
-                                              ),
-                                          decoration: item.isCompleted
-                                              ? TextDecoration.lineThrough
-                                              : TextDecoration.none,
-                                          decorationColor: Colors.black,
-                                        ),
-                                    child: Text(
-                                      item.name,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 4),
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 2),
-                                  child: Text(
-                                    item.isCompleted
-                                        ? '✓'
-                                        : '!' * (item.priorityIndex + 1),
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      color: item.isCompleted
-                                          ? AppColors.primary
-                                          : AppColors.textSecondary,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                    final feedback = Material(
-                      elevation: 6,
-                      borderRadius: BorderRadius.circular(10),
-                      color: AppColors.surface,
-                      child: SizedBox(
-                        width: constraints.maxWidth - 16,
-                        child: row(feedback: true),
-                      ),
-                    );
-                    final child = Semantics(
-                      button: true,
-                      enabled: !locked,
-                      excludeSemantics: true,
-                      onTap: locked ? null : () => widget.onEdit(placement.id),
-                      customSemanticsActions: locked
-                          ? null
-                          : {
-                              CustomSemanticsAction(label: 'Move up'): () =>
-                                  _relative(placement.id, -1),
-                              CustomSemanticsAction(label: 'Move down'): () =>
-                                  _relative(placement.id, 1),
-                            },
-                      label:
-                          '${item.name}, ${item.isCompleted ? 'completed' : 'not completed'}, priority ${['low', 'medium', 'high'][item.priorityIndex]}',
-                      child: locked
-                          ? Opacity(opacity: 0.65, child: row())
-                          : Theme.of(context).platform == TargetPlatform.android
-                          ? LongPressDraggable<String>(
-                              data: placement.id,
-                              rootOverlay: true,
-                              feedback: feedback,
-                              onDragStarted: () => widget.onDrag(placement.id),
-                              onDragUpdate: widget.onDragUpdate,
-                              onDragEnd: (_) {
-                                _stopScroll();
-                                widget.onDragEnd();
-                              },
-                              childWhenDragging: Opacity(
-                                opacity: 0,
-                                child: row(),
-                              ),
-                              child: row(),
-                            )
-                          : Draggable<String>(
-                              data: placement.id,
-                              rootOverlay: true,
-                              feedback: feedback,
-                              onDragStarted: () => widget.onDrag(placement.id),
-                              onDragUpdate: widget.onDragUpdate,
-                              onDragEnd: (_) {
-                                _stopScroll();
-                                widget.onDragEnd();
-                              },
-                              childWhenDragging: Opacity(
-                                opacity: 0,
-                                child: row(),
-                              ),
-                              child: row(),
-                            ),
-                    );
-                    return DragTarget<String>(
+                    return TweenAnimationBuilder<double>(
                       key: ValueKey(placement.id),
-                      onWillAcceptWithDetails: (details) =>
-                          _accept(details.data),
-                      onMove: _dragScroll,
-                      onLeave: (_) => _stopScroll(),
-                      onAcceptWithDetails: (details) {
-                        _stopScroll();
-                        if (details.data == placement.id) {
-                          widget.onDragEnd();
-                        } else {
-                          widget.onMove(details.data, placement.id);
-                        }
-                      },
-                      builder: (context, candidates, rejected) => DecoratedBox(
-                        position: DecorationPosition.foreground,
-                        decoration: BoxDecoration(
-                          border: Border(
-                            top: BorderSide(
-                              color: candidates.isEmpty
-                                  ? Colors.transparent
-                                  : AppColors.primary,
-                              width: 2,
+                      tween: Tween(
+                        begin: item.isCompleted ? 1 : 0,
+                        end: item.isCompleted ? 1 : 0,
+                      ),
+                      duration: AppMotion.duration(
+                        context,
+                        TaskTransitions.baseDuration,
+                      ),
+                      curve: Curves.easeInOutCubic,
+                      builder: (context, strike, _) {
+                        final locked =
+                            dayLocked || widget.actions.itemLocked(item.id);
+                        Widget row({bool feedback = false}) => Material(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(10),
+                          child: InkWell(
+                            key: ValueKey(
+                              'weekly-row:${placement.id}${feedback ? ':feedback' : ''}',
                             ),
-                          ),
-                        ),
-                        child: CallbackShortcuts(
-                          bindings: {
-                            const SingleActivator(
-                              LogicalKeyboardKey.arrowUp,
-                              alt: true,
-                            ): () =>
-                                _relative(placement.id, -1),
-                            const SingleActivator(
-                              LogicalKeyboardKey.arrowDown,
-                              alt: true,
-                            ): () =>
-                                _relative(placement.id, 1),
-                          },
-                          child: IgnorePointer(
-                            ignoring: widget.dragged == placement.id,
-                            child: ExcludeSemantics(
-                              excluding: widget.dragged == placement.id,
-                              child: Opacity(
-                                opacity: widget.dragged == placement.id ? 0 : 1,
-                                child: child,
+                            onTap: locked || feedback
+                                ? null
+                                : () => widget.onEdit(placement.id),
+                            borderRadius: BorderRadius.circular(10),
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                minHeight: widget.focused ? 24 : 20,
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                  vertical: 1,
+                                ),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    if (widget.icons[item.id]
+                                        case final IconData icon) ...[
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 2),
+                                        child: Icon(
+                                          icon,
+                                          size: 16,
+                                          color: Color(
+                                            widget.iconColors[item.id]!,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                    ],
+                                    Expanded(
+                                      child: AnimatedDefaultTextStyle(
+                                        duration: AppMotion.duration(
+                                          context,
+                                          AppMotion.fast,
+                                        ),
+                                        style: Theme.of(context)
+                                            .textTheme
+                                            .bodyMedium!
+                                            .copyWith(
+                                              fontSize: widget.focused
+                                                  ? 16
+                                                  : 13,
+                                              height: 1.3,
+                                              color:
+                                                  Color(
+                                                    widget.colors[item.id]!,
+                                                  ).withValues(
+                                                    alpha: item.isCompleted
+                                                        ? 0.45
+                                                        : 1,
+                                                  ),
+                                              decoration: TextDecoration.none,
+                                              decorationColor: Colors.black,
+                                            ),
+                                        child: Builder(
+                                          builder: (context) =>
+                                              AnimatedTaskTitle(
+                                                text: item.name,
+                                                style: DefaultTextStyle.of(
+                                                  context,
+                                                ).style,
+                                                completed: item.isCompleted,
+                                                visual: null,
+                                                strikeProgress: feedback
+                                                    ? (item.isCompleted ? 1 : 0)
+                                                    : strike,
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 2),
+                                      child: Text(
+                                        '!' * (item.priorityIndex + 1),
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          color: AppColors.textSecondary,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ),
+                        );
+                        final feedback = Material(
+                          elevation: 6,
+                          borderRadius: BorderRadius.circular(10),
+                          color: AppColors.surface,
+                          child: SizedBox(
+                            width: constraints.maxWidth - 16,
+                            child: row(feedback: true),
+                          ),
+                        );
+                        final child = Semantics(
+                          button: true,
+                          enabled: !locked,
+                          excludeSemantics: true,
+                          onTap: locked
+                              ? null
+                              : () => widget.onEdit(placement.id),
+                          customSemanticsActions: locked
+                              ? null
+                              : {
+                                  CustomSemanticsAction(label: 'Move up'): () =>
+                                      _relative(placement.id, -1),
+                                  CustomSemanticsAction(
+                                    label: 'Move down',
+                                  ): () =>
+                                      _relative(placement.id, 1),
+                                },
+                          label:
+                              '${item.name}, ${item.isCompleted ? 'completed' : 'not completed'}, priority ${['low', 'medium', 'high'][item.priorityIndex]}',
+                          child: locked
+                              ? Opacity(opacity: 0.65, child: row())
+                              : Theme.of(context).platform ==
+                                    TargetPlatform.android
+                              ? LongPressDraggable<String>(
+                                  data: placement.id,
+                                  rootOverlay: true,
+                                  feedback: feedback,
+                                  onDragStarted: () =>
+                                      widget.onDrag(placement.id),
+                                  onDragUpdate: widget.onDragUpdate,
+                                  onDragEnd: (_) {
+                                    _stopScroll();
+                                    widget.onDragEnd();
+                                  },
+                                  childWhenDragging: Opacity(
+                                    opacity: 0,
+                                    child: row(),
+                                  ),
+                                  child: row(),
+                                )
+                              : Draggable<String>(
+                                  data: placement.id,
+                                  rootOverlay: true,
+                                  feedback: feedback,
+                                  onDragStarted: () =>
+                                      widget.onDrag(placement.id),
+                                  onDragUpdate: widget.onDragUpdate,
+                                  onDragEnd: (_) {
+                                    _stopScroll();
+                                    widget.onDragEnd();
+                                  },
+                                  childWhenDragging: Opacity(
+                                    opacity: 0,
+                                    child: row(),
+                                  ),
+                                  child: row(),
+                                ),
+                        );
+                        return DragTarget<String>(
+                          onWillAcceptWithDetails: (details) =>
+                              _accept(details.data),
+                          onMove: _dragScroll,
+                          onLeave: (_) => _stopScroll(),
+                          onAcceptWithDetails: (details) {
+                            _stopScroll();
+                            if (details.data == placement.id) {
+                              widget.onDragEnd();
+                            } else {
+                              widget.onMove(details.data, placement.id);
+                            }
+                          },
+                          builder: (context, candidates, rejected) =>
+                              DecoratedBox(
+                                position: DecorationPosition.foreground,
+                                decoration: BoxDecoration(
+                                  border: Border(
+                                    top: BorderSide(
+                                      color: candidates.isEmpty
+                                          ? Colors.transparent
+                                          : AppColors.primary,
+                                      width: 2,
+                                    ),
+                                  ),
+                                ),
+                                child: CallbackShortcuts(
+                                  bindings: {
+                                    const SingleActivator(
+                                      LogicalKeyboardKey.arrowUp,
+                                      alt: true,
+                                    ): () =>
+                                        _relative(placement.id, -1),
+                                    const SingleActivator(
+                                      LogicalKeyboardKey.arrowDown,
+                                      alt: true,
+                                    ): () =>
+                                        _relative(placement.id, 1),
+                                  },
+                                  child: IgnorePointer(
+                                    ignoring: widget.dragged == placement.id,
+                                    child: ExcludeSemantics(
+                                      excluding: widget.dragged == placement.id,
+                                      child: Opacity(
+                                        opacity: widget.dragged == placement.id
+                                            ? 0
+                                            : 1,
+                                        child: child,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                        );
+                      },
                     );
                   },
                 ),

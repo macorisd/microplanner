@@ -238,7 +238,10 @@ plan retains the eight answered decisions and full-plan approval evidence.
 - Support dragging to reorder within a day and move to other days or weeks.
   Multiple planned appearances of a board task must be possible. Move to date
   moves the selected appearance to the end of the chosen day, with linkage intact
-  and deadline unchanged.
+  and deadline unchanged. While holding an item, the displayed week-date range
+  becomes a drop target. Release there to open the date picker titled "Move to
+  date"; ordinary week selection and the Today navigation target remain available.
+  Source: explicit user refinement, 2026-12-15.
 - Picking up a weekly appearance hides it completely but retains its original
   gap. Only commit its new date/order on a valid drop; returning it or dropping
   outside restores the original. The floating row retains its exact geometry.
@@ -259,38 +262,63 @@ plan retains the eight answered decisions and full-plan approval evidence.
 - Schedule existing tasks from each day's From board picker and through Plan
   task in the full board task editor. Preserve unsaved task drafts.
 - Clicking a planned board item opens a lightweight editor for name, color and
-  completion. Remove from plan, Duplicate, Add to board / Edit task and Move to
-  date belong to the drag drop zones rather than this editor. Remove opens its
-  confirmation; Duplicate opens its linked/independent chooser; Add to board opens
-  the board chooser and prefilled creation form, Edit task its normal task editor,
-  and Move to date its existing date picker. Canceling keeps the source unchanged.
+  completion. The four drag drop zones are Mark as completed / Mark as incomplete,
+  Copy, Add to board / Edit task and Delete, in that order. Completion changes only
+  the selected appearance. Delete opens the one-appearance removal confirmation;
+  Copy opens its linked/independent chooser; Add to board opens the board chooser
+  and prefilled creation form, and Edit task its normal task editor. Move to date
+  is reached by dropping on the displayed week dates instead of an action zone.
+  Canceling keeps the source unchanged.
   Zones appear from pickup without requiring movement. Hide them while the item
   is over either week-navigation edge arrow and restore them when it leaves.
   The user deferred an additional keyboard/screen-reader alternative for these
-  four actions in this iteration (Q10, 2026-12-13); retain existing accessibility
+  drag actions in this iteration (Q10, 2026-12-13); retain existing accessibility
   and keyboard behavior elsewhere. Preserve shared form and save/error conventions.
-- Board-task completion and uncompletion synchronize in both directions between
-  its board and linked weekly appearances. Independent copies must not acquire
-  a completion link accidentally.
-- Duplicate offers an explicit linked/independent choice. A linked duplicate
-  shares name, description, priority, text color and completion. Day, order and
+  Source of the new action order/date target: explicit user request, 2026-12-15.
+- Completion belongs to each planned appearance: it records that day's work,
+  independently of other appearances and the board task. Completing/reopening
+  an appearance from the weekly plan never changes the task or other appearances.
+  Completing a task from its board completes all linked appearances by default;
+  this propagation is configurable under Weekly Planner. Reopening the board task
+  never reopens planned appearances: each completed day records work already done.
+  There is no reopening preference. This supersedes both the original two-way
+  convention and the initially approved optional reopening of planned days.
+  Source: explicit PR #30 refinement, 2026-12-15.
+  Actual board-task completion applies the preference, including
+  the full Edit task form opened from the weekly plan. A newly planned appearance
+  of an already completed task starts complete only when that preference is
+  enabled; otherwise it starts incomplete. An incomplete task starts an incomplete
+  appearance. This initial-planning rule does not replace the copy rule below.
+  Source: Q01/Q02 survey answers, 2026-12-15.
+- Copy offers an explicit linked/independent choice. A linked duplicate
+  shares name, description, priority and text color. Completion, day, order and
   removal belong to each appearance; removing one never removes the rest or
   deletes its board task. An independent duplicate always becomes standalone,
   including when copied from a board task. Copy name, description, priority,
-  completion and the current visible text color; omit board icon/reference,
+  the source appearance's initial completion and the current visible text color;
+  omit board icon/reference,
   board-only attributes and reminders. Create no new board task. Insert either
   duplicate immediately after its source in the same day for manual repositioning.
+  Either copy initially keeps the source appearance's completion under the prior
+  copying convention; subsequent completion changes are individual.
 - Deleting a source task (including bulk completed-task deletion) or its board
   preserves all planned appearances as standalone content. Retain the last
-  canonical name, description, priority, completion, visible color, shared group,
-  dates and order; remove the board icon/reference and explain the detachment.
+  canonical name, description, priority, visible color and shared group, plus each
+  appearance's completion, date and order; remove the board icon/reference and
+  explain the detachment.
 - Standalone items offer Add to board: choose a board and open its normal
   task-creation form with existing name, description and priority prefilled.
   Preserve the item/draft when canceled. Create exactly one board task and
   convert the whole linked group to reference it, retaining every planned day
-  and position. Independent copies remain unchanged. Preserve completion and
+  and position. Independent copies remain unchanged. Preserve individual completion and
   custom text-color overrides; uncustomized text inherits the new board color.
   Source: Q07 survey answer on 2026-12-11.
+  The new task's Completed checkbox initially starts unchecked, independently of
+  the selected appearance's completion; keep existing individual day states when
+  creating that default incomplete task. Source: Q03 survey answer, 2026-12-15.
+  If the user explicitly completes the new task in that full creation form,
+  apply the completion propagation preference to its linked appearances.
+  Source: full daily-completion plan approval, 2026-12-15.
 - Settings > Weekly Planner includes Week starts on (Monday; any weekday),
   Show completed items (on),
   Show week numbers (off; ISO), Default item priority (Medium; Low/Medium/High)
@@ -303,6 +331,14 @@ plan retains the eight answered decisions and full-plan approval evidence.
   on 2026-12-11; gray headers are fixed. The original survey is retained in the plan.
   Returning from a nested editor preserves the active week/focus/scroll; it does
   not reapply the opening-week preference.
+- Weekly Planner also includes the account-synced Complete linked plan items
+  preference, initially on. It affects subsequent board-task completion and the
+  initial state of newly planned completed tasks, never reopening from a board or
+  weekly-to-board propagation. Preference edits do not rewrite existing day states.
+  The former Reopen linked plan items setting is removed. Retired wire values from
+  older installations cannot reactivate it or clear recorded daily work.
+  Source: explicit PR #30 refinement, 2026-12-15; see the
+  [daily completion plan](../plans/plan-20261215T120154632Z-version0.15.0.md).
 - Back and Escape leave an expanded day before leaving the weekly overview,
   including when keyboard focus remains in the sidebar.
 - This first version establishes the weekly-planning foundation. PDF export is
