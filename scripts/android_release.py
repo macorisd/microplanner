@@ -102,11 +102,12 @@ def resolve(event):
     if 'workflow_run' in event:
         run = event['workflow_run']
         actual = api('GET', f'/actions/runs/{int(run["id"])}')
-        if (actual['conclusion'] != 'success' or actual['event'] != 'pull_request_target'
+        if (actual['conclusion'] != 'success' or actual['event'] not in ('pull_request', 'pull_request_target')
                 or actual['path'] != '.github/workflows/version-release.yml'
                 or actual['head_repository']['full_name'] != REPO):
             raise ValueError('Expected a successful trusted version-tag workflow')
-        # The tag workflow run identifies the PR's source head, not its merge SHA.
+        # A merged pull_request run can identify the merge SHA. Historical
+        # pull_request_target runs identify the source head instead.
         candidates = api('GET', f'/commits/{actual["head_sha"]}/pulls?per_page=100')
         matches = []
         for candidate in candidates:
@@ -116,8 +117,10 @@ def resolve(event):
             markers = MARKER.findall(pr.get('body') or '')
             if not markers:
                 continue
-            if (not pr.get('merged') or pr['head']['sha'] != actual['head_sha']
-                    or pr['head']['repo']['full_name'] != REPO or len(markers) != 1):
+            if (not pr.get('merged') or actual['head_sha'] not in (pr['head']['sha'], pr['merge_commit_sha'])
+                    or pr['head']['repo']['full_name'] != REPO
+                    or pr['base']['ref'] != 'main' or pr['base']['repo']['full_name'] != REPO
+                    or len(markers) != 1):
                 continue
             metadata = json.loads(markers[0])
             tag = 'v' + metadata['version']

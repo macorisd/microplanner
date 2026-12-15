@@ -47,6 +47,12 @@ consolidated 2026-11-02. Detailed setup lives in
   create immutable tags; Android publication verifies and publishes signed APKs
   as prereleases, then updates managed README download/history links. Keep those
   markers intact; never move published tags or replace a different APK asset.
+- Release tagging uses `pull_request` on `closed`, gated to merged PRs from the
+  same repository into main, with embedded Python and no PR checkout. Do not use
+  the former `pull_request_target` trigger or weaken GitHub's default event policy
+  to restore it. APK resolution supports the merged run's merge SHA and historical
+  source-head associations, always verifying the actual merged PR/tag/main chain.
+  Source: user-requested CI failure repair, 2026-12-15.
 - Leave verified Windows/Android builds installed for the user. After publishing,
   **do not keep the chat open only to wait for GitHub's APK build**. Deliver the
   PR/action link and say generation continues. Inspect later if the user asks or
