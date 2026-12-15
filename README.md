@@ -22,9 +22,9 @@ saved copy; editing resumes when you reconnect.
 ### Android
 
 <!-- android-download:start -->
-[Download Android APK (0.14.0)](https://github.com/macorisd/microplanner/releases/download/v0.14.0/microplanner-0.14.0-android.apk)
+[Download Android APK (0.14.1)](https://github.com/macorisd/microplanner/releases/download/v0.14.1/microplanner-0.14.1-android.apk)
 
-[Release notes](https://github.com/macorisd/microplanner/releases/tag/v0.14.0)
+[Release notes](https://github.com/macorisd/microplanner/releases/tag/v0.14.1)
 <!-- android-download:end -->
 
 1. Open [GitHub Releases](https://github.com/macorisd/microplanner/releases)
@@ -103,7 +103,7 @@ Android downloads appear in Releases after publication.
 <!-- release-history:start -->
 | Version | Changes |
 | --- | --- |
-| 0.14.1 (unreleased) | <ul><li>Fit task forms on tall phones while preserving rounded fields and priority icons.</li><li>Use a larger aligned Completed control, earlier Plan task, and consistent field spacing with compact validation labels and floating save-error notices.</li></ul> |
+| [0.14.1](https://github.com/macorisd/microplanner/releases/tag/v0.14.1) | <ul><li>Fit task forms on tall phones while preserving rounded fields and priority icons.</li><li>Use a larger aligned Completed control, earlier Plan task, and consistent field spacing with compact validation labels and floating save-error notices.</li></ul> |
 | [0.14.0](https://github.com/macorisd/microplanner/releases/tag/v0.14.0) | <ul><li>Plan weeks with linked board tasks, standalone items, duplication and drag-and-drop scheduling.</li><li>Configure your weekly view in Settings > Weekly Planner.</li></ul> |
 | [0.13.0](https://github.com/macorisd/microplanner/releases/tag/v0.13.0) | Permanently delete your microplanner account from Settings > Account. |
 | [0.12.0](https://github.com/macorisd/microplanner/releases/tag/v0.12.0) | <ul><li>Receive Android and Windows task deadline reminders, with timing, quiet hours, privacy and device controls in Settings > Notifications.</li><li>Keep reminders up to date with lightweight background sync on Android and Windows.</li></ul> |
