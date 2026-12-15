@@ -382,11 +382,14 @@ class WeeklyActions {
     Task created, {
     String? placementId,
     String? date,
+    bool? isCompleted,
   }) {
     if (itemLocked(edited.id) || edited.taskId != null) {
       return Future.value(false);
     }
-    final task = created.copyWith(isCompleted: edited.isCompleted);
+    final task = created.copyWith(
+      isCompleted: isCompleted ?? edited.isCompleted,
+    );
     final content = WeeklyItem.fromTask(
       edited.id,
       task,

@@ -6,6 +6,7 @@ import '../data/workspace_controller.dart';
 mixin PendingActionState<T extends StatefulWidget> on State<T> {
   bool isSubmitting = false;
   String? submissionError;
+  int submissionAttempt = 0;
   bool _closing = false;
   bool _accepting = false;
   bool _pickerOpen = false;
@@ -33,6 +34,7 @@ mixin PendingActionState<T extends StatefulWidget> on State<T> {
   }) async {
     if (actionBlocked) return false;
     setState(() {
+      submissionAttempt++;
       isSubmitting = true;
       submissionError = null;
     });

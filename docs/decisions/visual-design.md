@@ -42,6 +42,50 @@ user refinements (initial consolidation 2026-11-02; audited against
 
 ## Forms and cards
 
+- Task-form space improvements must preserve the existing rounded dialog frame,
+  field shapes, typography, palette, icons and control states. The user rejected
+  the installed full-screen option C on 2026-12-14; its earlier selection is
+  superseded. Improve spacing and placement within the existing visual language.
+  Completed must reuse the task cards' completion control appearance rather than
+  introduce a generic checkbox/list-tile style. Preview the replacement as a
+  simple dimensioned SVG showing each block's precise perimeter at the phone's
+  proportions for user approval before another implementation or installation;
+  do not generate a raster redesign. Source: user's preview-format clarification,
+  2026-12-14.
+  The replacement keeps this order: Task name, Description, a shared row for
+  Completed and Plan task, Subject, Task type, a shared row for Deadline and
+  Time, Reminder, then Priority. Preserve the priority exclamation marks
+  (`!`, `!!`, `!!!`); modest size and spacing changes are allowed. Completed
+  belongs in both New Task and Edit Task, initially unchecked for a new task.
+  The selected option C established the field order, not a new visual style.
+  Source: explicit user clarification, 2026-12-14.
+  The dimensioned SVG was approved that day: retain the dialog's 20-pixel outer
+  radius, 12-pixel field radii and 16-pixel mobile side insets. Keep normal input
+  typography and the fixed footer; recover space with paired controls, compact
+  gaps and reduced vertical padding inside the original priority cards. Tall
+  phones must show the entire form with the keyboard closed; smaller screens,
+  enlarged text and an open keyboard may scroll.
+  Name and Description validation errors replace their floating field labels
+  in readable red while invalid; restore the normal label when corrected.
+  Keep the label floating while an error is present, preserve the field's
+  accessible name and full error, and retain the error border without changing
+  field height. Keep pristine creation fields free of errors. General save,
+  storage and connection failures use a dismissible rounded floating notice
+  above the form, with full messages and the appropriate retry, refresh or
+  review action while preserving the draft. Remove the task-form footer's
+  reserved message area. Date, time and custom-reminder errors remain inside
+  their own selectors. This replaces the earlier shared footer-error design;
+  the user approved this proposal on 2026-12-14. Use consistent 8-pixel
+  gaps between input surfaces and neighboring rows, including Name/Description
+  and both sides of the Completed row. The form's completion mark is 28 pixels
+  with a 16-pixel label, preserving the card mark's shape/colors/check; keep board
+  cards at their existing size. Align the mark's left edge with the outer left
+  edges of the fields above and below, without extra horizontal inset.
+  Source: explicit user refinements during installed review, 2026-12-14.
+  Plan task has a visible light-green rounded container and darkens while
+  pressed. Use the existing primary-container colors with readable text/icon
+  contrast and preserve its row alignment and touch target. Source: explicit
+  follow-up on PR #28, 2026-12-14.
 - Form action standardization, user decision 2026-11-06, applies on Windows and
   Android and to future forms. Creation forms use "Cancel" and "Create X";
   editing forms use "Cancel" and "Save changes"; deletion confirmations use

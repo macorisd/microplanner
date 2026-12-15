@@ -16,7 +16,7 @@ import '../../../boards/data/models/board_task_type.dart';
 import '../../../boards/data/board_catalog.dart';
 import '../../../boards/providers/boards_provider.dart';
 import '../../data/models/task.dart';
-import 'save_status.dart';
+import 'task_form_error_notice.dart';
 import '../../../../core/data/workspace_limits.dart';
 import '../../../../core/widgets/limited_text_field.dart';
 import '../../../../core/widgets/pending_action.dart';
@@ -24,6 +24,7 @@ import '../../../../core/utils/task_date_range.dart';
 import 'subject_dropdown.dart';
 import 'task_date_picker.dart';
 import 'reminder_selector.dart';
+import 'task_completion.dart';
 
 /// Dialog for creating a new task
 /// All fields are displayed in a clean, Cashew-inspired form
@@ -36,6 +37,7 @@ class AddTaskDialog extends StatefulWidget {
     required TaskPriority priority,
     String? subjectId,
     String? description,
+    bool isCompleted,
   })
   onSave;
   final Future<bool> Function({
@@ -47,6 +49,7 @@ class AddTaskDialog extends StatefulWidget {
     String? description,
     String? typeId,
     int? reminderMinutes,
+    bool isCompleted,
   })?
   onSaveWithType;
   final VoidCallback? onCreated;
@@ -79,6 +82,7 @@ class _AddTaskDialogState extends State<AddTaskDialog>
   String? _selectedSubjectId;
   String? _selectedTypeId;
   int? _reminderMinutes;
+  bool _completed = false;
   bool get _isLoading => actionBlocked;
   bool get _canSubmit =>
       !_isLoading &&
@@ -103,6 +107,7 @@ class _AddTaskDialogState extends State<AddTaskDialog>
       _selectedSubjectId = draft.subjectId;
       _selectedTypeId = draft.typeId;
       _reminderMinutes = draft.reminderMinutes;
+      _completed = draft.isCompleted;
     }
     _nameController.addListener(_textChanged);
     _descriptionController.addListener(_textChanged);
@@ -150,8 +155,10 @@ class _AddTaskDialogState extends State<AddTaskDialog>
                   : _descriptionController.text.trim(),
               typeId: _selectedTypeId,
               reminderMinutes: _reminderMinutes,
+              isCompleted: _completed,
             )
           : widget.onSave(
+              isCompleted: _completed,
               name: _nameController.text.trim(),
               deadline: deadlineWithTime,
               type: _type,
@@ -192,215 +199,242 @@ class _AddTaskDialogState extends State<AddTaskDialog>
       _selectedSubjectId = null;
     }
 
-    return PendingForm(
+    return TaskFormErrorNotice(
+      error: submissionError,
+      attempt: submissionAttempt,
       pending: _isLoading,
-      child: Dialog(
-        clipBehavior: Clip.antiAlias,
-        insetPadding: EdgeInsets.symmetric(
-          horizontal: compact ? 16 : 40,
-          vertical: short ? 12 : 24,
-        ),
-        child: TaskFormKeyboard(
-          descriptionFocus: _descriptionFocusNode,
-          canSubmit: _canSubmit,
-          onSubmit: _submit,
-          child: SizedBox(
-            key: const ValueKey('task-form-panel'),
-            width: 480,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: SingleChildScrollView(
-                    child: Padding(
-                      key: _panelKey,
-                      padding: EdgeInsets.fromLTRB(
-                        compact ? 16 : 24,
-                        compact ? 16 : 24,
-                        compact ? 16 : 24,
-                        8,
-                      ),
-                      child: Form(
-                        key: _formKey,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // Header
-                            Row(
-                              children: [
-                                Container(
-                                  width: 40,
-                                  height: 40,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.primaryLight,
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: const Icon(
-                                    Icons.add_task_rounded,
-                                    color: AppColors.primary,
-                                  ),
-                                ),
-                                const SizedBox(width: AppTheme.spacingMedium),
-                                Expanded(
-                                  child: Text(
-                                    'New Task',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: Theme.of(
-                                      context,
-                                    ).textTheme.headlineSmall,
-                                  ),
-                                ),
-                                IconButton(
-                                  onPressed: _isLoading ? null : closeForm,
-                                  icon: const Icon(Icons.close_rounded),
-                                  style: IconButton.styleFrom(
-                                    foregroundColor: AppColors.textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: AppTheme.spacingLarge),
-
-                            // Task name
-                            LimitedTextField(
-                              controller: _nameController,
-                              validateOnBlur: true,
-                              limit: WorkspaceLimits.name,
-                              enabled: !_isLoading,
-                              decoration: const InputDecoration(
-                                labelText: 'Task name',
-                                hintText: 'e.g., Math homework chapter 5',
-                              ),
-                              validator: WorkspaceLimits.nameError,
-                              autofocus: true,
-                              onSubmitted: (_) => _submit(),
-                            ),
-                            // The reserved validation line provides field separation.
-
-                            // Description
-                            ScrollbarTheme(
-                              data: const ScrollbarThemeData(
-                                crossAxisMargin: -4,
-                              ),
-                              child: LimitedTextField(
-                                controller: _descriptionController,
-                                limit: WorkspaceLimits.description,
-                                validator: WorkspaceLimits.descriptionError,
-                                enabled: !_isLoading,
-                                focusNode: _descriptionFocusNode,
-                                decoration: InputDecoration(
-                                  suffixIcon: DescriptionExpandButton(
-                                    onPressed: _isLoading
-                                        ? null
-                                        : () async {
-                                            final submit = await pickOnce<bool>(
-                                              () => expandDescription(
-                                                context,
-                                                _descriptionController,
-                                                taskName: _nameController.text,
-                                                panelKey: _panelKey,
-                                                footerKey: _footerKey,
-                                                canSubmit: () => _canSubmit,
-                                              ),
-                                            );
-                                            if (submit == true && mounted) {
-                                              _submit();
-                                            }
-                                          },
-                                  ),
-                                  labelText: 'Description (optional)',
-                                  hintText: 'Add details about this task...',
-                                ),
-                                maxLines: 3,
-                                minLines: 2,
-                              ),
-                            ),
-
-                            // Subject dropdown
-                            _buildSubjectDropdown(subjects),
-                            const SizedBox(height: AppTheme.spacingMedium),
-
-                            // Type dropdown
-                            _buildTypeDropdown(typeOptions, customized),
-                            const SizedBox(height: AppTheme.spacingMedium),
-
-                            // Deadline date and time
-                            if (MediaQuery.sizeOf(context).width < 600) ...[
-                              _buildDeadlinePicker(context),
-                              const SizedBox(height: AppTheme.spacingSmall),
-                              _buildTimePicker(context),
-                            ] else
+      onRetry: _canSubmit ? _submit : null,
+      child: PendingForm(
+        pending: _isLoading,
+        child: Dialog(
+          clipBehavior: Clip.antiAlias,
+          insetPadding: EdgeInsets.symmetric(
+            horizontal: compact ? 16 : 40,
+            vertical: short ? 12 : 24,
+          ),
+          child: TaskFormKeyboard(
+            descriptionFocus: _descriptionFocusNode,
+            canSubmit: _canSubmit,
+            onSubmit: _submit,
+            child: SizedBox(
+              key: const ValueKey('task-form-panel'),
+              width: 480,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Flexible(
+                    child: SingleChildScrollView(
+                      child: Padding(
+                        key: _panelKey,
+                        padding: EdgeInsets.fromLTRB(
+                          compact ? 16 : 24,
+                          compact ? 16 : 24,
+                          compact ? 16 : 24,
+                          8,
+                        ),
+                        child: Form(
+                          key: _formKey,
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              // Header
                               Row(
                                 children: [
-                                  Expanded(
-                                    child: _buildDeadlinePicker(context),
+                                  Container(
+                                    width: 40,
+                                    height: 40,
+                                    decoration: BoxDecoration(
+                                      color: AppColors.primaryLight,
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: const Icon(
+                                      Icons.add_task_rounded,
+                                      color: AppColors.primary,
+                                    ),
                                   ),
-                                  const SizedBox(width: AppTheme.spacingSmall),
-                                  _buildTimePicker(context),
+                                  const SizedBox(width: AppTheme.spacingMedium),
+                                  Expanded(
+                                    child: Text(
+                                      'New Task',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: Theme.of(
+                                        context,
+                                      ).textTheme.headlineSmall,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    onPressed: _isLoading ? null : closeForm,
+                                    icon: const Icon(Icons.close_rounded),
+                                    style: IconButton.styleFrom(
+                                      foregroundColor: AppColors.textSecondary,
+                                    ),
+                                  ),
                                 ],
                               ),
-                            const SizedBox(height: AppTheme.spacingMedium),
+                              const SizedBox(height: AppTheme.spacingLarge),
 
-                            // Priority selector
-                            ReminderSelector(
-                              value: _reminderMinutes,
-                              defaultMinutes:
-                                  boardsProvider
-                                      .workspace
-                                      .snapshot
-                                      .notificationPreferences
-                                      ?.advanceMinutes ??
-                                  1440,
-                              onChanged: _isLoading
-                                  ? null
-                                  : (value) => setState(
-                                      () => _reminderMinutes = value,
+                              // Task name
+                              LimitedTextField(
+                                controller: _nameController,
+                                validateOnBlur: true,
+                                errorInLabel: true,
+                                errorLabelBuilder: (error) =>
+                                    _nameController.text.trim().isEmpty
+                                    ? error
+                                    : 'Max. ${WorkspaceLimits.name} characters.',
+                                limit: WorkspaceLimits.name,
+                                enabled: !_isLoading,
+                                decoration: const InputDecoration(
+                                  labelText: 'Task name',
+                                  hintText: 'e.g., Math homework chapter 5',
+                                ),
+                                validator: WorkspaceLimits.nameError,
+                                autofocus: true,
+                                onSubmitted: (_) => _submit(),
+                              ),
+                              const SizedBox(height: AppTheme.spacingSmall),
+
+                              // Description
+                              ScrollbarTheme(
+                                data: const ScrollbarThemeData(
+                                  crossAxisMargin: -4,
+                                ),
+                                child: LimitedTextField(
+                                  controller: _descriptionController,
+                                  errorInLabel: true,
+                                  errorLabelBuilder: (_) =>
+                                      'Max. ${NumberFormat.decimalPattern('en').format(WorkspaceLimits.description)} characters.',
+                                  limit: WorkspaceLimits.description,
+                                  validator: WorkspaceLimits.descriptionError,
+                                  enabled: !_isLoading,
+                                  focusNode: _descriptionFocusNode,
+                                  decoration: InputDecoration(
+                                    suffixIcon: DescriptionExpandButton(
+                                      onPressed: _isLoading
+                                          ? null
+                                          : () async {
+                                              final submit =
+                                                  await pickOnce<bool>(
+                                                    () => expandDescription(
+                                                      context,
+                                                      _descriptionController,
+                                                      taskName:
+                                                          _nameController.text,
+                                                      panelKey: _panelKey,
+                                                      footerKey: _footerKey,
+                                                      canSubmit: () =>
+                                                          _canSubmit,
+                                                    ),
+                                                  );
+                                              if (submit == true && mounted) {
+                                                _submit();
+                                              }
+                                            },
                                     ),
-                            ),
-                            const SizedBox(height: AppTheme.spacingMedium),
-                            _buildPrioritySelector(),
+                                    labelText: 'Description (optional)',
+                                    hintText: 'Add details about this task...',
+                                  ),
+                                  maxLines: compact ? 2 : 3,
+                                  minLines: 2,
+                                ),
+                              ),
 
-                            // The stable status area also provides footer spacing.
-                            // Actions
-                            SaveStatus(error: submissionError),
-                          ],
+                              const SizedBox(height: AppTheme.spacingSmall),
+                              TaskFormCompletion(
+                                completed: _completed,
+                                enabled: !_isLoading,
+                                onChanged: _isLoading
+                                    ? null
+                                    : (value) =>
+                                          setState(() => _completed = value),
+                              ),
+                              const SizedBox(height: AppTheme.spacingSmall),
+
+                              // Subject dropdown
+                              _buildSubjectDropdown(subjects),
+                              SizedBox(
+                                height: compact
+                                    ? AppTheme.spacingSmall
+                                    : AppTheme.spacingMedium,
+                              ),
+
+                              // Type dropdown
+                              _buildTypeDropdown(typeOptions, customized),
+                              SizedBox(
+                                height: compact
+                                    ? AppTheme.spacingSmall
+                                    : AppTheme.spacingMedium,
+                              ),
+
+                              // Keep date and time together without changing picker behavior.
+                              _buildDateTimeFields(context),
+                              SizedBox(
+                                height: compact
+                                    ? AppTheme.spacingSmall
+                                    : AppTheme.spacingMedium,
+                              ),
+
+                              // Priority selector
+                              ReminderSelector(
+                                value: _reminderMinutes,
+                                defaultMinutes:
+                                    boardsProvider
+                                        .workspace
+                                        .snapshot
+                                        .notificationPreferences
+                                        ?.advanceMinutes ??
+                                    1440,
+                                onChanged: _isLoading
+                                    ? null
+                                    : (value) => setState(
+                                        () => _reminderMinutes = value,
+                                      ),
+                              ),
+                              SizedBox(
+                                height: compact
+                                    ? AppTheme.spacingSmall
+                                    : AppTheme.spacingMedium,
+                              ),
+                              _buildPrioritySelector(),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                FormFooter(
-                  key: _footerKey,
-                  child: FormActions(
-                    children: [
-                      TextButton(
-                        onPressed: _isLoading ? null : closeForm,
-                        style: TextButton.styleFrom(
-                          foregroundColor: Colors.red.shade700,
+                  FormFooter(
+                    key: _footerKey,
+                    child: FormActions(
+                      children: [
+                        TextButton(
+                          onPressed: _isLoading ? null : closeForm,
+                          style: TextButton.styleFrom(
+                            foregroundColor: Colors.red.shade700,
+                          ),
+                          child: const Text('Cancel'),
                         ),
-                        child: const Text('Cancel'),
-                      ),
-                      ElevatedButton(
-                        onPressed: _canSubmit ? _submit : null,
-                        child: isSubmitting
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  valueColor: AlwaysStoppedAnimation(
-                                    Colors.white,
+                        ElevatedButton(
+                          onPressed: _canSubmit ? _submit : null,
+                          child: isSubmitting
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    valueColor: AlwaysStoppedAnimation(
+                                      Colors.white,
+                                    ),
                                   ),
-                                ),
-                              )
-                            : const Text('Create task'),
-                      ),
-                    ],
+                                )
+                              : const Text('Create task'),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -412,6 +446,29 @@ class _AddTaskDialogState extends State<AddTaskDialog>
     subjects: subjects,
     value: _selectedSubjectId,
     onChanged: (value) => setState(() => _selectedSubjectId = value),
+  );
+
+  Widget _buildDateTimeFields(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+      if (constraints.maxWidth < 300 * scale) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildDeadlinePicker(context),
+            const SizedBox(height: AppTheme.spacingSmall),
+            _buildTimePicker(context, fullWidth: true),
+          ],
+        );
+      }
+      return Row(
+        children: [
+          Expanded(child: _buildDeadlinePicker(context)),
+          const SizedBox(width: AppTheme.spacingSmall),
+          _buildTimePicker(context),
+        ],
+      );
+    },
   );
 
   Widget _buildDeadlinePicker(BuildContext context) {
@@ -458,7 +515,12 @@ class _AddTaskDialogState extends State<AddTaskDialog>
       },
       borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
       child: Container(
-        padding: const EdgeInsets.all(AppTheme.spacingMedium),
+        padding: EdgeInsets.symmetric(
+          horizontal: MediaQuery.sizeOf(context).width < 600
+              ? 12
+              : AppTheme.spacingMedium,
+          vertical: AppTheme.spacingMedium,
+        ),
         decoration: BoxDecoration(
           color: AppColors.surfaceVariant,
           borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
@@ -470,7 +532,11 @@ class _AddTaskDialogState extends State<AddTaskDialog>
               color: AppColors.textSecondary,
               size: 20,
             ),
-            const SizedBox(width: AppTheme.spacingMedium),
+            SizedBox(
+              width: MediaQuery.sizeOf(context).width < 600
+                  ? 8
+                  : AppTheme.spacingMedium,
+            ),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -481,7 +547,11 @@ class _AddTaskDialogState extends State<AddTaskDialog>
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    DateFormat('EEE, MMM d, y').format(_deadline),
+                    DateFormat(
+                      MediaQuery.sizeOf(context).width < 600
+                          ? 'd MMM y'
+                          : 'EEE, MMM d, y',
+                    ).format(_deadline),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodyMedium,
@@ -496,8 +566,7 @@ class _AddTaskDialogState extends State<AddTaskDialog>
     );
   }
 
-  Widget _buildTimePicker(BuildContext context) {
-    final fullWidth = MediaQuery.sizeOf(context).width < 600;
+  Widget _buildTimePicker(BuildContext context, {bool fullWidth = false}) {
     return InkWell(
       onTap: () async {
         final time = await pickOnce(
@@ -532,7 +601,12 @@ class _AddTaskDialogState extends State<AddTaskDialog>
       },
       borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
       child: Container(
-        padding: const EdgeInsets.all(AppTheme.spacingMedium),
+        padding: EdgeInsets.symmetric(
+          horizontal: MediaQuery.sizeOf(context).width < 600
+              ? 12
+              : AppTheme.spacingMedium,
+          vertical: AppTheme.spacingMedium,
+        ),
         decoration: BoxDecoration(
           color: AppColors.surfaceVariant,
           borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
@@ -545,7 +619,11 @@ class _AddTaskDialogState extends State<AddTaskDialog>
               color: AppColors.textSecondary,
               size: 20,
             ),
-            const SizedBox(width: AppTheme.spacingMedium),
+            SizedBox(
+              width: MediaQuery.sizeOf(context).width < 600
+                  ? 8
+                  : AppTheme.spacingMedium,
+            ),
             Flexible(
               fit: fullWidth ? FlexFit.tight : FlexFit.loose,
               child: Column(
@@ -687,8 +765,10 @@ class _AddTaskDialogState extends State<AddTaskDialog>
                   borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
                   child: AnimatedContainer(
                     duration: AppMotion.duration(context, AppMotion.fast),
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppTheme.spacingMedium,
+                    padding: EdgeInsets.symmetric(
+                      vertical: MediaQuery.sizeOf(context).width < 600
+                          ? AppTheme.spacingSmall
+                          : AppTheme.spacingMedium,
                     ),
                     decoration: BoxDecoration(
                       color: isSelected

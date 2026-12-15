@@ -13,6 +13,7 @@ import 'package:microplanner/core/constants/app_constants.dart';
 import 'package:microplanner/features/boards/data/models/board.dart';
 import 'package:microplanner/features/boards/data/board_catalog.dart';
 import 'package:microplanner/features/tasks/data/models/task.dart';
+import 'package:microplanner/features/tasks/presentation/widgets/task_completion.dart';
 import 'package:microplanner/features/boards/providers/boards_provider.dart';
 import 'package:microplanner/features/weekly_plan/data/weekly_actions.dart';
 import 'package:microplanner/features/weekly_plan/data/weekly_plan.dart';
@@ -1410,6 +1411,7 @@ void main() {
           const WeeklyItem(
             id: 'shared',
             name: 'Convert me',
+            isCompleted: true,
             description: 'Existing notes',
             priorityIndex: 2,
           ),
@@ -1430,6 +1432,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Create task'), findsOneWidget);
       expect(find.text('Existing notes'), findsWidgets);
+      expect(
+        tester
+            .widget<TaskFormCompletion>(find.byType(TaskFormCompletion))
+            .completed,
+        isTrue,
+      );
       await tester.tap(find.text('Cancel').last);
       await tester.pumpAndSettle();
       expect(h.workspace.snapshot.tasks, isEmpty);
@@ -1441,6 +1449,8 @@ void main() {
       );
       await tester.tap(find.text('Destination'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Completed').last);
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Create task'));
       await tester.runAsync(settleAsync);
       await tester.pumpAndSettle();
@@ -1448,6 +1458,7 @@ void main() {
       expect(h.workspace.snapshot.tasks.single.name, 'Convert me');
       expect(h.workspace.snapshot.tasks.single.description, 'Existing notes');
       expect(h.workspace.snapshot.tasks.single.priorityIndex, 2);
+      expect(h.workspace.snapshot.tasks.single.isCompleted, isFalse);
       expect(h.workspace.snapshot.weeklyPlacements.length, 2);
       expect(
         h.workspace.snapshot.weeklyItems.single.taskId,
