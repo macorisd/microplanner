@@ -263,10 +263,15 @@ plan retains the eight answered decisions and full-plan approval evidence.
   task in the full board task editor. Preserve unsaved task drafts.
 - Clicking a planned board item opens a lightweight editor for name, color and
   completion. The four drag drop zones are Mark as completed / Mark as incomplete,
-  Copy, Add to board / Edit task and Delete, in that order. Completion changes only
+  Delete, Copy, Add to board / Unlink from board, in that order. Completion changes only
   the selected appearance. Delete opens the one-appearance removal confirmation;
   Copy opens its linked/independent chooser; Add to board opens the board chooser
-  and prefilled creation form, and Edit task its normal task editor. Move to date
+  and prefilled creation form. Unlink from board converts the whole linked group
+  to standalone content while preserving the original board task, canonical name,
+  description, priority, visible color and all individual completion/date/order
+  values. Independent copies remain unchanged. Edit task belongs inside the
+  lightweight editor only for board-backed items and opens the full task editor;
+  canceling it preserves the lightweight editor's draft. Move to date
   is reached by dropping on the displayed week dates instead of an action zone.
   Canceling keeps the source unchanged.
   Zones appear from pickup without requiring movement. Hide them while the item
@@ -274,7 +279,8 @@ plan retains the eight answered decisions and full-plan approval evidence.
   The user deferred an additional keyboard/screen-reader alternative for these
   drag actions in this iteration (Q10, 2026-12-13); retain existing accessibility
   and keyboard behavior elsewhere. Preserve shared form and save/error conventions.
-  Source of the new action order/date target: explicit user request, 2026-12-15.
+  Source of the date target: explicit user request, 2026-12-15. Current action
+  order/editor placement and group unlinking: post-PR #30 request and survey that day.
 - Completion belongs to each planned appearance: it records that day's work,
   independently of other appearances and the board task. Completing/reopening
   an appearance from the weekly plan never changes the task or other appearances.
@@ -308,6 +314,9 @@ plan retains the eight answered decisions and full-plan approval evidence.
   explain the detachment.
 - Standalone items offer Add to board: choose a board and open its normal
   task-creation form with existing name, description and priority prefilled.
+  Initialize its deadline from the selected appearance's planned day at 23:55,
+  including past days. The user can change it in the creation form. Source:
+  explicit user refinement after PR #30, 2026-12-15.
   Preserve the item/draft when canceled. Create exactly one board task and
   convert the whole linked group to reference it, retaining every planned day
   and position. Independent copies remain unchanged. Preserve individual completion and

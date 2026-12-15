@@ -284,10 +284,12 @@ user's eight survey answers and full-plan implementation approval that day.
   Source: explicit PR #27 motion correction, 2026-12-11.
 - As soon as an item is picked up, show four rounded drop zones in order,
   including while the pointer remains at its pickup position:
-  Mark as completed / Mark as incomplete, Copy, Add to board / Edit task, Delete.
+  Mark as completed / Mark as incomplete, Delete, Copy, Add to board / Unlink from board.
   Give completion a readable green distinct from Copy's primary color; preserve
   the established completion-control style and distinguish deletion in red.
-  This action order supersedes the earlier one; Move to date is reached through
+  This action order supersedes the earlier one (user refinement after PR #30,
+  2026-12-15); Edit task belongs inside Edit planned item for board-backed items.
+  Move to date is reached through
   the week-date range. Source: explicit user request, 2026-12-15. Use a 2x2
   layout in the eighth slot of the two-column week grid; use a bottom strip when
   no usable eighth slot exists, including seven-column Windows and expanded days.

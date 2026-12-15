@@ -42,16 +42,87 @@ WorkspaceSnapshot fixture() {
 
 void main() {
   test(
+    'unlink snapshots the whole group without touching task or daily history',
+    () async {
+      final h = Harness();
+      await h.initialize();
+      await h.login('A');
+      final initial = fixture();
+      await h.workspace.mutate(
+        (s) => initial.copyWith(
+          weeklyPlacements: [
+            initial.weeklyPlacements.first.copyWith(isCompleted: true),
+            initial.weeklyPlacements.last.copyWith(date: '2027-01-15'),
+          ],
+        ),
+      );
+      final actions = WeeklyActions(h.workspace);
+      final original = actions.data.clone();
+      final visibleColor = WeeklyData.color(
+        original,
+        original.weeklyItems.single,
+      );
+      expect(await actions.unlink('monday'), isTrue);
+      final result = actions.data;
+      expect(result.toJson()['tasks'], original.toJson()['tasks']);
+      expect(
+        result.weeklyPlacements.map((p) => p.toJson()).toList(),
+        original.weeklyPlacements.map((p) => p.toJson()).toList(),
+      );
+      expect(result.weeklyItems.single.taskId, isNull);
+      expect(result.weeklyItems.single.name, 'Canonical task');
+      expect(result.weeklyItems.single.description, 'Details');
+      expect(result.weeklyItems.single.priorityIndex, 2);
+      expect(result.weeklyItems.single.textColor, visibleColor);
+      expect(
+        await actions.saveTask(
+          original,
+          original.tasks.single.copyWith(name: 'Stale editor'),
+          'item',
+          null,
+        ),
+        isFalse,
+      );
+      expect(
+        await actions.save(
+          original,
+          WeeklyData.resolve(
+            original,
+            original.weeklyItems.single,
+          ).copyWith(name: 'Stale minimal draft'),
+        ),
+        isFalse,
+      );
+      await h.workspace.mutate(
+        (s) => s.copyWith(
+          tasks: [
+            s.tasks.single.copyWith(
+              name: 'Later board edit',
+              isCompleted: true,
+            ),
+          ],
+        ),
+      );
+      expect(actions.data.weeklyItems.single.name, 'Canonical task');
+      expect(actions.data.weeklyPlacements.map((p) => p.isCompleted), [
+        true,
+        false,
+      ]);
+      expect(await actions.unlink('monday'), isFalse);
+      h.dispose();
+    },
+  );
+  test(
     'retired reopening changes do not block other accepted preference edits',
     () {
       final initial = fixture();
       final before = {
         ...initial.weeklyPreferences.toJson(),
-      'id': 'notifications',
+        'id': 'notifications',
         'reopenLinkedItems': true,
       };
       final delta = WorkspaceDelta([
-      WorkspaceDeltaItem('weeklyPreferences', 'notifications', before, {
+        WorkspaceDeltaItem('weeklyPreferences', 'notifications', before, {
           ...before,
           'reopenLinkedItems': false,
           'showWeekNumbers': true,

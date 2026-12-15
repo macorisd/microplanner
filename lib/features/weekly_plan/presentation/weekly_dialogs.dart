@@ -14,6 +14,7 @@ import '../../../core/widgets/pending_action.dart';
 import '../../boards/data/board_catalog.dart';
 import '../../tasks/data/models/task.dart';
 import '../../tasks/presentation/widgets/editor_panel.dart';
+import '../../tasks/presentation/widgets/edit_task_dialog.dart';
 import '../../tasks/presentation/widgets/expanded_description.dart';
 import '../../tasks/presentation/widgets/form_dialog.dart';
 import '../../tasks/presentation/widgets/save_status.dart';
@@ -321,6 +322,36 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
     if (saved && mounted) closeForm();
   }
 
+  Future<void> _editTask() async {
+    if (!_enabled || !_valid || _initial.taskId == null) return;
+    final source = _original.tasks
+        .where((t) => t.id == _initial.taskId)
+        .firstOrNull;
+    if (source == null) return;
+    var accepted = false;
+    await pickOnce(
+      () => showMotionDialog<void>(
+        context: context,
+        builder: (_) => EditTaskDialog(
+          task: source,
+          draft: source.copyWith(name: _edited.name),
+          hasExternalChanges: _dirty,
+          onSave: (updated) => _actions.saveTask(
+            _original,
+            updated,
+            _initial.id,
+            _color,
+            placementId: widget.placementId,
+            date: _date,
+            appearanceCompleted: _completed,
+          ),
+          onAccepted: () => accepted = true,
+        ),
+      ),
+    );
+    if (accepted && mounted) closeForm();
+  }
+
   @override
   Widget build(BuildContext context) {
     context.watch<WorkspaceController>();
@@ -491,6 +522,15 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
                         setState(() => _completed = value);
                       },
               ),
+              if (_initial.taskId != null)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.edit_outlined),
+                  title: const Text('Edit task'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  enabled: _enabled && _valid,
+                  onTap: _editTask,
+                ),
               SaveStatus(error: submissionError),
             ],
           ),

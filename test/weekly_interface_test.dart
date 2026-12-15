@@ -124,6 +124,69 @@ Future<void> dropWeeklyAction(
 
 void main() {
   for (final platform in [TargetPlatform.android, TargetPlatform.windows]) {
+    testWidgets(
+      '$platform nested task editing saves the draft and keeps daily completion separate',
+      (tester) async {
+        final (h, _, _) = await setup(
+          tester,
+          const WeeklyPlanScreen(),
+          platform: platform,
+        );
+        final actions = WeeklyActions(h.workspace);
+        final date = PlanDate.key(PlanDate.start(DateTime.now(), 1));
+        await tester.runAsync(() async {
+          await h.workspace.mutate(
+            (s) => s.copyWith(
+              tasks: [
+                Task.create(
+                  id: 'nested-source',
+                  name: 'Nested source',
+                  boardId: 'default-board',
+                  deadline: DateTime(2030, 1, 1),
+                  type: TaskType.unassigned,
+                  priority: TaskPriority.high,
+                ),
+              ],
+            ),
+          );
+          await actions.schedule('nested-source', date);
+          await actions.duplicate(
+            actions.data.weeklyPlacements.single.id,
+            true,
+          );
+        });
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Nested source').first);
+        await tester.pumpAndSettle();
+        await tester.enterText(
+          find.byType(TextFormField).first,
+          'Nested draft',
+        );
+        await tester.tap(find.text('Completed'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Edit task'));
+        await tester.pumpAndSettle();
+        expect(
+          tester
+              .widget<TaskFormCompletion>(find.byType(TaskFormCompletion))
+              .completed,
+          isFalse,
+        );
+        expect(find.text('Nested draft'), findsWidgets);
+        await tester.tap(find.text('Save changes').last);
+        await tester.runAsync(settleAsync);
+        await tester.pumpAndSettle();
+        expect(find.text('Edit planned item'), findsNothing);
+        expect(find.text('Edit Task'), findsNothing);
+        expect(actions.data.tasks.single.name, 'Nested draft');
+        expect(actions.data.tasks.single.isCompleted, isFalse);
+        expect(actions.data.weeklyPlacements.map((p) => p.isCompleted), [
+          true,
+          false,
+        ]);
+        expect(tester.takeException(), isNull);
+      },
+    );
     for (final reduced in [false, true]) {
       testWidgets(
         '$platform daily strike reverses smoothly across pending writes, reduced=$reduced',
@@ -600,13 +663,16 @@ void main() {
         final complete = tester.getRect(
           find.byKey(const ValueKey('weekly-drop:complete')),
         );
-        expect(complete.center.dx, lessThan(duplicate.center.dx));
+        expect(complete.center.dx, lessThan(remove.center.dx));
         if (size.width < 1050 && scale == 1) {
-          expect(board.top, greaterThan(complete.bottom));
-          expect(board.left, complete.left);
+          expect(duplicate.top, greaterThan(complete.bottom));
+          expect(duplicate.left, complete.left);
+          expect(board.top, duplicate.top);
+          expect(board.left, remove.left);
         } else {
           expect(board.center.dy, complete.center.dy);
-          expect(remove.left, greaterThan(board.right));
+          expect(duplicate.left, greaterThan(remove.right));
+          expect(board.left, greaterThan(duplicate.right));
         }
         await gesture.moveTo(duplicate.center);
         await tester.pump();
@@ -743,7 +809,7 @@ void main() {
   );
 
   testWidgets(
-    'board-task and move targets open the existing forms without changing data on cancel',
+    'board target unlinks and the date target preserves its cancel behavior',
     (tester) async {
       final (h, _, _) = await setup(tester, const WeeklyPlanScreen());
       final date = PlanDate.key(PlanDate.start(DateTime.now(), 1));
@@ -765,18 +831,29 @@ void main() {
         await WeeklyActions(h.workspace).schedule('source', date);
       });
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Linked source'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit task'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit Task'), findsOneWidget);
+      await tester.tap(find.text('Cancel').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Edit planned item'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
       final gesture = await hoverWeeklyAction(
         tester,
         find.text('Linked source'),
         WeeklyDropAction.board,
       );
-      expect(find.text('Edit task'), findsOneWidget);
+      expect(find.text('Unlink from board'), findsOneWidget);
       expect(find.text('Add to board'), findsNothing);
       await gesture.up();
+      await tester.pump();
+      await tester.runAsync(settleAsync);
       await tester.pumpAndSettle();
-      expect(find.text('Edit Task'), findsOneWidget);
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
+      expect(find.text('Edit Task'), findsNothing);
+      expect(h.workspace.snapshot.weeklyItems.single.taskId, isNull);
       expect(h.workspace.snapshot.tasks.single.name, 'Linked source');
       final moveGesture = await tester.startGesture(
         tester.getCenter(find.text('Linked source')),
@@ -806,7 +883,7 @@ void main() {
         find.text('Linked source'),
         WeeklyDropAction.board,
       );
-      expect(find.text('Edit Task'), findsOneWidget);
+      expect(find.text('Choose a board'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
@@ -1613,7 +1690,6 @@ void main() {
         Colors.black,
       );
       for (final label in [
-        'Edit task',
         'Add to board',
         'Copy',
         'Move to date',
@@ -1621,6 +1697,18 @@ void main() {
       ]) {
         expect(find.text(label), findsNothing);
       }
+      await tester.tap(find.text('Edit task'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit Task'), findsOneWidget);
+      expect(
+        tester
+            .widget<TextFormField>(find.byType(TextFormField).last)
+            .controller,
+        isNotNull,
+      );
+      expect(find.text('Mini draft'), findsWidgets);
+      await tester.tap(find.text('Cancel').last);
+      await tester.pumpAndSettle();
       expect(
         tester.widget<TextField>(find.byType(TextField).first).controller!.text,
         'Mini draft',
@@ -1683,6 +1771,7 @@ void main() {
       await tester.tap(find.text('Destination'));
       await tester.pumpAndSettle();
       expect(find.text('Create task'), findsOneWidget);
+      expect(find.text('23:55'), findsOneWidget);
       expect(find.text('Existing notes'), findsWidgets);
       expect(
         tester
@@ -1711,6 +1800,10 @@ void main() {
       expect(h.workspace.snapshot.tasks.single.description, 'Existing notes');
       expect(h.workspace.snapshot.tasks.single.priorityIndex, 2);
       expect(h.workspace.snapshot.tasks.single.isCompleted, isTrue);
+      expect(
+        h.workspace.snapshot.tasks.single.deadline,
+        DateTime.parse('${monday}T23:55:00'),
+      );
       expect(
         h.workspace.snapshot.weeklyPlacements.every((p) => p.isCompleted),
         isTrue,

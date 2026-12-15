@@ -7,29 +7,29 @@ import '../../../core/theme/app_motion.dart';
 import '../../tasks/data/models/task.dart';
 import '../../tasks/presentation/widgets/action_confirmation_dialog.dart';
 import '../../tasks/presentation/widgets/add_task_dialog.dart';
-import '../../tasks/presentation/widgets/edit_task_dialog.dart';
 import '../../tasks/presentation/widgets/form_dialog.dart';
 import '../data/weekly_actions.dart';
+import '../data/weekly_plan.dart';
 import 'weekly_dialogs.dart';
 
 enum WeeklyDropAction {
   complete,
+  remove,
   duplicate,
-  board,
-  remove;
+  board;
 
   String label(bool linked, {bool completed = false}) => switch (this) {
     complete => completed ? 'Mark as incomplete' : 'Mark as completed',
     remove => 'Delete',
     duplicate => 'Copy',
-    board => linked ? 'Edit task' : 'Add to board',
+    board => linked ? 'Unlink from board' : 'Add to board',
   };
 
   IconData icon(bool linked, {bool completed = false}) => switch (this) {
     complete => completed ? Icons.undo_rounded : Icons.check_rounded,
     remove => Icons.delete_outline_rounded,
     duplicate => Icons.content_copy_rounded,
-    board => linked ? Icons.edit_outlined : Icons.dashboard_outlined,
+    board => linked ? Icons.link_off_rounded : Icons.dashboard_outlined,
   };
 }
 
@@ -121,20 +121,7 @@ Future<void> performWeeklyDropAction(
           .where((t) => t.id == item.taskId)
           .firstOrNull;
       if (source != null) {
-        await showMotionDialog<void>(
-          context: context,
-          builder: (_) => EditTaskDialog(
-            task: source,
-            onSave: (updated) => actions.saveTask(
-              original,
-              updated,
-              item.id,
-              item.textColor,
-              placementId: placementId,
-              date: placement.date,
-            ),
-          ),
-        );
+        onWrite(actions.unlink(placementId));
         return;
       }
       final boardId = await chooseWeeklyBoard(
@@ -144,12 +131,19 @@ Future<void> performWeeklyDropAction(
             .length,
       );
       if (boardId == null || !context.mounted || !actions.active) return;
+      final plannedDay = PlanDate.parse(placement.date);
       final draft = Task.create(
         id: const Uuid().v4(),
         name: item.name,
         description: item.description,
         boardId: boardId,
-        deadline: DateTime.now().add(const Duration(days: 1)),
+        deadline: DateTime(
+          plannedDay.year,
+          plannedDay.month,
+          plannedDay.day,
+          23,
+          55,
+        ),
         type: TaskType.unassigned,
         priority: TaskPriority.values[item.priorityIndex],
       );

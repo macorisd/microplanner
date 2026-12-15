@@ -304,7 +304,13 @@ class WeeklyActions {
     final source = original.weeklyItems
         .where((i) => i.id == edited.id)
         .firstOrNull;
-    if (source == null || source.taskId != edited.taskId) {
+    final current = data.weeklyItems
+        .where((i) => i.id == edited.id)
+        .firstOrNull;
+    if (source == null ||
+        source.taskId != edited.taskId ||
+        current?.taskId != edited.taskId ||
+        current == null) {
       return Future.value(false);
     }
     final task = original.tasks.where((t) => t.id == source.taskId).firstOrNull;
@@ -366,8 +372,14 @@ class WeeklyActions {
     int? color, {
     String? placementId,
     String? date,
+    bool? appearanceCompleted,
   }) {
-    if (itemLocked(itemId)) return Future.value(false);
+    if (itemLocked(itemId) ||
+        !data.weeklyItems.any(
+          (i) => i.id == itemId && i.taskId == updated.id,
+        )) {
+      return Future.value(false);
+    }
     var next = original.copyWith(
       tasks: original.tasks
           .map((t) => t.id == updated.id ? updated : t)
@@ -375,6 +387,12 @@ class WeeklyActions {
       weeklyItems: original.weeklyItems
           .map((i) => i.id == itemId ? i.copyWith(textColor: color) : i)
           .toList(),
+      weeklyPlacements: [
+        for (final p in original.weeklyPlacements)
+          p.id == placementId && appearanceCompleted != null
+              ? p.copyWith(isCompleted: appearanceCompleted)
+              : p,
+      ],
     );
     if (placementId != null && date != null) {
       final placement = original.weeklyPlacements
@@ -388,6 +406,33 @@ class WeeklyActions {
       }
     }
     return workspace.applyDelta(WorkspaceDelta.between(original, next));
+  }
+
+  Future<bool> unlink(String placementId) {
+    final placement = data.weeklyPlacements
+        .where((p) => p.id == placementId)
+        .firstOrNull;
+    if (placement == null ||
+        itemLocked(placement.itemId) ||
+        dayLocked(placement.date)) {
+      return Future.value(false);
+    }
+    return workspace.mutate((current) {
+      final stored = current.weeklyItems
+          .where((i) => i.id == placement.itemId)
+          .firstOrNull;
+      if (stored == null || stored.taskId == null) return null;
+      final content = WeeklyData.resolve(
+        current,
+        stored,
+      ).copyWith(taskId: null, textColor: WeeklyData.color(current, stored));
+      return current.copyWith(
+        weeklyItems: [
+          for (final item in current.weeklyItems)
+            item.id == stored.id ? content : item,
+        ],
+      );
+    });
   }
 
   Future<bool> convert(
