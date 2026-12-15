@@ -22,15 +22,19 @@ import '../../tasks/presentation/widgets/task_form_keyboard.dart';
 import '../data/weekly_actions.dart';
 import '../data/weekly_plan.dart';
 
-Future<DateTime?> chooseWeeklyDate(BuildContext context, DateTime initial) =>
-    showTaskDatePicker(
-      context: context,
-      initialDate: initial,
-      firstDate: DateTime(1900),
-      lastDate: DateTime(2999, 12, 31),
-      locale: const Locale('en', 'GB'),
-      initialEntryMode: DatePickerEntryMode.calendar,
-    );
+Future<DateTime?> chooseWeeklyDate(
+  BuildContext context,
+  DateTime initial, {
+  String title = 'Select date',
+}) => showTaskDatePicker(
+  context: context,
+  initialDate: initial,
+  firstDate: DateTime(1900),
+  lastDate: DateTime(2999, 12, 31),
+  locale: const Locale('en', 'GB'),
+  initialEntryMode: DatePickerEntryMode.calendar,
+  title: title,
+);
 
 Future<void> planTaskFromEditor(BuildContext context, Task draft) async {
   final workspace = context.read<WorkspaceController>();
@@ -251,6 +255,10 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
                     .firstWhere((p) => p.id == widget.placementId)
                     .itemId,
           ),
+        ).copyWith(
+          isCompleted: _original.weeklyPlacements
+              .firstWhere((p) => p.id == widget.placementId)
+              .isCompleted,
         );
   late final _name = TextEditingController(text: _initial.name)
     ..addListener(_changed);
@@ -371,7 +379,7 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
-                    'Content changes apply to all $count linked appearances. Each keeps its own day and order.',
+                    'Content changes apply to all $count linked appearances. Each keeps its own completion, day and order.',
                     style: const TextStyle(
                       color: AppColors.textSecondary,
                       fontSize: 12,

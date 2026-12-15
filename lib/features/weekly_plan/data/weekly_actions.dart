@@ -108,6 +108,7 @@ abstract final class WeeklyData {
         itemId: copy.id,
         date: placement.date,
         position: 0,
+        isCompleted: placement.isCompleted,
       ),
     );
     return order(
@@ -193,6 +194,7 @@ class WeeklyActions {
                 itemId: item.id,
                 date: date,
                 position: 0,
+                isCompleted: item.isCompleted,
               ),
             ],
           }),
@@ -224,6 +226,8 @@ class WeeklyActions {
               itemId: item.id,
               date: date,
               position: 0,
+              isCompleted:
+                  task.isCompleted && s.weeklyPreferences.completeLinkedItems,
             ),
           ],
         },
@@ -308,11 +312,21 @@ class WeeklyActions {
       name: edited.name,
       description: edited.description,
       priority: TaskPriority.values[edited.priorityIndex],
-      isCompleted: edited.isCompleted,
     );
     var next = original.copyWith(
       weeklyItems: original.weeklyItems
-          .map((i) => i.id == edited.id ? edited : i)
+          .map(
+            (i) => i.id == edited.id
+                ? edited.copyWith(isCompleted: source.isCompleted)
+                : i,
+          )
+          .toList(),
+      weeklyPlacements: original.weeklyPlacements
+          .map(
+            (p) => p.id == placementId
+                ? p.copyWith(isCompleted: edited.isCompleted)
+                : p,
+          )
           .toList(),
       tasks: original.tasks
           .map((t) => t.id == updatedTask?.id ? updatedTask! : t)
@@ -388,7 +402,7 @@ class WeeklyActions {
       return Future.value(false);
     }
     final task = created.copyWith(
-      isCompleted: isCompleted ?? edited.isCompleted,
+      isCompleted: isCompleted ?? created.isCompleted,
     );
     final content = WeeklyItem.fromTask(
       edited.id,
@@ -418,4 +432,23 @@ class WeeklyActions {
   Future<bool> preferences(WeeklyPreferences preferences) => active
       ? workspace.mutate((s) => s.copyWith(weeklyPreferences: preferences))
       : Future.value(false);
+
+  Future<bool> toggleCompletion(String placementId) {
+    final placement = data.weeklyPlacements
+        .where((p) => p.id == placementId)
+        .firstOrNull;
+    if (placement == null ||
+        itemLocked(placement.itemId) ||
+        dayLocked(placement.date)) {
+      return Future.value(false);
+    }
+    return workspace.mutate(
+      (s) => s.copyWith(
+        weeklyPlacements: [
+          for (final p in s.weeklyPlacements)
+            p.id == placementId ? p.copyWith(isCompleted: !p.isCompleted) : p,
+        ],
+      ),
+    );
+  }
 }

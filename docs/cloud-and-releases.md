@@ -23,6 +23,14 @@ an app to work around a signing mismatch.
 
 ## Vercel deployment
 
+For 0.15.0, deploy the individual daily-completion API before updating clients.
+Updated clients advertise X-Workspace-Schema: 4. Legacy weekly data are projected
+with each appearance's former visible completion; the first updated write commits
+schema 4. Older clients receive client_upgrade_required after that upgrade rather
+than flattening daily states. Keep this compatible API afterward. Exact accepted
+legacy request receipts remain idempotent. Imports retain individual history;
+task completion propagation occurs atomically only on actual task-state changes.
+
 For 0.14.0, deploy the compatible weekly-planning API before saving planner data
 from updated clients. The first planner write upgrades the account to workspace
 schema 3. New clients advertise X-Workspace-Schema: 3. Earlier clients receive

@@ -109,6 +109,119 @@ Future<void> dropWeeklyAction(
 
 void main() {
   for (final platform in [TargetPlatform.android, TargetPlatform.windows]) {
+    testWidgets(
+      '$platform completion drop changes one linked appearance and reverses its label',
+      (tester) async {
+        final (h, _, _) = await setup(
+          tester,
+          const WeeklyPlanScreen(),
+          platform: platform,
+        );
+        final day = PlanDate.key(PlanDate.start(DateTime.now(), 1));
+        await tester.runAsync(() async {
+          final task = Task.create(
+            id: 'daily-source',
+            name: 'Daily work',
+            boardId: 'default-board',
+            deadline: DateTime(2030, 1, 1),
+            type: TaskType.unassigned,
+            priority: TaskPriority.medium,
+          );
+          await h.workspace.mutate((s) => s.copyWith(tasks: [task]));
+          final actions = WeeklyActions(h.workspace);
+          await actions.schedule(task.id, day);
+          await actions.duplicate(
+            actions.data.weeklyPlacements.single.id,
+            true,
+          );
+        });
+        await tester.pumpAndSettle();
+        final id = h.workspace.snapshot.weeklyPlacements.first.id;
+        final row = find.byKey(ValueKey('weekly-row:$id'));
+        var gesture = await hoverWeeklyAction(
+          tester,
+          row,
+          WeeklyDropAction.complete,
+        );
+        expect(find.text('Mark as completed'), findsOneWidget);
+        final check = tester.widget<Icon>(
+          find.descendant(
+            of: find.byKey(const ValueKey('weekly-drop:complete')),
+            matching: find.byType(Icon),
+          ),
+        );
+        expect(check.color, Colors.green.shade700);
+        expect(check.color, isNot(AppColors.primary));
+        await gesture.up();
+        await tester.runAsync(settleAsync);
+        await tester.pumpAndSettle();
+        expect(
+          h.workspace.snapshot.weeklyPlacements
+              .where((p) => p.isCompleted)
+              .single
+              .id,
+          id,
+        );
+        expect(h.workspace.snapshot.tasks.single.isCompleted, isFalse);
+        gesture = await hoverWeeklyAction(
+          tester,
+          row,
+          WeeklyDropAction.complete,
+        );
+        expect(find.text('Mark as incomplete'), findsOneWidget);
+        await gesture.up();
+        await tester.runAsync(settleAsync);
+        await tester.pumpAndSettle();
+        expect(
+          h.workspace.snapshot.weeklyPlacements.every((p) => !p.isCompleted),
+          isTrue,
+        );
+        await tester.runAsync(() async {
+          final actions = WeeklyActions(h.workspace);
+          await actions.toggleCompletion(id);
+          await actions.preferences(
+            actions.data.weeklyPreferences.copyWith(showCompleted: false),
+          );
+        });
+        await tester.pumpAndSettle();
+        expect(find.text('Daily work'), findsOneWidget);
+        expect(find.byKey(ValueKey('weekly-row:$id')), findsNothing);
+      },
+    );
+  }
+
+  testWidgets(
+    'completion preference forces reopening off and leaves it off when re-enabled',
+    (tester) async {
+      final (h, _, _) = await setup(
+        tester,
+        const SingleChildScrollView(child: WeeklySettingsPage()),
+      );
+      Future<void> toggle() async {
+        await tester.ensureVisible(find.text('Complete linked plan items'));
+        await tester.tap(find.text('Complete linked plan items'));
+        await tester.runAsync(settleAsync);
+        await tester.pumpAndSettle();
+      }
+
+      await toggle();
+      SwitchListTile reopen() => tester.widget<SwitchListTile>(
+        find.widgetWithText(SwitchListTile, 'Reopen linked plan items'),
+      );
+      expect(reopen().value, isFalse);
+      expect(reopen().onChanged, isNull);
+      expect(
+        h.workspace.snapshot.weeklyPreferences.completeLinkedItems,
+        isFalse,
+      );
+      await toggle();
+      expect(reopen().value, isFalse);
+      expect(reopen().onChanged, isNotNull);
+      expect(h.workspace.snapshot.weeklyPreferences.reopenLinkedItems, isFalse);
+    },
+  );
+
+  for (final platform in [TargetPlatform.android, TargetPlatform.windows]) {
     testWidgets('$platform distant Today honors reduced motion', (
       tester,
     ) async {
@@ -356,16 +469,16 @@ void main() {
         final board = tester.getRect(
           find.byKey(const ValueKey('weekly-drop:board')),
         );
-        final move = tester.getRect(
-          find.byKey(const ValueKey('weekly-drop:move')),
+        final complete = tester.getRect(
+          find.byKey(const ValueKey('weekly-drop:complete')),
         );
-        expect(remove.center.dx, lessThan(duplicate.center.dx));
+        expect(complete.center.dx, lessThan(duplicate.center.dx));
         if (size.width < 1050 && scale == 1) {
-          expect(board.top, greaterThan(remove.bottom));
-          expect(board.left, remove.left);
+          expect(board.top, greaterThan(complete.bottom));
+          expect(board.left, complete.left);
         } else {
-          expect(board.center.dy, remove.center.dy);
-          expect(move.left, greaterThan(board.right));
+          expect(board.center.dy, complete.center.dy);
+          expect(remove.left, greaterThan(board.right));
         }
         await gesture.moveTo(duplicate.center);
         await tester.pump();
@@ -400,12 +513,12 @@ void main() {
           zoneBounds,
         );
         await tester.pump();
-        expect(find.text('Duplicate'), findsOneWidget);
-        expect(find.text('Duplicate item'), findsNothing);
+        expect(find.text('Copy'), findsOneWidget);
+        expect(find.text('Copy item'), findsNothing);
         await gesture.cancel();
         await tester.pumpAndSettle();
         expect(find.byKey(const ValueKey('weekly-action-zones')), findsNothing);
-        expect(find.text('Duplicate'), findsNothing);
+        expect(find.text('Copy'), findsNothing);
         tester
             .widget<GridView>(find.byType(GridView).first)
             .controller!
@@ -439,7 +552,7 @@ void main() {
         WeeklyDropAction.duplicate,
       );
       final lastOption = tester.getRect(
-        find.widgetWithText(ListTile, 'Duplicate without link'),
+        find.widgetWithText(ListTile, 'Copy without link'),
       );
       expect(
         tester.getRect(find.widgetWithText(TextButton, 'Cancel')).top -
@@ -454,7 +567,7 @@ void main() {
         find.text('Original').first,
         WeeklyDropAction.duplicate,
       );
-      await tester.tap(find.text('Duplicate with link'));
+      await tester.tap(find.text('Copy with link'));
       await tester.runAsync(settleAsync);
       await tester.pumpAndSettle();
       expect(WeeklyData.day(actions.data, date).map((p) => p.itemId), [
@@ -466,7 +579,7 @@ void main() {
         find.text('Original').first,
         WeeklyDropAction.duplicate,
       );
-      await tester.tap(find.text('Duplicate without link'));
+      await tester.tap(find.text('Copy without link'));
       await tester.runAsync(settleAsync);
       await tester.pumpAndSettle();
       final rows = WeeklyData.day(actions.data, date);
@@ -537,12 +650,23 @@ void main() {
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(h.workspace.snapshot.tasks.single.name, 'Linked source');
-      await dropWeeklyAction(
-        tester,
-        find.text('Linked source'),
-        WeeklyDropAction.move,
+      final moveGesture = await tester.startGesture(
+        tester.getCenter(find.text('Linked source')),
       );
+      await tester.pump(const Duration(milliseconds: 600));
+      await moveGesture.moveTo(
+        tester.getCenter(find.byKey(const ValueKey('weekly-week-selector'))),
+      );
+      await tester.pump();
+      expect(
+        find.byType(CalendarDatePicker),
+        findsNothing,
+        reason: 'Hovering must not open the picker',
+      );
+      await moveGesture.up();
+      await tester.pumpAndSettle();
       expect(find.byType(CalendarDatePicker), findsOneWidget);
+      expect(find.text('Move to date'), findsOneWidget);
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();
       expect(h.workspace.snapshot.weeklyPlacements.single.date, date);
@@ -588,7 +712,7 @@ void main() {
       expect(original.height, lessThan(40));
       final gesture = await tester.startGesture(original.center);
       await tester.pump(const Duration(milliseconds: 600));
-      await gesture.moveTo(const Offset(250, 80));
+      await gesture.moveTo(const Offset(20, 12));
       await tester.pump();
       final feedback = find.byKey(ValueKey('weekly-row:$placement:feedback'));
       expect(tester.getSize(feedback), original.size);
@@ -1363,7 +1487,7 @@ void main() {
       for (final label in [
         'Edit task',
         'Add to board',
-        'Duplicate',
+        'Copy',
         'Move to date',
         'Remove from plan',
       ]) {
@@ -1436,7 +1560,7 @@ void main() {
         tester
             .widget<TaskFormCompletion>(find.byType(TaskFormCompletion))
             .completed,
-        isTrue,
+        isFalse,
       );
       await tester.tap(find.text('Cancel').last);
       await tester.pumpAndSettle();
@@ -1458,7 +1582,11 @@ void main() {
       expect(h.workspace.snapshot.tasks.single.name, 'Convert me');
       expect(h.workspace.snapshot.tasks.single.description, 'Existing notes');
       expect(h.workspace.snapshot.tasks.single.priorityIndex, 2);
-      expect(h.workspace.snapshot.tasks.single.isCompleted, isFalse);
+      expect(h.workspace.snapshot.tasks.single.isCompleted, isTrue);
+      expect(
+        h.workspace.snapshot.weeklyPlacements.every((p) => p.isCompleted),
+        isTrue,
+      );
       expect(h.workspace.snapshot.weeklyPlacements.length, 2);
       expect(
         h.workspace.snapshot.weeklyItems.single.taskId,
@@ -1686,7 +1814,7 @@ void main() {
       await tester.tap(find.text('Save changes'));
       await tester.runAsync(settleAsync);
       await tester.pumpAndSettle();
-      expect(h.workspace.snapshot.weeklyItems.single.isCompleted, isTrue);
+      expect(h.workspace.snapshot.weeklyPlacements.single.isCompleted, isTrue);
       expect(h.workspace.snapshot.weeklyPlacements.single.position, 0);
       await tester.pumpWidget(const SizedBox());
     },

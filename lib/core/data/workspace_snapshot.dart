@@ -39,11 +39,20 @@ class WorkspaceSnapshot {
     bool upgradeLegacy = true,
   }) {
     final version = json['schemaVersion'] as int? ?? 1;
-    if (version < 1 || version > 3) {
+    if (version < 1 || version > 4) {
       throw const FormatException(
         'Update microplanner to read this workspace.',
       );
     }
+    final oldTaskCompletion = {
+      for (final row in json['tasks'] as List? ?? const [])
+        row['id'] as String: row['isCompleted'] as bool,
+    };
+    final oldItemCompletion = {
+      for (final row in json['weeklyItems'] as List? ?? const [])
+        row['id'] as String:
+            oldTaskCompletion[row['taskId']] ?? row['isCompleted'] as bool,
+    };
     final parsed = WorkspaceSnapshot(
       weeklyItems: ((json['weeklyItems'] as List?) ?? const [])
           .map(
@@ -52,8 +61,10 @@ class WorkspaceSnapshot {
           .toList(),
       weeklyPlacements: ((json['weeklyPlacements'] as List?) ?? const [])
           .map(
-            (row) =>
-                WeeklyPlacement.fromJson(Map<String, dynamic>.from(row as Map)),
+            (row) => WeeklyPlacement.fromJson(
+              Map<String, dynamic>.from(row as Map),
+              legacyCompleted: oldItemCompletion[row['itemId']] ?? false,
+            ),
           )
           .toList(),
       weeklyPreferences: json['weeklyPreferences'] == null
@@ -214,9 +225,13 @@ class WorkspaceSnapshot {
     if (schemaVersion >= 3) ...{
       'weeklyItems': weeklyItems.map((item) => item.toJson()).toList(),
       'weeklyPlacements': weeklyPlacements
-          .map((item) => item.toJson())
+          .map(
+            (item) => item.toJson(includeDailyCompletion: schemaVersion >= 4),
+          )
           .toList(),
-      'weeklyPreferences': weeklyPreferences.toJson(),
+      'weeklyPreferences': weeklyPreferences.toJson(
+        includeDailyCompletion: schemaVersion >= 4,
+      ),
     },
     if (notificationPreferences != null)
       'notificationPreferences': notificationPreferences!.toJson(),
@@ -312,7 +327,7 @@ class WorkspaceSnapshot {
           weeklyItems != null ||
               weeklyPlacements != null ||
               weeklyPreferences != null
-          ? 3
+          ? 4
           : schemaVersion ?? this.schemaVersion,
       boardTypes: boardTypes ?? this.boardTypes,
       typeLists: typeLists ?? this.typeLists,
@@ -326,4 +341,38 @@ class WorkspaceSnapshot {
 
   WorkspaceSnapshot clone() =>
       WorkspaceSnapshot.fromJson(toJson(), upgradeLegacy: false);
+
+  /// Derived from the task edit on each rebase, never from an ordinary refresh.
+  /// Keeping this out of the stored intent preserves newer preference choices.
+  WorkspaceSnapshot withTaskCompletionFrom(WorkspaceSnapshot previous) {
+    if (schemaVersion < 4) return this;
+    final oldTasks = {for (final task in previous.tasks) task.id: task};
+    final changed = <String, bool>{};
+    for (final task in tasks) {
+      final old = oldTasks[task.id];
+      if (old?.isCompleted == task.isCompleted ||
+          (old == null && !task.isCompleted)) {
+        continue;
+      }
+      if (task.isCompleted
+          ? weeklyPreferences.completeLinkedItems
+          : weeklyPreferences.completeLinkedItems &&
+                weeklyPreferences.reopenLinkedItems) {
+        changed[task.id] = task.isCompleted;
+      }
+    }
+    if (changed.isEmpty) return this;
+    final content = {
+      for (final item in weeklyItems)
+        if (changed.containsKey(item.taskId)) item.id: changed[item.taskId]!,
+    };
+    return copyWith(
+      weeklyPlacements: [
+        for (final placement in weeklyPlacements)
+          content.containsKey(placement.itemId)
+              ? placement.copyWith(isCompleted: content[placement.itemId])
+              : placement,
+      ],
+    );
+  }
 }

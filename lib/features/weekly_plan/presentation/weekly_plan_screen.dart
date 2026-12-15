@@ -311,6 +311,17 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
 
   void _dropAction(String id, WeeklyDropAction action) {
     if (_modal) return;
+    if (action == WeeklyDropAction.complete) {
+      _finishDrag();
+      unawaited(
+        _run(
+          WeeklyActions(
+            context.read<WorkspaceController>(),
+          ).toggleCompletion(id),
+        ),
+      );
+      return;
+    }
     _modal = true;
     _finishDrag();
     // Let the avatar and its targets detach before opening a modal route.
@@ -326,6 +337,41 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
           action,
           onWrite: (future) => unawaited(_run(future)),
         );
+      } finally {
+        _modal = false;
+      }
+    });
+  }
+
+  void _moveToDate(String id) {
+    if (_modal) return;
+    _modal = true;
+    _finishDrag();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        if (!mounted || context.read<WorkspaceController>().ownerId != _owner) {
+          return;
+        }
+        final actions = WeeklyActions(context.read<WorkspaceController>());
+        final placement = actions.data.weeklyPlacements
+            .where((p) => p.id == id)
+            .firstOrNull;
+        if (placement == null ||
+            actions.itemLocked(placement.itemId) ||
+            actions.dayLocked(placement.date)) {
+          return;
+        }
+        final date = await chooseWeeklyDate(
+          context,
+          PlanDate.parse(placement.date),
+          title: 'Move to date',
+        );
+        if (date != null &&
+            mounted &&
+            actions.active &&
+            PlanDate.key(date) != placement.date) {
+          unawaited(_run(actions.move(id, PlanDate.key(date))));
+        }
       } finally {
         _modal = false;
       }
@@ -523,24 +569,48 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
           icon: const Icon(Icons.chevron_left_rounded),
         ),
         Expanded(
-          child: TextButton(
-            key: const ValueKey('weekly-week-selector'),
-            onPressed: _jump,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  range,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+          child: DragTarget<String>(
+            onWillAcceptWithDetails: (details) =>
+                details.data == _dragged &&
+                draggedPlacement != null &&
+                !actions.itemLocked(draggedPlacement.itemId) &&
+                !actions.dayLocked(draggedPlacement.date),
+            onAcceptWithDetails: (details) => _moveToDate(details.data),
+            builder: (context, candidates, rejected) => DecoratedBox(
+              decoration: _dragged != null
+                  ? _weekNavigationDecoration(candidates.isNotEmpty)
+                  : const BoxDecoration(),
+              child: TextButton(
+                key: const ValueKey('weekly-week-selector'),
+                onPressed: _jump,
+                style: _dragged == null
+                    ? null
+                    : TextButton.styleFrom(
+                        animationDuration: Duration.zero,
+                        backgroundColor: Colors.transparent,
+                        foregroundColor: Colors.white,
+                        overlayColor: Colors.transparent,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      range,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    if (preferences.showWeekNumbers)
+                      Text(
+                        PlanDate.isoLabel(start),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 11),
+                      ),
+                  ],
                 ),
-                if (preferences.showWeekNumbers)
-                  Text(
-                    PlanDate.isoLabel(start),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 11),
-                  ),
-              ],
+              ),
             ),
           ),
         ),
@@ -681,6 +751,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
                     child: _WeeklyDragActions(
                       hidden: _overWeekEdge,
                       placementId: draggedPlacement?.id,
+                      completed: draggedPlacement?.isCompleted ?? false,
                       linked:
                           draggedItem?.taskId != null &&
                           tasks.containsKey(draggedItem!.taskId),
@@ -1238,6 +1309,7 @@ class _WeeklyDragActions extends StatefulWidget {
     required this.placementId,
     required this.hidden,
     required this.linked,
+    required this.completed,
     required this.enabled,
     required this.android,
     required this.focused,
@@ -1248,7 +1320,7 @@ class _WeeklyDragActions extends StatefulWidget {
   });
   final String? placementId;
   final bool hidden;
-  final bool linked, enabled, android, focused;
+  final bool linked, completed, enabled, android, focused;
   final ValueNotifier<double?> dragOffset;
   final ValueChanged<WeeklyDropAction?> onHover;
   final ValueChanged<WeeklyDropAction> onAction;
@@ -1343,6 +1415,7 @@ class _WeeklyDragActionsState extends State<_WeeklyDragActions> {
           child: AbsorbPointer(
             child: _WeekActionZones(
               linked: widget.linked,
+              completed: widget.completed,
               columns: _columns,
               enabled: widget.enabled,
               hovered: _hovered,
@@ -1390,11 +1463,12 @@ class _WeeklyDragActionsState extends State<_WeeklyDragActions> {
 class _WeekActionZones extends StatelessWidget {
   const _WeekActionZones({
     required this.linked,
+    required this.completed,
     required this.columns,
     required this.enabled,
     required this.hovered,
   });
-  final bool linked, enabled;
+  final bool linked, completed, enabled;
   final int columns;
   final WeeklyDropAction? hovered;
 
@@ -1418,6 +1492,7 @@ class _WeekActionZones extends StatelessWidget {
             key: ValueKey('weekly-drop:${action.name}'),
             action: action,
             linked: linked,
+            completed: completed,
             enabled: enabled,
             active: hovered == action,
           ),
@@ -1431,11 +1506,12 @@ class _WeekActionTarget extends StatefulWidget {
     super.key,
     required this.action,
     required this.linked,
+    required this.completed,
     required this.enabled,
     required this.active,
   });
   final WeeklyDropAction action;
-  final bool linked, enabled, active;
+  final bool linked, completed, enabled, active;
 
   @override
   State<_WeekActionTarget> createState() => _WeekActionTargetState();
@@ -1478,7 +1554,10 @@ class _WeekActionTargetState extends State<_WeekActionTarget> {
         final maximum = math.min(240.0, root.size.width - 16);
         final painter = TextPainter(
           text: TextSpan(
-            text: widget.action.label(widget.linked),
+            text: widget.action.label(
+              widget.linked,
+              completed: widget.completed,
+            ),
             style: style,
           ),
           textDirection: Directionality.of(context),
@@ -1505,7 +1584,10 @@ class _WeekActionTargetState extends State<_WeekActionTarget> {
                   vertical: 8,
                 ),
                 child: Text(
-                  widget.action.label(widget.linked),
+                  widget.action.label(
+                    widget.linked,
+                    completed: widget.completed,
+                  ),
                   style: style,
                   textAlign: TextAlign.center,
                 ),
@@ -1547,23 +1629,20 @@ class _WeekActionTargetState extends State<_WeekActionTarget> {
         ? null
         : BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(
-              color: widget.action == WeeklyDropAction.remove
-                  ? Colors.red.shade700
-                  : AppColors.primary,
-              width: 2,
-            ),
+            border: Border.all(color: _actionColor, width: 2),
           ),
     child: Icon(
-      widget.action.icon(widget.linked),
+      widget.action.icon(widget.linked, completed: widget.completed),
       size: 24,
-      color: !widget.enabled
-          ? AppColors.textSecondary
-          : widget.action == WeeklyDropAction.remove
-          ? Colors.red.shade700
-          : AppColors.primary,
+      color: !widget.enabled ? AppColors.textSecondary : _actionColor,
     ),
   );
+
+  Color get _actionColor => switch (widget.action) {
+    WeeklyDropAction.complete => Colors.green.shade700,
+    WeeklyDropAction.remove => Colors.red.shade700,
+    _ => AppColors.primary,
+  };
 }
 
 const _weekNavigationDwell = Duration(milliseconds: 450);
@@ -1764,9 +1843,7 @@ class _DayPanelState extends State<_DayPanel> {
   void _relative(String id, int direction) {
     final rows = WeeklyData.day(widget.data, widget.date)
         .where(
-          (p) =>
-              widget.data.weeklyPreferences.showCompleted ||
-              widget.items[p.itemId]?.isCompleted != true,
+          (p) => widget.data.weeklyPreferences.showCompleted || !p.isCompleted,
         )
         .toList();
     final index = rows.indexWhere((p) => p.id == id);
@@ -1791,9 +1868,7 @@ class _DayPanelState extends State<_DayPanel> {
     final all = WeeklyData.day(widget.data, widget.date);
     final rows = all
         .where(
-          (p) =>
-              widget.data.weeklyPreferences.showCompleted ||
-              widget.items[p.itemId]?.isCompleted != true,
+          (p) => widget.data.weeklyPreferences.showCompleted || !p.isCompleted,
         )
         .toList();
     final validDay = date.year >= 1900 && date.year <= 2999;
@@ -1920,7 +1995,9 @@ class _DayPanelState extends State<_DayPanel> {
                       return const SizedBox(height: 32);
                     }
                     final placement = rows[index];
-                    final item = widget.items[placement.itemId];
+                    final item = widget.items[placement.itemId]?.copyWith(
+                      isCompleted: placement.isCompleted,
+                    );
                     if (item == null) {
                       return const Text('Item unavailable. Refresh to reload.');
                     }

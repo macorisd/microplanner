@@ -34,7 +34,7 @@ export const dataSchema = z.object({
   boards: z.array(boardSchema).min(1).max(300),
   subjects: z.array(subjectSchema).max(3000),
   tasks: z.array(taskSchema).max(10000),
-  schemaVersion: z.union([z.literal(2), z.literal(3)]).optional(),
+  schemaVersion: z.union([z.literal(2), z.literal(3), z.literal(4)]).optional(),
   weeklyItems: z.array(weeklyItemSchema).max(10000).optional(),
   weeklyPlacements: z.array(weeklyPlacementSchema).max(20000).optional(),
   weeklyPreferences: weeklyPreferencesSchema.optional(),
@@ -57,7 +57,7 @@ export const dataSchema = z.object({
         (t.subjectId !== null && subjects.get(t.subjectId) !== t.boardId))) {
     ctx.addIssue({ code: 'custom', message: 'Invalid board or subject relationship' });
   }
-  const version3 = data.schemaVersion === 3;
+  const version3 = (data.schemaVersion ?? 1) >= 3;
   if (version3) {
     if (!data.weeklyItems || !data.weeklyPlacements || !data.weeklyPreferences) {
       ctx.addIssue({ code: 'custom', message: 'Incomplete weekly planning data' });
@@ -73,6 +73,13 @@ export const dataSchema = z.object({
           positions.size !== data.weeklyPlacements.length ||
           data.weeklyPlacements.some(placement => !itemIds.has(placement.itemId))) {
         ctx.addIssue({ code: 'custom', message: 'Invalid weekly planning relationship or order' });
+      }
+      if (data.schemaVersion === 4 &&
+          (data.weeklyPlacements.some(placement => placement.isCompleted === undefined) ||
+           data.weeklyPreferences.completeLinkedItems === undefined ||
+           data.weeklyPreferences.reopenLinkedItems === undefined ||
+           (!data.weeklyPreferences.completeLinkedItems && data.weeklyPreferences.reopenLinkedItems))) {
+        ctx.addIssue({ code: 'custom', message: 'Invalid individual completion data or preferences' });
       }
     }
   } else if (data.weeklyItems !== undefined || data.weeklyPlacements !== undefined || data.weeklyPreferences !== undefined) {

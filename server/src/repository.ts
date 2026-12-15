@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { MongoClient, type ClientSession, type Collection } from 'mongodb';
 import { ApiError, assertBoardNames, assertCustomizationChanges, assertUniqueNames, assertWorkspaceSize, dataSchema, type Profile, type Workspace, type WorkspaceData } from './domain.js';
 import { upgradeWorkspace } from './customization-migration.js';
-import { defaultWeeklyPreferences, upgradeWeekly } from './weekly-plan.js';
+import { defaultWeeklyPreferences, upgradeWeekly, upgradeDailyCompletion, propagateTaskCompletion } from './weekly-plan.js';
 
 type User = Profile & { _id: string; googleSub: string; revision: number; operations: string[]; workspaceSchemaVersion?: number; notificationPreferences?: WorkspaceData['notificationPreferences']; weeklyPreferences?: WorkspaceData['weeklyPreferences']; sessionWrite?: string };
 type Session = { _id: string; ownerId: string; expiresAt: Date };
@@ -227,7 +227,7 @@ export class Repository {
       Object.assign(result, { [kind]: rows });
     }
     if ((user.workspaceSchemaVersion ?? 1) >= 2) {
-      result.schemaVersion = user.workspaceSchemaVersion === 3 ? 3 : 2;
+      result.schemaVersion = user.workspaceSchemaVersion === 4 ? 4 : user.workspaceSchemaVersion === 3 ? 3 : 2;
       result.boardTypes = await this.collection('boardTypes').find({ ownerId }, {
         session, projection: { _id: 0, ownerId: 0 },
       }).toArray();
@@ -237,7 +237,7 @@ export class Repository {
       result.boardTypes.sort((a, b) => a.sortOrder - b.sortOrder || a.id.localeCompare(b.id));
       result.subjects.sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.id.localeCompare(b.id));
     }
-    if (user.workspaceSchemaVersion === 3) {
+    if ((user.workspaceSchemaVersion ?? 1) >= 3) {
       result.weeklyItems = await this.collection('weeklyItems').find({ ownerId }, {
         session, projection: { _id: 0, ownerId: 0 },
       }).toArray();
@@ -287,11 +287,12 @@ export class Repository {
       let next = data;
       if (sourceId) {
         let existing = await this.read(ownerId, session);
-        const weekly = user.workspaceSchemaVersion === 3 || data.schemaVersion === 3;
+        const daily = user.workspaceSchemaVersion === 4 || data.schemaVersion === 4;
+        const weekly = (user.workspaceSchemaVersion ?? 1) >= 3 || (data.schemaVersion ?? 1) >= 3;
         const customized = (user.workspaceSchemaVersion ?? 1) >= 2 || (data.schemaVersion ?? 1) >= 2;
-        const imported = weekly ? upgradeWeekly(data) : customized ? upgradeWorkspace(data) : data;
+        const imported = daily ? upgradeDailyCompletion(data) : weekly ? upgradeWeekly(data) : customized ? upgradeWorkspace(data) : data;
         if (customized || weekly) existing = {
-          ...(weekly ? upgradeWeekly(existing) : upgradeWorkspace(existing)), revision: existing.revision,
+          ...(daily ? upgradeDailyCompletion(existing) : weekly ? upgradeWeekly(existing) : upgradeWorkspace(existing)), revision: existing.revision,
         };
         const boardIds = new Map(imported.boards.map(b => [b.id, randomUUID()]));
         const subjectIds = new Map(imported.subjects.map(s => [s.id, randomUUID()]));
@@ -322,7 +323,7 @@ export class Repository {
             typeLists: existing.typeLists ?? [],
           } : {}),
           ...(weekly ? {
-            schemaVersion: 3 as const,
+            schemaVersion: daily ? 4 as const : 3 as const,
             weeklyItems: [...(existing.weeklyItems ?? []), ...(imported.weeklyItems ?? []).map(item => ({
               ...item, id: weeklyIds.get(item.id)!, taskId: item.taskId === null ? null : taskIds.get(item.taskId)!,
             }))],
@@ -341,6 +342,7 @@ export class Repository {
       }
       dataSchema.parse(next);
       const previous = await this.read(ownerId, session);
+      if (!sourceId) next = propagateTaskCompletion(previous, next);
       const savedTasks = new Map(previous.tasks.map(task => [task.id, task]));
       // Omission by an older client preserves new data; null explicitly inherits.
       next = {
@@ -391,7 +393,7 @@ export class Repository {
           );
         }
       }
-      if (next.schemaVersion === 3) {
+      if ((next.schemaVersion ?? 1) >= 3) {
         for (const kind of ['weeklyItems', 'weeklyPlacements'] as const) {
           await this.collection(kind).deleteMany({ ownerId }, { session });
           const rows = next[kind] ?? [];

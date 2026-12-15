@@ -121,31 +121,39 @@ class WeeklyPlacement {
     required this.itemId,
     required this.date,
     required this.position,
+    this.isCompleted = false,
   });
   final String id;
   final String itemId;
   final String date;
   final int position;
+  final bool isCompleted;
 
-  factory WeeklyPlacement.fromJson(Map<String, dynamic> json) =>
-      WeeklyPlacement(
-        id: json['id'] as String,
-        itemId: json['itemId'] as String,
-        date: json['date'] as String,
-        position: json['position'] as int,
-      );
-  Map<String, dynamic> toJson() => {
+  factory WeeklyPlacement.fromJson(
+    Map<String, dynamic> json, {
+    bool legacyCompleted = false,
+  }) => WeeklyPlacement(
+    id: json['id'] as String,
+    itemId: json['itemId'] as String,
+    date: json['date'] as String,
+    position: json['position'] as int,
+    isCompleted: json['isCompleted'] as bool? ?? legacyCompleted,
+  );
+  Map<String, dynamic> toJson({bool includeDailyCompletion = true}) => {
     'id': id,
     'itemId': itemId,
     'date': date,
     'position': position,
+    if (includeDailyCompletion) 'isCompleted': isCompleted,
   };
-  WeeklyPlacement copyWith({String? date, int? position}) => WeeklyPlacement(
-    id: id,
-    itemId: itemId,
-    date: date ?? this.date,
-    position: position ?? this.position,
-  );
+  WeeklyPlacement copyWith({String? date, int? position, bool? isCompleted}) =>
+      WeeklyPlacement(
+        id: id,
+        itemId: itemId,
+        date: date ?? this.date,
+        position: position ?? this.position,
+        isCompleted: isCompleted ?? this.isCompleted,
+      );
 }
 
 class WeeklyPreferences {
@@ -155,12 +163,16 @@ class WeeklyPreferences {
     this.showWeekNumbers = false,
     this.defaultPriorityIndex = 1,
     this.openLastWeek = false,
+    this.completeLinkedItems = true,
+    this.reopenLinkedItems = true,
   });
   final int firstWeekday;
   final bool showCompleted;
   final bool showWeekNumbers;
   final int defaultPriorityIndex;
   final bool openLastWeek;
+  final bool completeLinkedItems;
+  final bool reopenLinkedItems;
 
   factory WeeklyPreferences.fromJson(Map<String, dynamic> json) =>
       WeeklyPreferences(
@@ -169,8 +181,12 @@ class WeeklyPreferences {
         showWeekNumbers: json['showWeekNumbers'] as bool,
         defaultPriorityIndex: json['defaultPriorityIndex'] as int,
         openLastWeek: json['openLastWeek'] as bool,
+        completeLinkedItems: json['completeLinkedItems'] as bool? ?? true,
+        reopenLinkedItems:
+            (json['completeLinkedItems'] as bool? ?? true) &&
+            (json['reopenLinkedItems'] as bool? ?? true),
       );
-  Map<String, dynamic> toJson() => {
+  Map<String, dynamic> toJson({bool includeDailyCompletion = true}) => {
     'firstWeekday': firstWeekday,
     // Kept only for compatibility with the deployed schema; headers are fixed.
     'highlightDays': const <int>[],
@@ -178,6 +194,9 @@ class WeeklyPreferences {
     'showWeekNumbers': showWeekNumbers,
     'defaultPriorityIndex': defaultPriorityIndex,
     'openLastWeek': openLastWeek,
+    if (includeDailyCompletion) 'completeLinkedItems': completeLinkedItems,
+    if (includeDailyCompletion)
+      'reopenLinkedItems': completeLinkedItems && reopenLinkedItems,
   };
   WeeklyPreferences copyWith({
     int? firstWeekday,
@@ -185,11 +204,17 @@ class WeeklyPreferences {
     bool? showWeekNumbers,
     int? defaultPriorityIndex,
     bool? openLastWeek,
+    bool? completeLinkedItems,
+    bool? reopenLinkedItems,
   }) => WeeklyPreferences(
     firstWeekday: firstWeekday ?? this.firstWeekday,
     showCompleted: showCompleted ?? this.showCompleted,
     showWeekNumbers: showWeekNumbers ?? this.showWeekNumbers,
     defaultPriorityIndex: defaultPriorityIndex ?? this.defaultPriorityIndex,
     openLastWeek: openLastWeek ?? this.openLastWeek,
+    completeLinkedItems: completeLinkedItems ?? this.completeLinkedItems,
+    reopenLinkedItems:
+        (completeLinkedItems ?? this.completeLinkedItems) &&
+        (reopenLinkedItems ?? this.reopenLinkedItems),
   );
 }

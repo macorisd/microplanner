@@ -10,27 +10,26 @@ import '../../tasks/presentation/widgets/add_task_dialog.dart';
 import '../../tasks/presentation/widgets/edit_task_dialog.dart';
 import '../../tasks/presentation/widgets/form_dialog.dart';
 import '../data/weekly_actions.dart';
-import '../data/weekly_plan.dart';
 import 'weekly_dialogs.dart';
 
 enum WeeklyDropAction {
-  remove,
+  complete,
   duplicate,
   board,
-  move;
+  remove;
 
-  String label(bool linked) => switch (this) {
-    remove => 'Remove from plan',
-    duplicate => 'Duplicate',
+  String label(bool linked, {bool completed = false}) => switch (this) {
+    complete => completed ? 'Mark as incomplete' : 'Mark as completed',
+    remove => 'Delete',
+    duplicate => 'Copy',
     board => linked ? 'Edit task' : 'Add to board',
-    move => 'Move to date',
   };
 
-  IconData icon(bool linked) => switch (this) {
+  IconData icon(bool linked, {bool completed = false}) => switch (this) {
+    complete => completed ? Icons.undo_rounded : Icons.check_rounded,
     remove => Icons.delete_outline_rounded,
     duplicate => Icons.content_copy_rounded,
     board => linked ? Icons.edit_outlined : Icons.dashboard_outlined,
-    move => Icons.event_outlined,
   };
 }
 
@@ -39,7 +38,7 @@ Future<bool?> chooseWeeklyDuplicate(
 ) => showMotionDialog<bool>(
   context: context,
   builder: (context) => FormDialog(
-    title: const Text('Duplicate item'),
+    title: const Text('Copy item'),
     compactFooter: true,
     content: Column(
       mainAxisSize: MainAxisSize.min,
@@ -47,16 +46,16 @@ Future<bool?> chooseWeeklyDuplicate(
         ListTile(
           minVerticalPadding: 4,
           leading: const Icon(Icons.link_rounded),
-          title: const Text('Duplicate with link'),
+          title: const Text('Copy with link'),
           subtitle: const Text(
-            'Share content and completion. Plan each appearance separately.',
+            'Share content and color. Complete and plan each appearance separately.',
           ),
           onTap: () => Navigator.pop(context, true),
         ),
         ListTile(
           minVerticalPadding: 4,
           leading: const Icon(Icons.content_copy_rounded),
-          title: const Text('Duplicate without link'),
+          title: const Text('Copy without link'),
           subtitle: const Text(
             'Create an independent item without a board, keeping its content and color.',
           ),
@@ -97,6 +96,8 @@ Future<void> performWeeklyDropAction(
   if (stored == null) return;
   final item = WeeklyData.resolve(original, stored);
   switch (action) {
+    case WeeklyDropAction.complete:
+      onWrite(actions.toggleCompletion(placementId));
     case WeeklyDropAction.remove:
       await showMotionDialog<void>(
         context: context,
@@ -114,17 +115,6 @@ Future<void> performWeeklyDropAction(
       final linked = await chooseWeeklyDuplicate(context);
       if (linked != null && context.mounted && actions.active) {
         onWrite(actions.duplicate(placementId, linked));
-      }
-    case WeeklyDropAction.move:
-      final date = await chooseWeeklyDate(
-        context,
-        PlanDate.parse(placement.date),
-      );
-      if (date != null &&
-          context.mounted &&
-          actions.active &&
-          PlanDate.key(date) != placement.date) {
-        onWrite(actions.move(placementId, PlanDate.key(date)));
       }
     case WeeklyDropAction.board:
       final source = original.tasks
@@ -162,7 +152,7 @@ Future<void> performWeeklyDropAction(
         deadline: DateTime.now().add(const Duration(days: 1)),
         type: TaskType.unassigned,
         priority: TaskPriority.values[item.priorityIndex],
-      )..isCompleted = item.isCompleted;
+      );
       await showMotionDialog<void>(
         context: context,
         builder: (_) => AddTaskDialog(

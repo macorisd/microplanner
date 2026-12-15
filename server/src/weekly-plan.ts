@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Workspace, WorkspaceData } from './domain.js';
+import { ApiError, type Workspace, type WorkspaceData } from './domain.js';
 import { upgradeWorkspace } from './customization-migration.js';
 
 const id = z.string().min(1).max(150).regex(/^[\w-]+$/);
@@ -16,6 +16,7 @@ export const weeklyItemSchema = z.object({
 }).strict();
 export const weeklyPlacementSchema = z.object({
   id, itemId: id, date: plannedDate, position: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
+  isCompleted: z.boolean().optional(),
 }).strict();
 export const weeklyPreferencesSchema = z.object({
   firstWeekday: z.number().int().min(1).max(7),
@@ -23,6 +24,7 @@ export const weeklyPreferencesSchema = z.object({
     .refine(days => new Set(days).size === days.length),
   showCompleted: z.boolean(), showWeekNumbers: z.boolean(),
   defaultPriorityIndex: z.number().int().min(0).max(2), openLastWeek: z.boolean(),
+  completeLinkedItems: z.boolean().optional(), reopenLinkedItems: z.boolean().optional(),
 }).strict();
 export const defaultWeeklyPreferences = {
   firstWeekday: 1, highlightDays: [6, 7], showCompleted: true,
@@ -35,17 +37,58 @@ export function upgradeWeekly(data: WorkspaceData): WorkspaceData {
     boards: upgraded.boards, subjects: upgraded.subjects, tasks: upgraded.tasks,
     boardTypes: upgraded.boardTypes, typeLists: upgraded.typeLists,
     ...(upgraded.notificationPreferences === undefined ? {} : { notificationPreferences: upgraded.notificationPreferences }),
-    schemaVersion: 3,
+    schemaVersion: upgraded.schemaVersion === 4 ? 4 : 3,
     weeklyItems: upgraded.weeklyItems ?? [],
     weeklyPlacements: upgraded.weeklyPlacements ?? [],
     weeklyPreferences: upgraded.weeklyPreferences ?? { ...defaultWeeklyPreferences },
   };
 }
 
-/** Old clients can read their known task/customization format, but cannot save
- * a downgraded full snapshot after the account has enabled weekly planning. */
-export function workspaceForClient(data: Workspace, acceptsWeekly: boolean): Workspace {
-  if (acceptsWeekly || data.schemaVersion !== 3) return data;
+/** Schema-3 accounts retain legacy read views. Individual completion requires
+ * an updated client so mixed daily states are never flattened into shared state. */
+export function workspaceForClient(data: Workspace, capability: string | string[] | undefined): Workspace {
+  if (capability === '4' && (data.schemaVersion ?? 1) >= 3) {
+    return { ...upgradeDailyCompletion(data), revision: data.revision };
+  }
+  if (data.schemaVersion === 4) {
+    throw new ApiError(409, 'client_upgrade_required', 'Update microplanner to use individual planned-day completion.');
+  }
+  if (capability === '3' || data.schemaVersion !== 3) return data;
   const { weeklyItems, weeklyPlacements, weeklyPreferences, ...known } = data;
   return { ...known, schemaVersion: 2 };
+}
+
+/** Materialize each legacy visible state once; explicit daily states always win. */
+export function upgradeDailyCompletion(data: WorkspaceData): WorkspaceData {
+  const weekly = upgradeWeekly(data);
+  const tasks = new Map(weekly.tasks.map(task => [task.id, task.isCompleted]));
+  const items = new Map((weekly.weeklyItems ?? []).map(item =>
+    [item.id, tasks.get(item.taskId ?? '') ?? item.isCompleted]));
+  const preferences: NonNullable<WorkspaceData['weeklyPreferences']> = weekly.weeklyPreferences ?? defaultWeeklyPreferences;
+  const complete = preferences.completeLinkedItems ?? true;
+  return {
+    ...weekly, schemaVersion: 4,
+    weeklyPlacements: (weekly.weeklyPlacements ?? []).map(placement => ({
+      ...placement, isCompleted: placement.isCompleted ?? items.get(placement.itemId) ?? false,
+    })),
+    weeklyPreferences: { ...preferences, completeLinkedItems: complete,
+      reopenLinkedItems: complete && (preferences.reopenLinkedItems ?? true) },
+  };
+}
+
+/** Runs in the workspace transaction; refresh and unrelated edits never propagate. */
+export function propagateTaskCompletion(previous: WorkspaceData, next: WorkspaceData): WorkspaceData {
+  if (next.schemaVersion !== 4) return next;
+  const old = new Map(previous.tasks.map(task => [task.id, task.isCompleted]));
+  const preferences = next.weeklyPreferences!;
+  const changed = new Map(next.tasks.filter(task =>
+    (old.has(task.id) ? old.get(task.id) !== task.isCompleted : task.isCompleted) &&
+    (task.isCompleted ? preferences.completeLinkedItems :
+      preferences.completeLinkedItems && preferences.reopenLinkedItems))
+    .map(task => [task.id, task.isCompleted]));
+  const items = new Map((next.weeklyItems ?? [])
+    .filter(item => changed.has(item.taskId ?? ''))
+    .map(item => [item.id, changed.get(item.taskId!)!]));
+  return { ...next, weeklyPlacements: next.weeklyPlacements!.map(placement =>
+    items.has(placement.itemId) ? { ...placement, isCompleted: items.get(placement.itemId)! } : placement) };
 }

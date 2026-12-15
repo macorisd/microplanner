@@ -9,7 +9,7 @@ import { readConfig } from '../src/config.js';
 import { Repository } from '../src/repository.js';
 import type { Workspace } from '../src/domain.js';
 import { upgradeWorkspace } from '../src/customization-migration.js';
-import { upgradeWeekly } from '../src/weekly-plan.js';
+import { upgradeWeekly, upgradeDailyCompletion } from '../src/weekly-plan.js';
 import { createRuntime } from '../src/runtime.js';
 
 let mongo: MongoMemoryReplSet;
@@ -583,4 +583,87 @@ test('weekly planning round-trips, imports atomically and protects older clients
     payload: { revision: merged.revision, operationId: randomUUID(), sourceId, data: imported } });
   assert.equal(replay.statusCode, 200);
   assert.equal((await state(a.token)).weeklyPlacements!.length, 6);
+});
+
+test('individual daily completion migrates, propagates atomically and protects legacy receipts and imports', async () => {
+  const account = await repo.login({ sub: randomUUID(), email: 'daily@example.com' });
+  const seed = await state(account.token);
+  const legacy = upgradeWeekly(seed);
+  legacy.tasks = [{ id: 'daily-task', boardId: 'default-board', name: 'Daily source',
+    description: null, subjectId: null, typeIndex: 0, typeId: null, priorityIndex: 1,
+    deadline: '2027-01-01T00:00:00Z', createdAt: '2026-12-15T00:00:00Z', isCompleted: false }];
+  legacy.weeklyItems = [{ id: 'daily-content', taskId: 'daily-task', name: 'Daily source',
+    description: null, priorityIndex: 1, isCompleted: false, textColor: null }];
+  legacy.weeklyPlacements = [
+    { id: 'daily-mon', itemId: 'daily-content', date: '2026-12-14', position: 0 },
+    { id: 'daily-wed', itemId: 'daily-content', date: '2026-12-16', position: 0 },
+  ];
+  const legacyId = randomUUID();
+  assert.equal((await save(account.token, { ...legacy, revision: seed.revision }, legacyId)).statusCode, 200);
+  const dailyHeaders = { ...headers(account.token), 'x-workspace-schema': '4' };
+  const read = async (): Promise<Workspace> => {
+    const response = await app.inject({ url: '/workspace', headers: dailyHeaders });
+    assert.equal(response.statusCode, 200, response.body);
+    return response.json();
+  };
+  const write = async (value: Workspace) => {
+    const { revision, ...data } = value;
+    const response = await app.inject({ method: 'PUT', url: '/workspace', headers: dailyHeaders,
+      payload: { revision, operationId: randomUUID(), data } });
+    assert.equal(response.statusCode, 200, response.body);
+    return response.json<Workspace>();
+  };
+  let current = await read();
+  assert.equal(current.schemaVersion, 4);
+  current.weeklyPlacements![0]!.isCompleted = true;
+  current = await write(current);
+  assert.deepEqual(current.weeklyPlacements!.map(p => p.isCompleted), [true, false]);
+  assert.equal(current.tasks[0]!.isCompleted, false);
+  current.tasks[0]!.isCompleted = true;
+  current = await write(current);
+  assert.deepEqual(current.weeklyPlacements!.map(p => p.isCompleted), [true, true]);
+  current.weeklyPlacements![0]!.isCompleted = false;
+  current = await write(current);
+  assert.deepEqual((await read()).weeklyPlacements!.map(p => p.isCompleted), [false, true]);
+  current.weeklyPreferences!.reopenLinkedItems = false;
+  current.tasks[0]!.isCompleted = false;
+  current = await write(current);
+  assert.deepEqual(current.weeklyPlacements!.map(p => p.isCompleted), [false, true]);
+  current.weeklyPreferences!.completeLinkedItems = false;
+  current.tasks[0]!.isCompleted = true;
+  current = await write(current);
+  assert.deepEqual(current.weeklyPlacements!.map(p => p.isCompleted), [false, true]);
+  const invalid = structuredClone(current);
+  invalid.weeklyPreferences!.reopenLinkedItems = true;
+  const { revision, ...invalidData } = invalid;
+  const rejected = await app.inject({ method: 'PUT', url: '/workspace', headers: dailyHeaders,
+    payload: { revision, operationId: randomUUID(), data: invalidData } });
+  assert.equal(rejected.statusCode, 400);
+  const outdated = await app.inject({ url: '/workspace', headers: headers(account.token) });
+  assert.equal(outdated.json().code, 'client_upgrade_required');
+  const downgrade = await save(account.token, { ...legacy, revision: current.revision });
+  assert.equal(downgrade.json().code, 'client_upgrade_required');
+  const oldImport = await app.inject({ method: 'POST', url: '/workspace/import', headers: headers(account.token),
+    payload: { revision: current.revision, operationId: randomUUID(), sourceId: randomUUID(), data: legacy } });
+  assert.equal(oldImport.json().code, 'client_upgrade_required');
+  assert.equal((await read()).revision, current.revision, 'An unsupported client must be rejected before committing an import');
+  // An exact already accepted request remains idempotent after the upgrade.
+  const replay = await app.inject({ method: 'PUT', url: '/workspace', headers: dailyHeaders,
+    payload: { revision: seed.revision, operationId: legacyId, data: legacy } });
+  assert.equal(replay.statusCode, 200, replay.body);
+  assert.equal(replay.json().revision, current.revision);
+  current.weeklyPreferences!.completeLinkedItems = true;
+  current.weeklyPreferences!.reopenLinkedItems = true;
+  current = await write(current);
+  const imported = upgradeDailyCompletion(legacy);
+  imported.boards[0]!.name = 'Imported daily history';
+  imported.tasks[0]!.isCompleted = true;
+  imported.weeklyPlacements![0]!.isCompleted = true;
+  imported.weeklyPlacements![1]!.isCompleted = false;
+  const response = await app.inject({ method: 'POST', url: '/workspace/import', headers: dailyHeaders,
+    payload: { revision: current.revision, operationId: randomUUID(), sourceId: randomUUID(), data: imported } });
+  assert.equal(response.statusCode, 200, response.body);
+  const history = response.json<Workspace>().weeklyPlacements!.filter(p => !p.id.startsWith('daily-'));
+  assert.equal(history.length, 2);
+  assert.deepEqual(history.map(p => p.isCompleted).sort(), [false, true]);
 });
