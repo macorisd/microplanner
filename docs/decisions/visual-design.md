@@ -251,6 +251,9 @@ user's eight survey answers and full-plan implementation approval that day.
   incomplete appearances; completion must not replace them with a tick. If completed
   items are hidden, let the strike finish before removing a newly completed row.
   Source: explicit PR #30 refinement, 2026-12-15.
+  Weekly strike lines use the board cards' subdued gray rather than black or
+  the item's chosen text color, including while drawing and reversing. Source:
+  explicit PR #31 refinement, 2026-12-15.
 - Today appears to the right of the selector when viewing a past week and to its
   left when viewing a future week. Hide it in the current week and center the
   selector in the available toolbar. Preserve the selector's width in all three

@@ -2121,7 +2121,8 @@ class _DayPanelState extends State<_DayPanel> {
                                                         : 1,
                                                   ),
                                               decoration: TextDecoration.none,
-                                              decorationColor: Colors.black,
+                                              decorationColor:
+                                                  AppColors.textTertiary,
                                             ),
                                         child: Builder(
                                           builder: (context) =>
