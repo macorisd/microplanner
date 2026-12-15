@@ -24,6 +24,11 @@ an app to work around a signing mismatch.
 ## Vercel deployment
 
 For 0.15.0, deploy the individual daily-completion API before updating clients.
+Android CI and signed publication use Gradle dependency caching and
+`scripts/build_android_ci.py` for bounded download retries. Only explicit transient
+HTTP/download errors retry (30, 60 and 120 seconds); compiler, configuration,
+signing and unknown failures retain their failing exit status immediately.
+
 Updated clients advertise X-Workspace-Schema: 4. Legacy weekly data are projected
 with each appearance's former visible completion; the first updated write commits
 schema 4. Older clients receive client_upgrade_required after that upgrade rather

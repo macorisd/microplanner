@@ -70,6 +70,10 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Cache Gradle dependencies
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
       - name: Install pinned Flutter SDK
         run: |
           git clone --depth 1 --branch 3.38.6 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
@@ -99,7 +103,7 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: flutter build apk --release
+        run: python3 scripts/build_android_ci.py release
       - name: Verify package, version and signing identity
         env:
           RELEASE_TAG: ${{ needs.resolve.outputs.tag }}

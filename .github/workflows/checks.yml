@@ -31,13 +31,18 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Cache Gradle dependencies
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
       - name: Install pinned Flutter SDK
         run: |
           git clone --depth 1 --branch 3.38.6 https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
           echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
-      - name: Analyze, test and build Android without release secrets
+      - name: Analyze and test Flutter
         run: |
           flutter pub get
           flutter analyze
           flutter test
-          flutter build apk --debug
+      - name: Build Android without release secrets
+        run: python3 scripts/build_android_ci.py debug
