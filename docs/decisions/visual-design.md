@@ -244,6 +244,13 @@ user's eight survey answers and full-plan implementation approval that day.
   Weekly titles occupy at most two lines, with an ellipsis at the end of the
   second, including expanded days and drag feedback. Preserve complete names in
   data, accessibility labels and editors. Source: PR #27 refinement, 2026-12-11.
+- Weekly titles animate completion and its reversal using the board title's
+  left-to-right strike drawing and timing. Preserve the two-line ellipsis and row
+  geometry, honor reduced motion, and do not replay completed titles on initial
+  display. Keep the priority exclamation marks at the right for both complete and
+  incomplete appearances; completion must not replace them with a tick. If completed
+  items are hidden, let the strike finish before removing a newly completed row.
+  Source: explicit PR #30 refinement, 2026-12-15.
 - Today appears to the right of the selector when viewing a past week and to its
   left when viewing a future week. Hide it in the current week and center the
   selector in the available toolbar. Preserve the selector's width in all three

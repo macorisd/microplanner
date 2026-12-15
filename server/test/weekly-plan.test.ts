@@ -30,21 +30,32 @@ test('daily migration uses the legacy visible state once and preserves explicit 
   assert.equal(dataSchema.safeParse(data).success, true);
   assert.equal(dataSchema.safeParse({ ...data, weeklyPlacements: old.weeklyPlacements }).success, false);
   assert.equal(dataSchema.safeParse({ ...data, weeklyPreferences: { ...data.weeklyPreferences,
-    completeLinkedItems: false, reopenLinkedItems: true } }).success, false);
+    completeLinkedItems: false, reopenLinkedItems: true } }).success, true);
+  const retired = upgradeDailyCompletion({ ...data, weeklyPreferences: {
+    ...data.weeklyPreferences!, completeLinkedItems: false, reopenLinkedItems: true } });
+  assert.equal('reopenLinkedItems' in retired.weeklyPreferences!, false);
   const viewed = workspaceForClient({ ...old, revision: 3 }, '4');
   assert.equal(viewed.schemaVersion, 4);
   assert.equal(viewed.revision, 3);
   assert.throws(() => workspaceForClient({ ...data, revision: 3 }, '3'), /Update microplanner/);
 });
 
-test('task transitions obey both settings; ordinary refresh and daily edits never fan out', () => {
-  for (const [complete, reopen] of [[true, true], [true, false], [false, false]]) {
+test('completion obeys its setting; reopening always preserves daily history, including old clients', () => {
+  for (const complete of [true, false]) {
     const previous = upgradeDailyCompletion(dailyFixture());
-    previous.weeklyPreferences = { ...previous.weeklyPreferences!, completeLinkedItems: complete!, reopenLinkedItems: reopen! };
+    previous.weeklyPreferences = { ...previous.weeklyPreferences!, completeLinkedItems: complete };
     const next = structuredClone(previous);
     next.tasks[0]!.isCompleted = false;
     const undone = propagateTaskCompletion(previous, next);
-    assert.deepEqual(undone.weeklyPlacements!.map(p => p.isCompleted), reopen ? [false, false] : [true, false]);
+    assert.deepEqual(undone.weeklyPlacements!.map(p => p.isCompleted), [true, false]);
+    for (const retired of [true, false]) {
+      const oldClient = structuredClone(next);
+      oldClient.weeklyPreferences!.reopenLinkedItems = retired;
+      oldClient.weeklyPlacements![0]!.isCompleted = false;
+      const preserved = propagateTaskCompletion(previous, oldClient);
+      assert.deepEqual(preserved.weeklyPlacements!.map(p => p.isCompleted), [true, false]);
+      assert.equal('reopenLinkedItems' in preserved.weeklyPreferences!, false);
+    }
     const finished = propagateTaskCompletion(next, previous);
     assert.deepEqual(finished.weeklyPlacements!.map(p => p.isCompleted), complete ? [true, true] : [true, false]);
     assert.deepEqual(propagateTaskCompletion(previous, previous), previous);

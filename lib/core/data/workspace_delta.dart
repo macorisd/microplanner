@@ -185,6 +185,11 @@ class WorkspaceDelta {
           updated['typeId'] = nextType;
         }
         for (final key in {...old.keys, ...next.keys}) {
+          // Retiring this preference must not strand unrelated queued settings.
+          // Exact recorded request bodies remain untouched for receipt replay.
+          if (item.kind == 'weeklyPreferences' && key == 'reopenLinkedItems') {
+            continue;
+          }
           if (_valueEqual(old[key], next[key])) continue;
           if (!_valueEqual(updated[key], old[key]) &&
               !_valueEqual(updated[key], next[key])) {

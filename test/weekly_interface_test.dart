@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -5,8 +6,10 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 import 'package:microplanner/core/data/workspace_controller.dart';
+import 'package:microplanner/core/data/workspace_storage.dart';
 import 'package:microplanner/core/theme/app_theme.dart';
 import 'package:microplanner/core/theme/app_colors.dart';
 import 'package:microplanner/core/constants/app_constants.dart';
@@ -14,6 +17,7 @@ import 'package:microplanner/features/boards/data/models/board.dart';
 import 'package:microplanner/features/boards/data/board_catalog.dart';
 import 'package:microplanner/features/tasks/data/models/task.dart';
 import 'package:microplanner/features/tasks/presentation/widgets/task_completion.dart';
+import 'package:microplanner/features/tasks/presentation/widgets/task_transition_visual.dart';
 import 'package:microplanner/features/boards/providers/boards_provider.dart';
 import 'package:microplanner/features/weekly_plan/data/weekly_actions.dart';
 import 'package:microplanner/features/weekly_plan/data/weekly_plan.dart';
@@ -24,6 +28,16 @@ import 'package:microplanner/features/weekly_plan/presentation/weekly_plan_scree
 import 'package:microplanner/features/weekly_plan/presentation/weekly_settings_page.dart';
 import 'support/fakes.dart';
 
+class _WeeklyJournal extends MemoryCache implements WorkspaceJournal {
+  final journals = <String, String>{};
+  @override
+  Future<String?> readJournal(String ownerId) async => journals[ownerId];
+  @override
+  Future<void> writeJournal(String ownerId, String json) async {
+    journals[ownerId] = json;
+  }
+}
+
 Future<(Harness, BoardsProvider, WeeklyViewStorage)> setup(
   WidgetTester tester,
   Widget child, {
@@ -31,8 +45,9 @@ Future<(Harness, BoardsProvider, WeeklyViewStorage)> setup(
   TargetPlatform platform = TargetPlatform.android,
   double scale = 1,
   bool reducedMotion = false,
+  bool durable = false,
 }) async {
-  final h = Harness();
+  final h = Harness(cache: durable ? _WeeklyJournal() : null);
   await tester.runAsync(() async {
     await h.initialize();
     await h.login('A');
@@ -109,6 +124,122 @@ Future<void> dropWeeklyAction(
 
 void main() {
   for (final platform in [TargetPlatform.android, TargetPlatform.windows]) {
+    for (final reduced in [false, true]) {
+      testWidgets(
+        '$platform daily strike reverses smoothly across pending writes, reduced=$reduced',
+        (tester) async {
+          final (h, _, _) = await setup(
+            tester,
+            const WeeklyPlanScreen(),
+            platform: platform,
+            reducedMotion: reduced,
+            durable: true,
+          );
+          final actions = WeeklyActions(h.workspace);
+          final day = PlanDate.key(PlanDate.start(DateTime.now(), 1));
+          const name =
+              'Daily work with a long title that spans more than two full lines and must remain truncated';
+          await tester.runAsync(
+            () => actions.create(
+              day,
+              const WeeklyItem(id: 'animated', name: name, priorityIndex: 2),
+            ),
+          );
+          await tester.runAsync(settleAsync);
+          await tester.pumpAndSettle();
+          final id = h.workspace.snapshot.weeklyPlacements.single.id;
+          final row = find.byKey(ValueKey('weekly-row:$id'));
+          AnimatedTaskTitle title() => tester.widget<AnimatedTaskTitle>(
+            find.descendant(of: row, matching: find.byType(AnimatedTaskTitle)),
+          );
+          final bounds = tester.getRect(row);
+          expect(title().strikeProgress, 0);
+          final pending = Completer<http.Response>();
+          h.server.nextWrite = pending;
+          await tester.runAsync(() async {
+            unawaited(actions.toggleCompletion(id));
+            await settleAsync();
+          });
+          await tester.pump();
+          expect(actions.dayLocked(day), isTrue);
+          expect(actions.data.weeklyPlacements.single.isCompleted, isTrue);
+          expect(title().completed, isTrue);
+          expect(title().strikeProgress, reduced ? 1 : 0);
+          await tester.pump(const Duration(milliseconds: 400));
+          final partial = title().strikeProgress!;
+          expect(partial, reduced ? equals(1) : inExclusiveRange(0, 1));
+          expect(
+            find.descendant(of: row, matching: find.text('!!!')),
+            findsOneWidget,
+          );
+          expect(find.text('✓'), findsNothing);
+          expect(title().maxLines, 2);
+          expect(title().overflow, TextOverflow.ellipsis);
+          expect(tester.getRect(row), bounds);
+          await tester.runAsync(() async {
+            pending.complete(jsonResponse(h.server.states['A']!.toJson()));
+            await settleAsync();
+          });
+          await tester.pump();
+          expect(actions.dayLocked(day), isFalse);
+          expect(title().strikeProgress, partial);
+          await tester.pump(const Duration(milliseconds: 600));
+          expect(title().strikeProgress, 1);
+          await tester.runAsync(() => actions.toggleCompletion(id));
+          await tester.pump();
+          expect(title().strikeProgress, reduced ? 0 : 1);
+          await tester.pump(const Duration(milliseconds: 500));
+          expect(
+            title().strikeProgress,
+            reduced ? equals(0) : inExclusiveRange(0, 1),
+          );
+          expect(tester.getRect(row), bounds);
+          await tester.pumpAndSettle();
+          expect(title().strikeProgress, 0);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+    testWidgets(
+      '$platform hidden completed rows finish the strike before disappearing',
+      (tester) async {
+        final (h, _, _) = await setup(
+          tester,
+          const WeeklyPlanScreen(),
+          platform: platform,
+        );
+        final actions = WeeklyActions(h.workspace);
+        final day = PlanDate.key(PlanDate.start(DateTime.now(), 1));
+        await tester.runAsync(() async {
+          await actions.preferences(
+            actions.data.weeklyPreferences.copyWith(showCompleted: false),
+          );
+          await actions.create(
+            day,
+            const WeeklyItem(
+              id: 'hold',
+              name: 'Finish daily work',
+              priorityIndex: 1,
+            ),
+          );
+        });
+        await tester.runAsync(settleAsync);
+        await tester.pumpAndSettle();
+        final id = h.workspace.snapshot.weeklyPlacements.single.id;
+        final row = find.byKey(ValueKey('weekly-row:$id'));
+        await tester.runAsync(() => actions.toggleCompletion(id));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(row, findsOneWidget);
+        final title = tester.widget<AnimatedTaskTitle>(
+          find.descendant(of: row, matching: find.byType(AnimatedTaskTitle)),
+        );
+        expect(title.strikeProgress, inExclusiveRange(0, 1));
+        await tester.pump(const Duration(milliseconds: 501));
+        expect(row, findsNothing);
+        expect(find.text('1 completed hidden'), findsOneWidget);
+      },
+    );
     testWidgets(
       '$platform completion drop changes one linked appearance and reverses its label',
       (tester) async {
@@ -191,7 +322,7 @@ void main() {
   }
 
   testWidgets(
-    'completion preference forces reopening off and leaves it off when re-enabled',
+    'completion preference is configurable without a reopening setting',
     (tester) async {
       final (h, _, _) = await setup(
         tester,
@@ -205,19 +336,16 @@ void main() {
       }
 
       await toggle();
-      SwitchListTile reopen() => tester.widget<SwitchListTile>(
-        find.widgetWithText(SwitchListTile, 'Reopen linked plan items'),
-      );
-      expect(reopen().value, isFalse);
-      expect(reopen().onChanged, isNull);
+      expect(find.text('Reopen linked plan items'), findsNothing);
       expect(
         h.workspace.snapshot.weeklyPreferences.completeLinkedItems,
         isFalse,
       );
       await toggle();
-      expect(reopen().value, isFalse);
-      expect(reopen().onChanged, isNotNull);
-      expect(h.workspace.snapshot.weeklyPreferences.reopenLinkedItems, isFalse);
+      expect(
+        h.workspace.snapshot.weeklyPreferences.completeLinkedItems,
+        isTrue,
+      );
     },
   );
 

@@ -625,16 +625,19 @@ test('individual daily completion migrates, propagates atomically and protects l
   current.weeklyPlacements![0]!.isCompleted = false;
   current = await write(current);
   assert.deepEqual((await read()).weeklyPlacements!.map(p => p.isCompleted), [false, true]);
-  current.weeklyPreferences!.reopenLinkedItems = false;
+  // An older schema-4 client still tries to clear history when reopening.
+  current.weeklyPreferences!.reopenLinkedItems = true;
+  current.weeklyPlacements![1]!.isCompleted = false;
   current.tasks[0]!.isCompleted = false;
   current = await write(current);
   assert.deepEqual(current.weeklyPlacements!.map(p => p.isCompleted), [false, true]);
+  assert.equal('reopenLinkedItems' in (await read()).weeklyPreferences!, false);
   current.weeklyPreferences!.completeLinkedItems = false;
   current.tasks[0]!.isCompleted = true;
   current = await write(current);
   assert.deepEqual(current.weeklyPlacements!.map(p => p.isCompleted), [false, true]);
   const invalid = structuredClone(current);
-  invalid.weeklyPreferences!.reopenLinkedItems = true;
+  delete invalid.weeklyPreferences!.completeLinkedItems;
   const { revision, ...invalidData } = invalid;
   const rejected = await app.inject({ method: 'PUT', url: '/workspace', headers: dailyHeaders,
     payload: { revision, operationId: randomUUID(), data: invalidData } });
@@ -653,7 +656,6 @@ test('individual daily completion migrates, propagates atomically and protects l
   assert.equal(replay.statusCode, 200, replay.body);
   assert.equal(replay.json().revision, current.revision);
   current.weeklyPreferences!.completeLinkedItems = true;
-  current.weeklyPreferences!.reopenLinkedItems = true;
   current = await write(current);
   const imported = upgradeDailyCompletion(legacy);
   imported.boards[0]!.name = 'Imported daily history';

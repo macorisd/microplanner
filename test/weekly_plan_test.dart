@@ -42,6 +42,30 @@ WorkspaceSnapshot fixture() {
 
 void main() {
   test(
+    'retired reopening changes do not block other accepted preference edits',
+    () {
+      final initial = fixture();
+      final before = {
+        ...initial.weeklyPreferences.toJson(),
+      'id': 'notifications',
+        'reopenLinkedItems': true,
+      };
+      final delta = WorkspaceDelta([
+      WorkspaceDeltaItem('weeklyPreferences', 'notifications', before, {
+          ...before,
+          'reopenLinkedItems': false,
+          'showWeekNumbers': true,
+        }),
+      ]);
+      final applied = delta.apply(initial)!;
+      expect(applied.weeklyPreferences.showWeekNumbers, isTrue);
+      expect(
+        applied.weeklyPreferences.toJson(),
+        isNot(contains('reopenLinkedItems')),
+      );
+    },
+  );
+  test(
     'an accepted legacy standalone group-completion intent survives the upgrade',
     () {
       final initial = fixture().copyWith(
@@ -85,7 +109,18 @@ void main() {
         true,
       ]);
       expect(daily.weeklyPreferences.completeLinkedItems, isTrue);
-      expect(daily.weeklyPreferences.reopenLinkedItems, isTrue);
+      expect(
+        daily.weeklyPreferences.toJson(),
+        isNot(contains('reopenLinkedItems')),
+      );
+      final retired = {
+        ...daily.weeklyPreferences.toJson(),
+        'reopenLinkedItems': true,
+      };
+      expect(
+        WeeklyPreferences.fromJson(retired).toJson(),
+        isNot(contains('reopenLinkedItems')),
+      );
     },
   );
 
@@ -119,13 +154,6 @@ void main() {
           completeLinkedItems: false,
         ),
       );
-      expect(disabled.weeklyPreferences.reopenLinkedItems, isFalse);
-      expect(
-        disabled.weeklyPreferences
-            .copyWith(completeLinkedItems: true)
-            .reopenLinkedItems,
-        isFalse,
-      );
       expect(
         finish.apply(disabled)!.weeklyPlacements.every((p) => !p.isCompleted),
         isTrue,
@@ -137,16 +165,7 @@ void main() {
         ),
       );
       expect(
-        reopen.apply(overridden)!.weeklyPlacements.every((p) => !p.isCompleted),
-        isTrue,
-      );
-      final noReopen = overridden.copyWith(
-        weeklyPreferences: overridden.weeklyPreferences.copyWith(
-          reopenLinkedItems: false,
-        ),
-      );
-      expect(
-        reopen.apply(noReopen)!.weeklyPlacements.map((p) => p.isCompleted),
+        reopen.apply(overridden)!.weeklyPlacements.map((p) => p.isCompleted),
         [false, true],
       );
     },

@@ -76,9 +76,7 @@ export const dataSchema = z.object({
       }
       if (data.schemaVersion === 4 &&
           (data.weeklyPlacements.some(placement => placement.isCompleted === undefined) ||
-           data.weeklyPreferences.completeLinkedItems === undefined ||
-           data.weeklyPreferences.reopenLinkedItems === undefined ||
-           (!data.weeklyPreferences.completeLinkedItems && data.weeklyPreferences.reopenLinkedItems))) {
+           data.weeklyPreferences.completeLinkedItems === undefined)) {
         ctx.addIssue({ code: 'custom', message: 'Invalid individual completion data or preferences' });
       }
     }

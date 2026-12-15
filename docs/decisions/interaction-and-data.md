@@ -279,13 +279,14 @@ plan retains the eight answered decisions and full-plan approval evidence.
   independently of other appearances and the board task. Completing/reopening
   an appearance from the weekly plan never changes the task or other appearances.
   Completing a task from its board completes all linked appearances by default;
-  reopening it from the board reopens all linked appearances by default. These
-  two propagation directions are configurable under Weekly Planner as specified
-  below. This replaces the earlier two-way/shared completion convention.
-  Source: explicit user request, 2026-12-15.
-  Any actual board-task completion change applies those preferences, including
+  this propagation is configurable under Weekly Planner. Reopening the board task
+  never reopens planned appearances: each completed day records work already done.
+  There is no reopening preference. This supersedes both the original two-way
+  convention and the initially approved optional reopening of planned days.
+  Source: explicit PR #30 refinement, 2026-12-15.
+  Actual board-task completion applies the preference, including
   the full Edit task form opened from the weekly plan. A newly planned appearance
-  of an already completed task starts complete only when the first preference is
+  of an already completed task starts complete only when that preference is
   enabled; otherwise it starts incomplete. An incomplete task starts an incomplete
   appearance. This initial-planning rule does not replace the copy rule below.
   Source: Q01/Q02 survey answers, 2026-12-15.
@@ -330,14 +331,13 @@ plan retains the eight answered decisions and full-plan approval evidence.
   on 2026-12-11; gray headers are fixed. The original survey is retained in the plan.
   Returning from a nested editor preserves the active week/focus/scroll; it does
   not reapply the opening-week preference.
-- Weekly Planner also includes two account-synced preferences, initially on:
-  complete linked plan appearances when their board task is completed, and reopen
-  linked plan appearances when their board task is reopened. If the first is off,
-  force the second off and disable its control; enabling the first makes the
-  second available. These settings never enable weekly-to-board propagation.
-  Turning the first back on leaves the second off until selected. Preference
-  edits affect future task transitions and do not rewrite existing day states.
-  Source: explicit user request, 2026-12-15; see the
+- Weekly Planner also includes the account-synced Complete linked plan items
+  preference, initially on. It affects subsequent board-task completion and the
+  initial state of newly planned completed tasks, never reopening from a board or
+  weekly-to-board propagation. Preference edits do not rewrite existing day states.
+  The former Reopen linked plan items setting is removed. Retired wire values from
+  older installations cannot reactivate it or clear recorded daily work.
+  Source: explicit PR #30 refinement, 2026-12-15; see the
   [daily completion plan](../plans/plan-20261215T120154632Z-version0.15.0.md).
 - Back and Escape leave an expanded day before leaving the weekly overview,
   including when keyboard focus remains in the sidebar.

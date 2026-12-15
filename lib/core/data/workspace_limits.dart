@@ -319,8 +319,7 @@ class WorkspaceLimits {
     if (preferences.firstWeekday < 1 ||
         preferences.firstWeekday > 7 ||
         preferences.defaultPriorityIndex < 0 ||
-        preferences.defaultPriorityIndex > 2 ||
-        (!preferences.completeLinkedItems && preferences.reopenLinkedItems)) {
+        preferences.defaultPriorityIndex > 2) {
       return 'Invalid weekly planner preferences.';
     }
     if (utf8

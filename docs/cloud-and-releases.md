@@ -30,6 +30,9 @@ schema 4. Older clients receive client_upgrade_required after that upgrade rathe
 than flattening daily states. Keep this compatible API afterward. Exact accepted
 legacy request receipts remain idempotent. Imports retain individual history;
 task completion propagation occurs atomically only on actual task-state changes.
+Completing a board task obeys Complete linked plan items; reopening it always
+preserves each planned day's recorded state. The retired reopening preference is
+accepted only for earlier queued payloads, then removed and never honored.
 
 For 0.14.0, deploy the compatible weekly-planning API before saving planner data
 from updated clients. The first planner write upgrades the account to workspace

@@ -354,11 +354,8 @@ class WorkspaceSnapshot {
           (old == null && !task.isCompleted)) {
         continue;
       }
-      if (task.isCompleted
-          ? weeklyPreferences.completeLinkedItems
-          : weeklyPreferences.completeLinkedItems &&
-                weeklyPreferences.reopenLinkedItems) {
-        changed[task.id] = task.isCompleted;
+      if (task.isCompleted && weeklyPreferences.completeLinkedItems) {
+        changed[task.id] = true;
       }
     }
     if (changed.isEmpty) return this;

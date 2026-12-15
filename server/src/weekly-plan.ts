@@ -24,7 +24,9 @@ export const weeklyPreferencesSchema = z.object({
     .refine(days => new Set(days).size === days.length),
   showCompleted: z.boolean(), showWeekNumbers: z.boolean(),
   defaultPriorityIndex: z.number().int().min(0).max(2), openLastWeek: z.boolean(),
-  completeLinkedItems: z.boolean().optional(), reopenLinkedItems: z.boolean().optional(),
+  completeLinkedItems: z.boolean().optional(),
+  // Accepted only for earlier clients' exact queued payloads; never honored.
+  reopenLinkedItems: z.boolean().optional(),
 }).strict();
 export const defaultWeeklyPreferences = {
   firstWeekday: 1, highlightDays: [6, 7], showCompleted: true,
@@ -64,31 +66,42 @@ export function upgradeDailyCompletion(data: WorkspaceData): WorkspaceData {
   const tasks = new Map(weekly.tasks.map(task => [task.id, task.isCompleted]));
   const items = new Map((weekly.weeklyItems ?? []).map(item =>
     [item.id, tasks.get(item.taskId ?? '') ?? item.isCompleted]));
-  const preferences: NonNullable<WorkspaceData['weeklyPreferences']> = weekly.weeklyPreferences ?? defaultWeeklyPreferences;
+  const { reopenLinkedItems: _retired, ...preferences }: NonNullable<WorkspaceData['weeklyPreferences']> =
+    weekly.weeklyPreferences ?? defaultWeeklyPreferences;
   const complete = preferences.completeLinkedItems ?? true;
   return {
     ...weekly, schemaVersion: 4,
     weeklyPlacements: (weekly.weeklyPlacements ?? []).map(placement => ({
       ...placement, isCompleted: placement.isCompleted ?? items.get(placement.itemId) ?? false,
     })),
-    weeklyPreferences: { ...preferences, completeLinkedItems: complete,
-      reopenLinkedItems: complete && (preferences.reopenLinkedItems ?? true) },
+    weeklyPreferences: { ...preferences, completeLinkedItems: complete },
   };
 }
 
 /** Runs in the workspace transaction; refresh and unrelated edits never propagate. */
 export function propagateTaskCompletion(previous: WorkspaceData, next: WorkspaceData): WorkspaceData {
   if (next.schemaVersion !== 4) return next;
+  next = upgradeDailyCompletion(next);
+  const before = upgradeDailyCompletion(previous);
   const old = new Map(previous.tasks.map(task => [task.id, task.isCompleted]));
   const preferences = next.weeklyPreferences!;
   const changed = new Map(next.tasks.filter(task =>
     (old.has(task.id) ? old.get(task.id) !== task.isCompleted : task.isCompleted) &&
-    (task.isCompleted ? preferences.completeLinkedItems :
-      preferences.completeLinkedItems && preferences.reopenLinkedItems))
+    task.isCompleted && preferences.completeLinkedItems)
     .map(task => [task.id, task.isCompleted]));
+  const reopened = new Set(next.tasks.filter(task => old.get(task.id) === true && !task.isCompleted).map(task => task.id));
+  const previousPlacements = new Map(before.weeklyPlacements!.map(placement => [placement.id, placement]));
+  const content = new Map(next.weeklyItems!.map(item => [item.id, item.taskId]));
   const items = new Map((next.weeklyItems ?? [])
     .filter(item => changed.has(item.taskId ?? ''))
     .map(item => [item.id, changed.get(item.taskId!)!]));
-  return { ...next, weeklyPlacements: next.weeklyPlacements!.map(placement =>
-    items.has(placement.itemId) ? { ...placement, isCompleted: items.get(placement.itemId)! } : placement) };
+  return { ...next, weeklyPlacements: next.weeklyPlacements!.map(placement => {
+    const saved = previousPlacements.get(placement.id);
+    // Older clients may still submit their locally derived reopening. Preserve
+    // recorded daily work in the same transaction as the canonical task edit.
+    if (reopened.has(content.get(placement.itemId) ?? '') && saved?.itemId === placement.itemId) {
+      return { ...placement, isCompleted: saved.isCompleted! };
+    }
+    return items.has(placement.itemId) ? { ...placement, isCompleted: items.get(placement.itemId)! } : placement;
+  }) };
 }
