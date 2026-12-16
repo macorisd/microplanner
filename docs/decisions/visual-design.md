@@ -86,6 +86,10 @@ user refinements (initial consolidation 2026-11-02; audited against
   pressed. Use the existing primary-container colors with readable text/icon
   contrast and preserve its row alignment and touch target. Source: explicit
   follow-up on PR #28, 2026-12-14.
+  Keep Plan task in the form throughout dismissal, including Cancel, the close
+  control and the outside barrier. Disabling interactions must not remove it or
+  give it a separate exit transition; it leaves with the rest of the form.
+  Source: explicit Edit Task dismissal correction, 2026-12-16.
 - Form action standardization, user decision 2026-11-06, applies on Windows and
   Android and to future forms. Creation forms use "Cancel" and "Create X";
   editing forms use "Cancel" and "Save changes"; deletion confirmations use
@@ -216,6 +220,16 @@ Source: explicit user requirements on 2026-12-11, captured in the
 [0.14.0 plan](../plans/plan-20261211T154622028Z-version0.14.0.md), refined by the
 user's eight survey answers and full-plan implementation approval that day.
 
+- Add from board and Add to board share the rounded board-list presentation,
+  preserving board icons, colors and saved order. Add from board then shows the
+  selected board above its tasks, with a back control, deadline and priority
+  metadata, and the existing planned dates. Keep search and Cancel outside the
+  scrolling list; grow short lists naturally instead of reserving an empty band
+  above Cancel. Task search is always visible; board search depends on actual
+  unfiltered list overflow, including viewport and text-size changes. A header
+  may scroll when space is severely constrained, preserving search and Cancel.
+  Source: explicit picker refinement and confirmed ordering, 2026-12-16.
+
 - Android shows days in a two-column portrait grid. Wide Windows uses seven
   day columns and adapts to a grid when narrow. Both support expanding a day.
 - Every day header uses the same fixed gray surface, including today. Do not
@@ -251,6 +265,9 @@ user's eight survey answers and full-plan implementation approval that day.
   incomplete appearances; completion must not replace them with a tick. If completed
   items are hidden, let the strike finish before removing a newly completed row.
   Source: explicit PR #30 refinement, 2026-12-15.
+  Weekly strike lines use the board cards' subdued gray rather than black or
+  the item's chosen text color, including while drawing and reversing. Source:
+  explicit PR #31 refinement, 2026-12-15.
 - Today appears to the right of the selector when viewing a past week and to its
   left when viewing a future week. Hide it in the current week and center the
   selector in the available toolbar. Preserve the selector's width in all three
@@ -284,10 +301,12 @@ user's eight survey answers and full-plan implementation approval that day.
   Source: explicit PR #27 motion correction, 2026-12-11.
 - As soon as an item is picked up, show four rounded drop zones in order,
   including while the pointer remains at its pickup position:
-  Mark as completed / Mark as incomplete, Copy, Add to board / Edit task, Delete.
+  Mark as completed / Mark as incomplete, Delete, Copy, Add to board / Unlink from board.
   Give completion a readable green distinct from Copy's primary color; preserve
   the established completion-control style and distinguish deletion in red.
-  This action order supersedes the earlier one; Move to date is reached through
+  This action order supersedes the earlier one (user refinement after PR #30,
+  2026-12-15); Edit task belongs inside Edit planned item for board-backed items.
+  Move to date is reached through
   the week-date range. Source: explicit user request, 2026-12-15. Use a 2x2
   layout in the eighth slot of the two-column week grid; use a bottom strip when
   no usable eighth slot exists, including seven-column Windows and expanded days.

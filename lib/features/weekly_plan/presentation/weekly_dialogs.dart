@@ -14,6 +14,7 @@ import '../../../core/widgets/pending_action.dart';
 import '../../boards/data/board_catalog.dart';
 import '../../tasks/data/models/task.dart';
 import '../../tasks/presentation/widgets/editor_panel.dart';
+import '../../tasks/presentation/widgets/edit_task_dialog.dart';
 import '../../tasks/presentation/widgets/expanded_description.dart';
 import '../../tasks/presentation/widgets/form_dialog.dart';
 import '../../tasks/presentation/widgets/save_status.dart';
@@ -21,6 +22,8 @@ import '../../tasks/presentation/widgets/task_date_picker.dart';
 import '../../tasks/presentation/widgets/task_form_keyboard.dart';
 import '../data/weekly_actions.dart';
 import '../data/weekly_plan.dart';
+
+export 'weekly_source_picker.dart' show WeeklyTaskPicker, chooseWeeklyBoard;
 
 Future<DateTime?> chooseWeeklyDate(
   BuildContext context,
@@ -60,164 +63,10 @@ Future<void> planTaskFromEditor(BuildContext context, Task draft) async {
       SnackBar(
         content: Text(
           accepted
-              ? 'Planned for ${DateFormat.yMMMd().format(date)}. Your task draft stays open.'
+              ? 'Planned for ${DateFormat.yMMMd().format(date)}.'
               : 'Could not schedule this task. Your draft has been kept.',
         ),
       ),
-    );
-  }
-}
-
-Future<String?> chooseWeeklyBoard(
-  BuildContext context, {
-  required int appearances,
-}) => showMotionDialog<String>(
-  context: context,
-  builder: (context) {
-    final workspace = context.watch<WorkspaceController>();
-    final data = workspace.outbox?.projected ?? workspace.snapshot;
-    return FormDialog(
-      title: const Text('Choose a board'),
-      compactFooter: true,
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            appearances > 1
-                ? 'Creates one task for all $appearances linked appearances.'
-                : 'Your planned item will be linked to the new task.',
-          ),
-          const SizedBox(height: 12),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 320),
-            child: ListView(
-              shrinkWrap: true,
-              padding: EdgeInsets.zero,
-              children: [
-                for (final board in data.boards)
-                  ListTile(
-                    leading: Icon(
-                      boardIcons[board.icon] ?? Icons.dashboard_rounded,
-                      color: Color(board.color),
-                    ),
-                    title: Text(board.name),
-                    onTap: () => Navigator.pop(context, board.id),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
-          child: const Text('Cancel'),
-        ),
-      ],
-    );
-  },
-);
-
-class WeeklyTaskPicker extends StatefulWidget {
-  const WeeklyTaskPicker({super.key});
-  @override
-  State<WeeklyTaskPicker> createState() => _WeeklyTaskPickerState();
-}
-
-class _WeeklyTaskPickerState extends State<WeeklyTaskPicker> {
-  String _query = '';
-  @override
-  Widget build(BuildContext context) {
-    final workspace = context.watch<WorkspaceController>();
-    final data = workspace.outbox?.projected ?? workspace.snapshot;
-    final boards = {for (final board in data.boards) board.id: board};
-    final tasks =
-        data.tasks
-            .where(
-              (task) => '${task.name} ${boards[task.boardId]?.name ?? ''}'
-                  .toLowerCase()
-                  .contains(_query.toLowerCase()),
-            )
-            .toList()
-          ..sort((a, b) {
-            final board = (boards[a.boardId]?.sortOrder ?? 0).compareTo(
-              boards[b.boardId]?.sortOrder ?? 0,
-            );
-            return board != 0
-                ? board
-                : a.name.toLowerCase().compareTo(b.name.toLowerCase());
-          });
-    return FormDialog(
-      title: const Text('Add from board'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            decoration: const InputDecoration(
-              labelText: 'Search tasks or boards',
-              prefixIcon: Icon(Icons.search),
-            ),
-            onChanged: (value) => setState(() => _query = value),
-          ),
-          const SizedBox(height: 12),
-          SizedBox(
-            height: 350,
-            child: tasks.isEmpty
-                ? const Center(child: Text('No matching tasks.'))
-                : ListView.builder(
-                    itemCount: tasks.length,
-                    itemBuilder: (context, index) {
-                      final task = tasks[index];
-                      final board = boards[task.boardId];
-                      final content = data.weeklyItems
-                          .where((i) => i.taskId == task.id)
-                          .firstOrNull;
-                      final dates =
-                          data.weeklyPlacements
-                              .where((p) => p.itemId == content?.id)
-                              .map((p) => p.date)
-                              .toSet()
-                              .toList()
-                            ..sort();
-                      final busy =
-                          workspace.outbox?.pendingTaskIds.contains(task.id) ??
-                          false;
-                      return ListTile(
-                        leading: Icon(
-                          boardIcons[board?.icon] ?? Icons.dashboard_rounded,
-                          color: Color(board?.color ?? 0xff000000),
-                        ),
-                        title: Text(
-                          task.name,
-                          style: TextStyle(
-                            decoration: task.isCompleted
-                                ? TextDecoration.lineThrough
-                                : null,
-                          ),
-                        ),
-                        subtitle: Text(
-                          '${board?.name ?? ''}${dates.isEmpty ? '' : '\nPlanned: ${dates.take(3).join(', ')}${dates.length > 3 ? '…' : ''}'}',
-                        ),
-                        trailing: task.isCompleted
-                            ? const Icon(Icons.check_rounded, size: 18)
-                            : null,
-                        enabled: workspace.canWrite && !busy,
-                        onTap: () => Navigator.pop(context, task.id),
-                      );
-                    },
-                  ),
-          ),
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
-          child: const Text('Cancel'),
-        ),
-      ],
     );
   }
 }
@@ -319,6 +168,36 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
             ),
     );
     if (saved && mounted) closeForm();
+  }
+
+  Future<void> _editTask() async {
+    if (!_enabled || !_valid || _initial.taskId == null) return;
+    final source = _original.tasks
+        .where((t) => t.id == _initial.taskId)
+        .firstOrNull;
+    if (source == null) return;
+    var accepted = false;
+    await pickOnce(
+      () => showMotionDialog<void>(
+        context: context,
+        builder: (_) => EditTaskDialog(
+          task: source,
+          draft: source.copyWith(name: _edited.name),
+          hasExternalChanges: _dirty,
+          onSave: (updated) => _actions.saveTask(
+            _original,
+            updated,
+            _initial.id,
+            _color,
+            placementId: widget.placementId,
+            date: _date,
+            appearanceCompleted: _completed,
+          ),
+          onAccepted: () => accepted = true,
+        ),
+      ),
+    );
+    if (accepted && mounted) closeForm();
   }
 
   @override
@@ -491,6 +370,15 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
                         setState(() => _completed = value);
                       },
               ),
+              if (_initial.taskId != null)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.edit_outlined),
+                  title: const Text('Edit task'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  enabled: _enabled && _valid,
+                  onTap: _editTask,
+                ),
               SaveStatus(error: submissionError),
             ],
           ),

@@ -22,6 +22,54 @@ import 'package:microplanner/features/weekly_plan/data/weekly_actions.dart';
 import 'support/fakes.dart';
 
 void main() {
+  for (final platform in [TargetPlatform.android, TargetPlatform.windows]) {
+    for (final dismissal in ['Cancel', 'Close', 'Outside']) {
+      testWidgets('$platform Plan task stays with the form during $dismissal', (
+        tester,
+      ) async {
+        final f = _Fixture();
+        await f.open(tester, platform: platform);
+        final panel = find.byKey(const ValueKey('task-form-panel'));
+        final plan = find.ancestor(
+          of: find.text('Plan task'),
+          matching: find.byWidgetPredicate((widget) => widget is TextButton),
+        );
+        Rect relativePlanBounds() =>
+            tester.getRect(plan).shift(-tester.getTopLeft(panel));
+        final before = relativePlanBounds();
+        if (dismissal == 'Outside') {
+          await tester.tapAt(const Offset(5, 100));
+        } else if (dismissal == 'Close') {
+          await tester.tap(
+            find.widgetWithIcon(IconButton, Icons.close_rounded),
+          );
+        } else {
+          await tester.tap(find.text('Cancel'));
+        }
+        await tester.pump();
+        for (final elapsed in [40, 80]) {
+          await tester.pump(Duration(milliseconds: elapsed));
+          expect(find.byType(EditTaskDialog), findsOneWidget);
+          expect(plan, findsOneWidget);
+            final current = relativePlanBounds();
+            expect(current.left, closeTo(before.left, 0.01));
+            expect(current.top, closeTo(before.top, 0.01));
+            expect(current.width, closeTo(before.width, 0.01));
+            expect(current.height, closeTo(before.height, 0.01));
+            if (dismissal != 'Outside') {
+              expect(tester.widget<TextButton>(plan).onPressed, isNull);
+            }
+          expect(find.text('Task name'), findsOneWidget);
+        }
+        await tester.pumpAndSettle();
+        expect(find.byType(EditTaskDialog), findsNothing);
+        expect(plan, findsNothing);
+        expect(f.h.server.writes, 0);
+        expect(f.planned, isNull);
+        await f.finish(tester);
+      });
+    }
+  }
   for (final creating in [false, true]) {
     testWidgets(
       'phone ${creating ? 'new' : 'edit'} form preserves field order and shared rows',
