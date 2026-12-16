@@ -200,6 +200,7 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
           draft: source.copyWith(
             name: _edited.name,
             description: _edited.description,
+            priority: TaskPriority.values[_priority],
           ),
           hasExternalChanges: _dirty,
           onSave: (updated) => _actions.saveTask(
@@ -307,7 +308,7 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
                       textAlign: TextAlign.center,
                     ),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
                 ] else if (linked) ...[
                   TextButton.icon(
                     onPressed: _enabled && _valid && board != null
@@ -433,6 +434,13 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
                         constraints: const BoxConstraints(maxWidth: 328),
                         child: ColorChoices(
                           color: effectiveColor,
+                          palette: linked
+                              ? [
+                                  for (final value in boardColors)
+                                    if (value != defaultColor) value,
+                                  if (defaultColor != 0xff000000) 0xff000000,
+                                ]
+                              : null,
                           onChanged: (value) {
                             if (!_enabled) return;
                             FocusManager.instance.primaryFocus?.unfocus();
@@ -445,16 +453,12 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
                 ),
                 const SizedBox(height: 16),
                 TaskPrioritySelector(
-                  label: linked ? 'Priority (from board)' : 'Priority',
-                  value:
-                      TaskPriority.values[linked
-                          ? (source?.priorityIndex ?? _initial.priorityIndex)
-                          : _priority],
-                  readOnly: linked,
-                  onChanged: linked || !_enabled
+                  value: TaskPriority.values[_priority],
+                  onChanged: !_enabled
                       ? null
                       : (value) => setState(() => _priority = value.index),
                 ),
+                if (_new) const SizedBox(height: 4),
               ],
             ),
           ),

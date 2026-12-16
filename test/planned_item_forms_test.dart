@@ -71,6 +71,7 @@ void main() {
           const Size(28, 28),
         );
         expect(find.byType(ColorChoices), findsOneWidget);
+        expect(find.byTooltip('Black'), findsNothing);
         expect(find.byType(Slider), findsNothing);
         expect(find.text('Default color'), findsOneWidget);
         final swatch = tester.widget<Container>(
@@ -106,6 +107,64 @@ void main() {
           find.descendant(of: selector, matching: find.text('!!!')),
           findsOneWidget,
         );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      '$platform blank day space creates while rows still edit and full days keep no gap',
+      (tester) async {
+        final (h, _, _) = await setup(
+          tester,
+          const WeeklyPlanScreen(),
+          platform: platform,
+        );
+        final date = PlanDate.key(PlanDate.start(DateTime.now(), 1));
+        final actions = WeeklyActions(h.workspace);
+        final blank = find.byKey(ValueKey('weekly-day-empty:$date'));
+        await tester.tap(blank);
+        await tester.pumpAndSettle();
+        expect(find.text('New planned item'), findsOneWidget);
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        await tester.runAsync(
+          () => actions.create(
+            date,
+            const WeeklyItem(id: 'existing', name: 'Existing row'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Existing row'));
+        await tester.pumpAndSettle();
+        expect(find.text('Edit planned item'), findsOneWidget);
+        expect(find.text('New planned item'), findsNothing);
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        await tester.tap(blank);
+        await tester.pumpAndSettle();
+        expect(find.text('New planned item'), findsOneWidget);
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Mon').first);
+        await tester.pumpAndSettle();
+        await tester.tap(blank);
+        await tester.pumpAndSettle();
+        expect(find.text('New planned item'), findsOneWidget);
+        await tester.tap(find.text('Cancel'));
+        await tester.pumpAndSettle();
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        await tester.runAsync(() async {
+          for (var index = 0; index < 20; index++) {
+            await actions.create(
+              date,
+              WeeklyItem(id: 'fill-$index', name: 'Full day row $index'),
+            );
+          }
+        });
+        await tester.pumpAndSettle();
+        expect(blank.hitTestable(), findsNothing);
+        expect(find.text('New planned item'), findsNothing);
         expect(tester.takeException(), isNull);
       },
     );
@@ -177,7 +236,7 @@ void main() {
   }
 
   testWidgets(
-    'linked form shares description, inherits priority and restores board color',
+    'linked form shares description and priority and offers black without duplicating default',
     (tester) async {
       final (h, _, _) = await setup(
         tester,
@@ -219,16 +278,16 @@ void main() {
       );
       expect(find.text('Original description'), findsOneWidget);
       final priority = find.byType(TaskPrioritySelector);
-      expect(tester.widget<TaskPrioritySelector>(priority).readOnly, isTrue);
       expect(
-        find.descendant(of: priority, matching: find.byType(InkWell)),
-        findsNothing,
+        tester.widget<TaskPrioritySelector>(priority).onChanged,
+        isNotNull,
       );
       expect(
-        find.descendant(
-          of: priority,
-          matching: find.text('Priority (from board)'),
-        ),
+        find.descendant(of: priority, matching: find.byType(InkWell)),
+        findsNWidgets(3),
+      );
+      expect(
+        find.descendant(of: priority, matching: find.text('Priority')),
         findsOneWidget,
       );
       expect(
@@ -237,16 +296,12 @@ void main() {
       );
       expect(
         find.descendant(of: priority, matching: find.text('Low')),
-        findsNothing,
+        findsOneWidget,
       );
-      final card = find.descendant(
-        of: priority,
-        matching: find.byType(AnimatedContainer),
-      );
-      expect(
-        tester.getSize(card).width,
-        closeTo((tester.getSize(priority).width - 16) / 3, .01),
-      );
+      await tester.ensureVisible(find.text('Low'));
+      await tester.tap(find.text('Low'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byType(TextFormField).at(1));
       await tester.enterText(
         find.byType(TextFormField).at(1),
         'Shared description',
@@ -275,6 +330,17 @@ void main() {
         tester.widget<TextFormField>(fullDescription).controller!.text,
         'Shared description',
       );
+      expect(
+        tester
+            .widget<TaskPrioritySelector>(
+              find.descendant(
+                of: find.byType(EditTaskDialog),
+                matching: find.byType(TaskPrioritySelector),
+              ),
+            )
+            .value,
+        TaskPriority.low,
+      );
       await tester.tap(find.text('Cancel').last);
       await tester.pumpAndSettle();
       expect(
@@ -287,13 +353,40 @@ void main() {
       await tester.runAsync(settleAsync);
       await tester.pumpAndSettle();
       expect(actions.data.tasks.single.description, 'Shared description');
-      expect(actions.data.tasks.single.priority, TaskPriority.high);
+      expect(actions.data.tasks.single.priority, TaskPriority.low);
+      expect(
+        WeeklyData.resolve(
+          actions.data,
+          actions.data.weeklyItems.single,
+        ).priorityIndex,
+        TaskPriority.low.index,
+      );
       expect(actions.data.tasks.single.isCompleted, isFalse);
       expect(actions.data.weeklyItems.single.textColor, isNull);
       expect(actions.data.weeklyPlacements.map((p) => p.isCompleted), [
         true,
         false,
       ]);
+      await tester.tap(find.text('Linked source').first);
+      await tester.pumpAndSettle();
+      final swatches = find.descendant(
+        of: find.byType(ColorChoices),
+        matching: find.byType(Container),
+      );
+      final colors = tester
+          .widgetList<Container>(swatches)
+          .map((w) => (w.decoration! as BoxDecoration).color);
+      expect(colors, hasLength(21));
+      expect(colors, isNot(contains(boardColor)));
+      expect(colors.last, Colors.black);
+      await tester.ensureVisible(find.byTooltip('Black'));
+      await tester.tap(find.byTooltip('Black'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Save changes'));
+      await tester.runAsync(settleAsync);
+      await tester.pumpAndSettle();
+      expect(actions.data.weeklyItems.single.textColor, 0xff000000);
+      expect(actions.data.boards.single.color, boardColor.toARGB32());
     },
   );
 
@@ -326,8 +419,8 @@ void main() {
       expect(
         tester
             .widget<TaskPrioritySelector>(find.byType(TaskPrioritySelector))
-            .readOnly,
-        isFalse,
+            .onChanged,
+        isNotNull,
       );
       expect(find.text('Default color'), findsOneWidget);
       await tester.enterText(

@@ -337,10 +337,13 @@ user's eight survey answers and full-plan implementation approval that day.
   black regardless of the planned row color. Preserve legacy saved colors until
   the user deliberately changes them; do not offer custom RGB or hex input.
   Default color is always visible outside the palette: black for standalone
-  items and inherited board color for linked items. Preserve the 21 Edit Board
-  presets as a 3-by-7 grid at normal phone and desktop widths, using Edit Board's
-  328-pixel palette width; narrower windows may wrap. Do not add a separate black
-  preset. If a future palette includes black, place it last. The default swatch
+  items and inherited board color for linked items. Keep a 3-by-7 grid at normal
+  phone and desktop widths, using Edit Board's 328-pixel palette width; narrower
+  windows may wrap. Standalone forms keep the
+  21 presets, with black available as Default color. For board-backed items,
+  exclude the board's default color from the grid and append black last, keeping
+  21 choices for a preset-colored board. Preserve the remaining presets if a
+  legacy board color is outside the palette. The default swatch
   must remain unobscured; use the chip's background and outline rather than a
   checkmark over it to indicate selection. Label it "Default color (from board)"
   for linked items and "Default color" for standalone items. Omit the separate
@@ -348,16 +351,20 @@ user's eight survey answers and full-plan implementation approval that day.
   preserving the label and contrast refinements from 2026-12-13.
   New planned item adds a full-width Add existing task from board button above
   Name, using the existing Plan task light-green surface and pressed feedback.
+  Leave 12 pixels between this button and Name, and a modest 12-pixel separation
+  between its priority cards and footer actions. These replace the previous
+  8-pixel gaps in creation only. Source: installed-review refinement, 2026-12-16.
   Standalone editing omits that button. Board-backed editing instead places a
   full-width Edit board task button there, with an edit pencil and the board's
   sidebar text/background colors. Show Description in all three forms.
-  Standalone Priority matches the board task form's three exclamation/label
-  cards. Board-backed forms label it Priority (from board) and show only the
-  selected priority as a noninteractive card in that same style, one third of
-  the row width and aligned left (Q03).
+  Priority matches the board task form's three selectable exclamation/label
+  cards in every planned-item form, including linked items, and is labeled
+  Priority. This replaces Q03's informational single-card layout following the
+  user's explicit reversal during installed review, 2026-12-16.
   Source: explicit planned-item form refinement, 2026-12-16; replaces the separate
   weekly color picker. Q02/Q04 supersede the initially requested conditional
-  default-color control.
+  default-color control; the subsequent installed-review correction replaces the
+  board default's duplicate grid swatch with black.
 - Take Weeklo's lightweight, readable weekly-planning interaction as a reference
   while retaining microplanner's shared colors, components and form conventions.
   Do not treat Weeklo's other settings, rich text or visual effects as approved

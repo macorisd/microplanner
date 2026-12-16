@@ -4,19 +4,17 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_motion.dart';
 import '../../../../core/theme/app_theme.dart';
 
-/// Shared task-form geometry, including the inherited, informational variant.
+/// Shared task-form priority choices and geometry.
 class TaskPrioritySelector extends StatelessWidget {
   const TaskPrioritySelector({
     super.key,
     required this.value,
     this.onChanged,
     this.label = 'Priority',
-    this.readOnly = false,
   });
   final TaskPriority value;
   final ValueChanged<TaskPriority>? onChanged;
   final String label;
-  final bool readOnly;
 
   Widget _card(BuildContext context, TaskPriority priority) {
     final selected = value == priority;
@@ -57,9 +55,6 @@ class TaskPrioritySelector extends StatelessWidget {
         ],
       ),
     );
-    if (readOnly) {
-      return Semantics(label: '$label: ${priority.label}', child: surface);
-    }
     return Semantics(
       selected: selected,
       child: InkWell(
@@ -81,22 +76,14 @@ class TaskPrioritySelector extends StatelessWidget {
     children: [
       Text(label, style: Theme.of(context).textTheme.labelMedium),
       const SizedBox(height: 8),
-      if (readOnly)
-        LayoutBuilder(
-          builder: (context, constraints) => SizedBox(
-            width: (constraints.maxWidth - 16) / 3,
-            child: _card(context, value),
-          ),
-        )
-      else
-        Row(
-          children: [
-            for (final priority in TaskPriority.values) ...[
-              if (priority != TaskPriority.low) const SizedBox(width: 8),
-              Expanded(child: _card(context, priority)),
-            ],
+      Row(
+        children: [
+          for (final priority in TaskPriority.values) ...[
+            if (priority != TaskPriority.low) const SizedBox(width: 8),
+            Expanded(child: _card(context, priority)),
           ],
-        ),
+        ],
+      ),
     ],
   );
 }

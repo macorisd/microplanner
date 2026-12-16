@@ -1999,266 +1999,305 @@ class _DayPanelState extends State<_DayPanel> {
             ),
             Expanded(
               child: LayoutBuilder(
-                builder: (context, constraints) => ListView.builder(
+                builder: (context, constraints) => CustomScrollView(
                   controller: _scroll,
-                  findChildIndexCallback: (key) {
-                    if (key is! ValueKey<String>) return null;
-                    final index = rows.indexWhere((row) => row.id == key.value);
-                    return index < 0 ? null : index;
-                  },
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 8,
-                  ),
-                  itemCount: rows.length + (rows.isEmpty ? 0 : 1),
-                  itemBuilder: (context, index) {
-                    if (index == rows.length) {
-                      return const SizedBox(height: 32);
-                    }
-                    final placement = rows[index];
-                    final item = widget.items[placement.itemId]?.copyWith(
-                      isCompleted: placement.isCompleted,
-                    );
-                    if (item == null) {
-                      return const Text('Item unavailable. Refresh to reload.');
-                    }
-                    return TweenAnimationBuilder<double>(
-                      key: ValueKey(placement.id),
-                      tween: Tween(
-                        begin: item.isCompleted ? 1 : 0,
-                        end: item.isCompleted ? 1 : 0,
-                      ),
-                      duration: AppMotion.duration(
-                        context,
-                        TaskTransitions.baseDuration,
-                      ),
-                      curve: Curves.easeInOutCubic,
-                      builder: (context, strike, _) {
-                        final locked =
-                            dayLocked || widget.actions.itemLocked(item.id);
-                        Widget row({bool feedback = false}) => Material(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(10),
-                          child: InkWell(
-                            key: ValueKey(
-                              'weekly-row:${placement.id}${feedback ? ':feedback' : ''}',
-                            ),
-                            onTap: locked || feedback
-                                ? null
-                                : () => widget.onEdit(placement.id),
-                            borderRadius: BorderRadius.circular(10),
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                minHeight: widget.focused ? 24 : 20,
+                  slivers: [
+                    SliverPadding(
+                      padding: const EdgeInsets.all(8),
+                      sliver: SliverList(
+                        delegate: SliverChildBuilderDelegate(
+                          (context, index) {
+                            final placement = rows[index];
+                            final item = widget.items[placement.itemId]
+                                ?.copyWith(isCompleted: placement.isCompleted);
+                            if (item == null) {
+                              return const Text(
+                                'Item unavailable. Refresh to reload.',
+                              );
+                            }
+                            return TweenAnimationBuilder<double>(
+                              key: ValueKey(placement.id),
+                              tween: Tween(
+                                begin: item.isCompleted ? 1 : 0,
+                                end: item.isCompleted ? 1 : 0,
                               ),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
-                                  vertical: 1,
-                                ),
-                                child: Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    if (widget.icons[item.id]
-                                        case final IconData icon) ...[
-                                      Padding(
-                                        padding: const EdgeInsets.only(top: 2),
-                                        child: Icon(
-                                          icon,
-                                          size: 16,
-                                          color: Color(
-                                            widget.iconColors[item.id]!,
+                              duration: AppMotion.duration(
+                                context,
+                                TaskTransitions.baseDuration,
+                              ),
+                              curve: Curves.easeInOutCubic,
+                              builder: (context, strike, _) {
+                                final locked =
+                                    dayLocked ||
+                                    widget.actions.itemLocked(item.id);
+                                Widget row({bool feedback = false}) => Material(
+                                  color: AppColors.surface,
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: InkWell(
+                                    key: ValueKey(
+                                      'weekly-row:${placement.id}${feedback ? ':feedback' : ''}',
+                                    ),
+                                    onTap: locked || feedback
+                                        ? null
+                                        : () => widget.onEdit(placement.id),
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: ConstrainedBox(
+                                      constraints: BoxConstraints(
+                                        minHeight: widget.focused ? 24 : 20,
+                                      ),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 4,
+                                          vertical: 1,
+                                        ),
+                                        child: Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            if (widget.icons[item.id]
+                                                case final IconData icon) ...[
+                                              Padding(
+                                                padding: const EdgeInsets.only(
+                                                  top: 2,
+                                                ),
+                                                child: Icon(
+                                                  icon,
+                                                  size: 16,
+                                                  color: Color(
+                                                    widget.iconColors[item.id]!,
+                                                  ),
+                                                ),
+                                              ),
+                                              const SizedBox(width: 6),
+                                            ],
+                                            Expanded(
+                                              child: AnimatedDefaultTextStyle(
+                                                duration: AppMotion.duration(
+                                                  context,
+                                                  AppMotion.fast,
+                                                ),
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .bodyMedium!
+                                                    .copyWith(
+                                                      fontSize: widget.focused
+                                                          ? 16
+                                                          : 13,
+                                                      height: 1.3,
+                                                      color:
+                                                          Color(
+                                                            widget.colors[item
+                                                                .id]!,
+                                                          ).withValues(
+                                                            alpha:
+                                                                item.isCompleted
+                                                                ? 0.45
+                                                                : 1,
+                                                          ),
+                                                      decoration:
+                                                          TextDecoration.none,
+                                                      decorationColor: AppColors
+                                                          .textTertiary,
+                                                    ),
+                                                child: Builder(
+                                                  builder: (context) =>
+                                                      AnimatedTaskTitle(
+                                                        text: item.name,
+                                                        style:
+                                                            DefaultTextStyle.of(
+                                                              context,
+                                                            ).style,
+                                                        completed:
+                                                            item.isCompleted,
+                                                        visual: null,
+                                                        strikeProgress: feedback
+                                                            ? (item.isCompleted
+                                                                  ? 1
+                                                                  : 0)
+                                                            : strike,
+                                                        maxLines: 2,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                      ),
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Padding(
+                                              padding: const EdgeInsets.only(
+                                                top: 2,
+                                              ),
+                                              child: Text(
+                                                '!' * (item.priorityIndex + 1),
+                                                style: const TextStyle(
+                                                  fontSize: 10,
+                                                  color:
+                                                      AppColors.textSecondary,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                );
+                                final feedback = Material(
+                                  elevation: 6,
+                                  borderRadius: BorderRadius.circular(10),
+                                  color: AppColors.surface,
+                                  child: SizedBox(
+                                    width: constraints.maxWidth - 16,
+                                    child: row(feedback: true),
+                                  ),
+                                );
+                                final child = Semantics(
+                                  button: true,
+                                  enabled: !locked,
+                                  excludeSemantics: true,
+                                  onTap: locked
+                                      ? null
+                                      : () => widget.onEdit(placement.id),
+                                  customSemanticsActions: locked
+                                      ? null
+                                      : {
+                                          CustomSemanticsAction(
+                                            label: 'Move up',
+                                          ): () =>
+                                              _relative(placement.id, -1),
+                                          CustomSemanticsAction(
+                                            label: 'Move down',
+                                          ): () =>
+                                              _relative(placement.id, 1),
+                                        },
+                                  label:
+                                      '${item.name}, ${item.isCompleted ? 'completed' : 'not completed'}, priority ${['low', 'medium', 'high'][item.priorityIndex]}',
+                                  child: locked
+                                      ? Opacity(opacity: 0.65, child: row())
+                                      : Theme.of(context).platform ==
+                                            TargetPlatform.android
+                                      ? LongPressDraggable<String>(
+                                          data: placement.id,
+                                          rootOverlay: true,
+                                          feedback: feedback,
+                                          onDragStarted: () =>
+                                              widget.onDrag(placement.id),
+                                          onDragUpdate: widget.onDragUpdate,
+                                          onDragEnd: (_) {
+                                            _stopScroll();
+                                            widget.onDragEnd();
+                                          },
+                                          childWhenDragging: Opacity(
+                                            opacity: 0,
+                                            child: row(),
+                                          ),
+                                          child: row(),
+                                        )
+                                      : Draggable<String>(
+                                          data: placement.id,
+                                          rootOverlay: true,
+                                          feedback: feedback,
+                                          onDragStarted: () =>
+                                              widget.onDrag(placement.id),
+                                          onDragUpdate: widget.onDragUpdate,
+                                          onDragEnd: (_) {
+                                            _stopScroll();
+                                            widget.onDragEnd();
+                                          },
+                                          childWhenDragging: Opacity(
+                                            opacity: 0,
+                                            child: row(),
+                                          ),
+                                          child: row(),
+                                        ),
+                                );
+                                return DragTarget<String>(
+                                  onWillAcceptWithDetails: (details) =>
+                                      _accept(details.data),
+                                  onMove: _dragScroll,
+                                  onLeave: (_) => _stopScroll(),
+                                  onAcceptWithDetails: (details) {
+                                    _stopScroll();
+                                    if (details.data == placement.id) {
+                                      widget.onDragEnd();
+                                    } else {
+                                      widget.onMove(details.data, placement.id);
+                                    }
+                                  },
+                                  builder: (context, candidates, rejected) =>
+                                      DecoratedBox(
+                                        position: DecorationPosition.foreground,
+                                        decoration: BoxDecoration(
+                                          border: Border(
+                                            top: BorderSide(
+                                              color: candidates.isEmpty
+                                                  ? Colors.transparent
+                                                  : AppColors.primary,
+                                              width: 2,
+                                            ),
+                                          ),
+                                        ),
+                                        child: CallbackShortcuts(
+                                          bindings: {
+                                            const SingleActivator(
+                                              LogicalKeyboardKey.arrowUp,
+                                              alt: true,
+                                            ): () =>
+                                                _relative(placement.id, -1),
+                                            const SingleActivator(
+                                              LogicalKeyboardKey.arrowDown,
+                                              alt: true,
+                                            ): () =>
+                                                _relative(placement.id, 1),
+                                          },
+                                          child: IgnorePointer(
+                                            ignoring:
+                                                widget.dragged == placement.id,
+                                            child: ExcludeSemantics(
+                                              excluding:
+                                                  widget.dragged ==
+                                                  placement.id,
+                                              child: Opacity(
+                                                opacity:
+                                                    widget.dragged ==
+                                                        placement.id
+                                                    ? 0
+                                                    : 1,
+                                                child: child,
+                                              ),
+                                            ),
                                           ),
                                         ),
                                       ),
-                                      const SizedBox(width: 6),
-                                    ],
-                                    Expanded(
-                                      child: AnimatedDefaultTextStyle(
-                                        duration: AppMotion.duration(
-                                          context,
-                                          AppMotion.fast,
-                                        ),
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodyMedium!
-                                            .copyWith(
-                                              fontSize: widget.focused
-                                                  ? 16
-                                                  : 13,
-                                              height: 1.3,
-                                              color:
-                                                  Color(
-                                                    widget.colors[item.id]!,
-                                                  ).withValues(
-                                                    alpha: item.isCompleted
-                                                        ? 0.45
-                                                        : 1,
-                                                  ),
-                                              decoration: TextDecoration.none,
-                                              decorationColor:
-                                                  AppColors.textTertiary,
-                                            ),
-                                        child: Builder(
-                                          builder: (context) =>
-                                              AnimatedTaskTitle(
-                                                text: item.name,
-                                                style: DefaultTextStyle.of(
-                                                  context,
-                                                ).style,
-                                                completed: item.isCompleted,
-                                                visual: null,
-                                                strikeProgress: feedback
-                                                    ? (item.isCompleted ? 1 : 0)
-                                                    : strike,
-                                                maxLines: 2,
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Padding(
-                                      padding: const EdgeInsets.only(top: 2),
-                                      child: Text(
-                                        '!' * (item.priorityIndex + 1),
-                                        style: const TextStyle(
-                                          fontSize: 10,
-                                          color: AppColors.textSecondary,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                        final feedback = Material(
-                          elevation: 6,
-                          borderRadius: BorderRadius.circular(10),
-                          color: AppColors.surface,
-                          child: SizedBox(
-                            width: constraints.maxWidth - 16,
-                            child: row(feedback: true),
-                          ),
-                        );
-                        final child = Semantics(
-                          button: true,
-                          enabled: !locked,
-                          excludeSemantics: true,
-                          onTap: locked
-                              ? null
-                              : () => widget.onEdit(placement.id),
-                          customSemanticsActions: locked
-                              ? null
-                              : {
-                                  CustomSemanticsAction(label: 'Move up'): () =>
-                                      _relative(placement.id, -1),
-                                  CustomSemanticsAction(
-                                    label: 'Move down',
-                                  ): () =>
-                                      _relative(placement.id, 1),
-                                },
-                          label:
-                              '${item.name}, ${item.isCompleted ? 'completed' : 'not completed'}, priority ${['low', 'medium', 'high'][item.priorityIndex]}',
-                          child: locked
-                              ? Opacity(opacity: 0.65, child: row())
-                              : Theme.of(context).platform ==
-                                    TargetPlatform.android
-                              ? LongPressDraggable<String>(
-                                  data: placement.id,
-                                  rootOverlay: true,
-                                  feedback: feedback,
-                                  onDragStarted: () =>
-                                      widget.onDrag(placement.id),
-                                  onDragUpdate: widget.onDragUpdate,
-                                  onDragEnd: (_) {
-                                    _stopScroll();
-                                    widget.onDragEnd();
-                                  },
-                                  childWhenDragging: Opacity(
-                                    opacity: 0,
-                                    child: row(),
-                                  ),
-                                  child: row(),
-                                )
-                              : Draggable<String>(
-                                  data: placement.id,
-                                  rootOverlay: true,
-                                  feedback: feedback,
-                                  onDragStarted: () =>
-                                      widget.onDrag(placement.id),
-                                  onDragUpdate: widget.onDragUpdate,
-                                  onDragEnd: (_) {
-                                    _stopScroll();
-                                    widget.onDragEnd();
-                                  },
-                                  childWhenDragging: Opacity(
-                                    opacity: 0,
-                                    child: row(),
-                                  ),
-                                  child: row(),
-                                ),
-                        );
-                        return DragTarget<String>(
-                          onWillAcceptWithDetails: (details) =>
-                              _accept(details.data),
-                          onMove: _dragScroll,
-                          onLeave: (_) => _stopScroll(),
-                          onAcceptWithDetails: (details) {
-                            _stopScroll();
-                            if (details.data == placement.id) {
-                              widget.onDragEnd();
-                            } else {
-                              widget.onMove(details.data, placement.id);
-                            }
+                                );
+                              },
+                            );
                           },
-                          builder: (context, candidates, rejected) =>
-                              DecoratedBox(
-                                position: DecorationPosition.foreground,
-                                decoration: BoxDecoration(
-                                  border: Border(
-                                    top: BorderSide(
-                                      color: candidates.isEmpty
-                                          ? Colors.transparent
-                                          : AppColors.primary,
-                                      width: 2,
-                                    ),
-                                  ),
-                                ),
-                                child: CallbackShortcuts(
-                                  bindings: {
-                                    const SingleActivator(
-                                      LogicalKeyboardKey.arrowUp,
-                                      alt: true,
-                                    ): () =>
-                                        _relative(placement.id, -1),
-                                    const SingleActivator(
-                                      LogicalKeyboardKey.arrowDown,
-                                      alt: true,
-                                    ): () =>
-                                        _relative(placement.id, 1),
-                                  },
-                                  child: IgnorePointer(
-                                    ignoring: widget.dragged == placement.id,
-                                    child: ExcludeSemantics(
-                                      excluding: widget.dragged == placement.id,
-                                      child: Opacity(
-                                        opacity: widget.dragged == placement.id
-                                            ? 0
-                                            : 1,
-                                        child: child,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                        );
-                      },
-                    );
-                  },
+                          childCount: rows.length,
+                          findChildIndexCallback: (key) {
+                            if (key is! ValueKey<String>) return null;
+                            final index = rows.indexWhere(
+                              (row) => row.id == key.value,
+                            );
+                            return index < 0 ? null : index;
+                          },
+                        ),
+                      ),
+                    ),
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: GestureDetector(
+                        key: ValueKey('weekly-day-empty:${widget.date}'),
+                        behavior: HitTestBehavior.opaque,
+                        excludeFromSemantics: true,
+                        onTap: dayLocked || widget.dragged != null
+                            ? null
+                            : widget.onNew,
+                        child: const SizedBox.shrink(),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),

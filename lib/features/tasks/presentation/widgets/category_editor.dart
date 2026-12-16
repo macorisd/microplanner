@@ -156,21 +156,27 @@ class IconChoice extends StatelessWidget {
 }
 
 class ColorChoices extends StatelessWidget {
-  const ColorChoices({super.key, required this.color, required this.onChanged});
+  const ColorChoices({
+    super.key,
+    required this.color,
+    required this.onChanged,
+    this.palette,
+  });
   final int color;
   final ValueChanged<int> onChanged;
+  final List<int>? palette;
   @override
   Widget build(BuildContext context) => Wrap(
     spacing: 8,
     runSpacing: 8,
     children: [
-      for (final value in boardColors)
+      for (final (index, value) in (palette ?? boardColors).indexed)
         Tooltip(
-          message: 'Color ${boardColors.indexOf(value) + 1}',
+          message: value == 0xff000000 ? 'Black' : 'Color ${index + 1}',
           child: Semantics(
             button: true,
             selected: value == color,
-            label: 'Color ${boardColors.indexOf(value) + 1}',
+            label: value == 0xff000000 ? 'Black' : 'Color ${index + 1}',
             child: InkWell(
               onTap: () => onChanged(value),
               borderRadius: BorderRadius.circular(24),
