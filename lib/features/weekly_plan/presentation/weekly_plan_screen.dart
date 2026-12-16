@@ -274,23 +274,6 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     }
   }
 
-  Future<void> _fromBoard(String date) async {
-    if (_modal) return;
-    _modal = true;
-    final workspace = context.read<WorkspaceController>();
-    try {
-      final id = await showMotionDialog<String>(
-        context: context,
-        builder: (_) => const WeeklyTaskPicker(),
-      );
-      if (id != null && mounted && workspace.ownerId == _owner) {
-        unawaited(_run(WeeklyActions(workspace).schedule(id, date)));
-      }
-    } finally {
-      _modal = false;
-    }
-  }
-
   void _finishDrag() {
     if (!mounted || _disposing) return;
     _dragPosition.value = null;
@@ -440,7 +423,6 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
       },
       onFocus: () => _focus(date),
       onNew: () => _edit(date),
-      onFromBoard: () => _fromBoard(date),
       onEdit: (id) => _edit(date, id),
       onMove: (id, beforeId) {
         _finishDrag();
@@ -1734,7 +1716,6 @@ class _DayPanel extends StatefulWidget {
     required this.onScroll,
     required this.onFocus,
     required this.onNew,
-    required this.onFromBoard,
     required this.onEdit,
     required this.onMove,
     required this.onDrag,
@@ -1752,7 +1733,7 @@ class _DayPanel extends StatefulWidget {
   final double initialOffset;
   final String? reveal, dragged;
   final ValueChanged<double> onScroll;
-  final VoidCallback onFocus, onNew, onFromBoard, onDragEnd;
+  final VoidCallback onFocus, onNew, onDragEnd;
   final ValueChanged<String> onEdit, onDrag;
   final ValueChanged<DragUpdateDetails> onDragUpdate;
   final void Function(String, String?) onMove;
@@ -2000,9 +1981,9 @@ class _DayPanelState extends State<_DayPanel> {
                       ),
                     ),
                   ),
-                  PopupMenuButton<String>(
+                  IconButton(
                     tooltip: 'Add to ${DateFormat.MMMEd().format(date)}',
-                    enabled: !dayLocked,
+                    onPressed: dayLocked ? null : widget.onNew,
                     padding: EdgeInsets.zero,
                     style: IconButton.styleFrom(
                       minimumSize: const Size(36, 36),
@@ -2012,12 +1993,6 @@ class _DayPanelState extends State<_DayPanel> {
                       visualDensity: VisualDensity.standard,
                     ),
                     icon: const Icon(Icons.add_rounded, size: 18),
-                    onSelected: (value) =>
-                        value == 'new' ? widget.onNew() : widget.onFromBoard(),
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'new', child: Text('New item')),
-                      PopupMenuItem(value: 'board', child: Text('From board')),
-                    ],
                   ),
                 ],
               ),

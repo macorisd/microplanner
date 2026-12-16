@@ -14,7 +14,6 @@ import 'package:microplanner/core/theme/app_theme.dart';
 import 'package:microplanner/core/theme/app_colors.dart';
 import 'package:microplanner/core/constants/app_constants.dart';
 import 'package:microplanner/features/boards/data/models/board.dart';
-import 'package:microplanner/features/boards/data/board_catalog.dart';
 import 'package:microplanner/features/tasks/data/models/task.dart';
 import 'package:microplanner/features/tasks/presentation/widgets/task_completion.dart';
 import 'package:microplanner/features/tasks/presentation/widgets/task_transition_visual.dart';
@@ -164,11 +163,11 @@ void main() {
         );
         await tester.tap(find.text('Completed'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Edit task'));
+        await tester.tap(find.text('Edit board task'));
         await tester.pumpAndSettle();
         expect(
           tester
-              .widget<TaskFormCompletion>(find.byType(TaskFormCompletion))
+              .widget<TaskFormCompletion>(find.byType(TaskFormCompletion).last)
               .completed,
           isFalse,
         );
@@ -833,7 +832,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Linked source'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Edit task'));
+      await tester.tap(find.text('Edit board task'));
       await tester.pumpAndSettle();
       expect(find.text('Edit Task'), findsOneWidget);
       await tester.tap(find.text('Cancel').last);
@@ -1570,62 +1569,6 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
   testWidgets(
-    'weekly colors offer presets only, preserve legacy color on cancel and apply with Enter',
-    (tester) async {
-      Object? result;
-      await setup(
-        tester,
-        Builder(
-          builder: (context) => TextButton(
-            onPressed: () async {
-              result = await showDialog<Object>(
-                context: context,
-                builder: (_) => const WeeklyColorPicker(
-                  color: 0xff123456,
-                  defaultColor: 0xff000000,
-                ),
-              );
-            },
-            child: const Text('Open color'),
-          ),
-        ),
-        size: const Size(1000, 1000),
-        platform: TargetPlatform.windows,
-      );
-      await tester.tap(find.text('Open color'));
-      await tester.pumpAndSettle();
-      expect(find.byType(TextField), findsNothing);
-      expect(find.byType(Slider), findsNothing);
-      expect(find.text('Your planned item'), findsNothing);
-      expect(
-        (tester
-                    .widget<Container>(
-                      find.byKey(const ValueKey('weekly-default-color-swatch')),
-                    )
-                    .decoration!
-                as BoxDecoration)
-            .color,
-        Colors.black,
-      );
-      await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
-      expect(result, isNull);
-      await tester.tap(find.text('Open color'));
-      await tester.pumpAndSettle();
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pumpAndSettle();
-      expect(result, (color: 0xff123456));
-      await tester.tap(find.text('Open color'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.byTooltip('#000000'));
-      await tester.pump();
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await tester.pumpAndSettle();
-      expect(result, (color: 0xff000000));
-      await tester.pumpWidget(const SizedBox());
-    },
-  );
-  testWidgets(
     'the minimal editor saves its own draft and omits relocated actions',
     (tester) async {
       final (h, _, _) = await setup(
@@ -1661,8 +1604,6 @@ void main() {
         tester.widget<TextField>(find.byType(TextField).first).style!.color,
         Colors.black,
       );
-      await tester.tap(find.text('Text color'));
-      await tester.pumpAndSettle();
       expect(find.text('Default color (from board)'), findsOneWidget);
       expect(
         (tester
@@ -1678,12 +1619,7 @@ void main() {
               .color,
         ),
       );
-      await tester.tap(
-        find.byTooltip(
-          '#${boardColors.first.toRadixString(16).substring(2).toUpperCase()}',
-        ),
-      );
-      await tester.tap(find.text('Apply'));
+      await tester.tap(find.byTooltip('Color 1'));
       await tester.pumpAndSettle();
       expect(
         tester.widget<TextField>(find.byType(TextField).first).style!.color,
@@ -1697,7 +1633,7 @@ void main() {
       ]) {
         expect(find.text(label), findsNothing);
       }
-      await tester.tap(find.text('Edit task'));
+      await tester.tap(find.text('Edit board task'));
       await tester.pumpAndSettle();
       expect(find.text('Edit Task'), findsOneWidget);
       expect(
@@ -1775,7 +1711,7 @@ void main() {
       expect(find.text('Existing notes'), findsWidgets);
       expect(
         tester
-            .widget<TaskFormCompletion>(find.byType(TaskFormCompletion))
+            .widget<TaskFormCompletion>(find.byType(TaskFormCompletion).last)
             .completed,
         isFalse,
       );
@@ -1995,8 +1931,6 @@ void main() {
       final add = find.byTooltip(RegExp('Add to ')).first;
       await tester.tap(add);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('New item'));
-      await tester.pumpAndSettle();
       expect(
         tester.widget<TextField>(find.byType(TextField).first).autofocus,
         isTrue,
@@ -2030,7 +1964,7 @@ void main() {
         isNull,
       );
       await tester.ensureVisible(find.text('Completed'));
-      await tester.tap(find.byType(Switch).first);
+      await tester.tap(find.text('Completed'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Save changes'));
       await tester.runAsync(settleAsync);
@@ -2123,7 +2057,7 @@ void main() {
       await tester.runAsync(settleAsync);
       await tester.pumpAndSettle();
       expect(h.workspace.snapshot.weeklyItems.single.name, 'Keyboard item');
-      expect(find.text('New item'), findsNothing);
+      expect(find.text('New planned item'), findsNothing);
       await tester.pumpWidget(const SizedBox());
     },
   );

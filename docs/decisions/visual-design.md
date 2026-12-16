@@ -239,7 +239,9 @@ user's eight survey answers and full-plan implementation approval that day.
   their normal height while allowing labels to grow with enlarged text; retain
   the day, date, today marker and Add action. Source: PR #27 follow-up, 2026-12-11.
 - Empty days have blank bodies, without an Add item button or placeholder text.
-  Keep creation available through the header's + menu. The week selector reserves
+  Keep creation available through the header's + control. It directly opens
+  New planned item, with Name focused, rather than an intermediate menu. The
+  week selector reserves
   fixed slots for both navigation arrows and centers the date between them;
   different date-range lengths must not move either arrow. Source: explicit
   PR #27 follow-up, 2026-12-11.
@@ -327,17 +329,35 @@ user's eight survey answers and full-plan implementation approval that day.
 - A standalone weekly row has no board icon and defaults to black text. Its
   text color can also be customized. Weekly text-color choice does not change
   the approved board/subject preset palette or unrelated board card styling.
-- Weekly Text color offers only the existing black/preset swatches and Default
-  color; do not offer custom RGB sliders or hexadecimal input. The Name field
-  always renders in black, independently of the selected/inherited row color.
-  Show the resolved default color as a swatch on Default color; omit the separate
-  Your planned item preview below the palette.
-  Label that choice "Default color (from board)" for board-backed items and
-  "Default color" for standalone items, including when a custom preset is active.
-  Keep that swatch unobscured in every state; indicate selection with the chip's
-  background and outline rather than a checkmark over the color sample.
-  Preserve existing saved colors until the user deliberately changes them.
-  Source: explicit PR #27 refinement, 2026-12-13.
+- New planned item and Edit planned item keep the shared rounded dialog and fixed
+  footer. Their fields follow Name, Description, Completed, Text color, Priority.
+  Completed uses the board task form's completion mark, size and left alignment.
+  Text color is an inline swatch palette matching Edit Board's swatch geometry,
+  spacing and preset order; do not open a separate color picker. Name remains
+  black regardless of the planned row color. Preserve legacy saved colors until
+  the user deliberately changes them; do not offer custom RGB or hex input.
+  Default color is always visible outside the palette: black for standalone
+  items and inherited board color for linked items. Preserve the 21 Edit Board
+  presets as a 3-by-7 grid at normal phone and desktop widths, using Edit Board's
+  328-pixel palette width; narrower windows may wrap. Do not add a separate black
+  preset. If a future palette includes black, place it last. The default swatch
+  must remain unobscured; use the chip's background and outline rather than a
+  checkmark over it to indicate selection. Label it "Default color (from board)"
+  for linked items and "Default color" for standalone items. Omit the separate
+  Your planned item preview. Source: Q02/Q04 clarifications, 2026-12-16,
+  preserving the label and contrast refinements from 2026-12-13.
+  New planned item adds a full-width Add existing task from board button above
+  Name, using the existing Plan task light-green surface and pressed feedback.
+  Standalone editing omits that button. Board-backed editing instead places a
+  full-width Edit board task button there, with an edit pencil and the board's
+  sidebar text/background colors. Show Description in all three forms.
+  Standalone Priority matches the board task form's three exclamation/label
+  cards. Board-backed forms label it Priority (from board) and show only the
+  selected priority as a noninteractive card in that same style, one third of
+  the row width and aligned left (Q03).
+  Source: explicit planned-item form refinement, 2026-12-16; replaces the separate
+  weekly color picker. Q02/Q04 supersede the initially requested conditional
+  default-color control.
 - Take Weeklo's lightweight, readable weekly-planning interaction as a reference
   while retaining microplanner's shared colors, components and form conventions.
   Do not treat Weeklo's other settings, rich text or visual effects as approved

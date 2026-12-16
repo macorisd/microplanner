@@ -259,8 +259,20 @@ plan retains the eight answered decisions and full-plan approval evidence.
   animates the return regardless of distance, directly revealing the current
   week rather than racing through intermediate weeks. Respect reduced motion.
   Source: 2026-12-13 refinement and correction.
-- Schedule existing tasks from each day's From board picker and through Plan
-  task in the full board task editor. Preserve unsaved task drafts.
+- Each day's + opens New planned item directly with Name focused. Its Add
+  existing task from board button opens the existing board/task selector. Editing
+  an existing standalone planned item has no such button. Selecting an existing
+  task schedules it directly for this day and closes the creation form, without
+  creating standalone content. Canceling either selector level retains the
+  creation draft and does not reopen the keyboard. Source: Q01, 2026-12-16.
+  Board-backed planned editing instead offers Edit board task above Name,
+  opening the full task editor while preserving its existing nested save/cancel
+  and individual-day completion
+  behavior. Description is editable in the planned form, sharing canonical board
+  content when linked, just like Name. Board-backed priority is informational;
+  change the real task's priority through Edit board task. Source: explicit
+  planned-item refinement and title correction, 2026-12-16.
+  Also keep Plan task in the full board task editor. Preserve unsaved task drafts.
   Add from board first shows boards in their saved order, then all tasks from the
   selected board. Keep task search visible at all times. Both this board selector
   and Add to board show board search only when the unfiltered board list requires

@@ -16,12 +16,14 @@ import '../../tasks/data/models/task.dart';
 import '../../tasks/presentation/widgets/editor_panel.dart';
 import '../../tasks/presentation/widgets/edit_task_dialog.dart';
 import '../../tasks/presentation/widgets/expanded_description.dart';
-import '../../tasks/presentation/widgets/form_dialog.dart';
-import '../../tasks/presentation/widgets/save_status.dart';
+import '../../tasks/presentation/widgets/category_editor.dart';
+import '../../tasks/presentation/widgets/task_completion.dart';
+import '../../tasks/presentation/widgets/task_priority_selector.dart';
+import '../../tasks/presentation/widgets/task_form_error_notice.dart';
 import '../../tasks/presentation/widgets/task_date_picker.dart';
-import '../../tasks/presentation/widgets/task_form_keyboard.dart';
 import '../data/weekly_actions.dart';
 import '../data/weekly_plan.dart';
+import 'weekly_source_picker.dart';
 
 export 'weekly_source_picker.dart' show WeeklyTaskPicker, chooseWeeklyBoard;
 
@@ -170,6 +172,19 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
     if (saved && mounted) closeForm();
   }
 
+  Future<void> _addExisting() async {
+    if (!_new || !_enabled) return;
+    final taskId = await pickOnce(
+      () => showMotionDialog<String>(
+        context: context,
+        builder: (_) => const WeeklyTaskPicker(),
+      ),
+    );
+    if (taskId == null || !mounted || !_enabled || !_actions.active) return;
+    final saved = await submitOnce(() => _actions.schedule(taskId, _date));
+    if (saved && mounted) closeForm();
+  }
+
   Future<void> _editTask() async {
     if (!_enabled || !_valid || _initial.taskId == null) return;
     final source = _original.tasks
@@ -182,7 +197,10 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
         context: context,
         builder: (_) => EditTaskDialog(
           task: source,
-          draft: source.copyWith(name: _edited.name),
+          draft: source.copyWith(
+            name: _edited.name,
+            description: _edited.description,
+          ),
           hasExternalChanges: _dirty,
           onSave: (updated) => _actions.saveTask(
             _original,
@@ -209,6 +227,13 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
       });
       return const SizedBox.shrink();
     }
+    final linked = _initial.taskId != null;
+    final source = _actions.data.tasks
+        .where((t) => t.id == _initial.taskId)
+        .firstOrNull;
+    final board = _actions.data.boards
+        .where((b) => b.id == source?.boardId)
+        .firstOrNull;
     final count = _original.weeklyPlacements
         .where((p) => p.itemId == _initial.id)
         .length;
@@ -216,73 +241,112 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
       _actions.data,
       _initial.copyWith(textColor: null),
     );
-    return PendingForm(
+    final effectiveColor = _color ?? defaultColor;
+    return TaskFormErrorNotice(
+      error: submissionError,
+      attempt: submissionAttempt,
       pending: actionBlocked,
-      child: Form(
-        key: _form,
-        child: EditorPanel(
-          dialog: true,
-          onSubmit: _save,
-          canSubmit: _canSave,
-          footer: FormActions(
-            key: _footer,
-            children: [
-              TextButton(
-                onPressed: actionBlocked ? null : closeForm,
-                style: TextButton.styleFrom(
-                  foregroundColor: Colors.red.shade700,
+      child: PendingForm(
+        pending: actionBlocked,
+        child: Form(
+          key: _form,
+          child: EditorPanel(
+            dialog: true,
+            onSubmit: _save,
+            canSubmit: _canSave,
+            compactFooter: true,
+            footer: FormActions(
+              key: _footer,
+              children: [
+                TextButton(
+                  onPressed: actionBlocked ? null : closeForm,
+                  style: TextButton.styleFrom(
+                    foregroundColor: Colors.red.shade700,
+                  ),
+                  child: const Text('Cancel'),
                 ),
-                child: const Text('Cancel'),
-              ),
-              FilledButton(
-                onPressed: _canSave ? _save : null,
-                child: Text(_new ? 'Create item' : 'Save changes'),
-              ),
-            ],
-          ),
-          child: Column(
-            key: _panel,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                _new ? 'New item' : 'Edit planned item',
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                DateFormat.yMMMMEEEEd().format(PlanDate.parse(_date)),
-                style: const TextStyle(color: AppColors.textSecondary),
-              ),
-              if (count > 1)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    'Content changes apply to all $count linked appearances. Each keeps its own completion, day and order.',
-                    style: const TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 12,
+                FilledButton(
+                  onPressed: _canSave ? _save : null,
+                  child: Text(_new ? 'Create item' : 'Save changes'),
+                ),
+              ],
+            ),
+            child: Column(
+              key: _panel,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _new ? 'New planned item' : 'Edit planned item',
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  DateFormat.yMMMMEEEEd().format(PlanDate.parse(_date)),
+                  style: const TextStyle(color: AppColors.textSecondary),
+                ),
+                if (count > 1)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text(
+                      'Content changes apply to all $count linked appearances. Each keeps its own completion, day and order.',
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12,
+                      ),
                     ),
                   ),
+                const SizedBox(height: 16),
+                if (_new) ...[
+                  TextButton.icon(
+                    onPressed: _enabled ? _addExisting : null,
+                    style: taskPlanningButtonStyle(),
+                    icon: const Icon(Icons.playlist_add_rounded),
+                    label: const Text(
+                      'Add existing task from board',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                ] else if (linked) ...[
+                  TextButton.icon(
+                    onPressed: _enabled && _valid && board != null
+                        ? _editTask
+                        : null,
+                    style: TextButton.styleFrom(
+                      foregroundColor: Color(board?.color ?? defaultColor),
+                      backgroundColor: boardRowBackground(
+                        Color(board?.color ?? defaultColor),
+                      ),
+                      minimumSize: const Size(0, 48),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text('Edit board task'),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                LimitedTextField(
+                  controller: _name,
+                  limit: WorkspaceLimits.name,
+                  validator: WorkspaceLimits.nameError,
+                  autofocus: _new,
+                  enabled: _enabled,
+                  validateOnBlur: true,
+                  errorInLabel: true,
+                  decoration: const InputDecoration(labelText: 'Name'),
+                  style: const TextStyle(color: Colors.black),
                 ),
-              const SizedBox(height: 16),
-              LimitedTextField(
-                controller: _name,
-                limit: WorkspaceLimits.name,
-                validator: WorkspaceLimits.nameError,
-                autofocus: _new,
-                enabled: _enabled,
-                validateOnBlur: true,
-                decoration: const InputDecoration(labelText: 'Name'),
-                style: const TextStyle(color: Colors.black),
-              ),
-              if (_initial.taskId == null) ...[
+                const SizedBox(height: 8),
                 LimitedTextField(
                   controller: _description,
                   limit: WorkspaceLimits.description,
                   validator: WorkspaceLimits.descriptionError,
                   enabled: _enabled,
-                  maxLines: 3,
+                  errorInLabel: true,
+                  maxLines: 2,
                   minLines: 2,
                   focusNode: _descriptionFocus,
                   decoration: InputDecoration(
@@ -306,209 +370,96 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
                     ),
                   ),
                 ),
+                const SizedBox(height: 8),
+                TaskFormCompletion(
+                  completed: _completed,
+                  enabled: _enabled,
+                  onChanged: !_enabled
+                      ? null
+                      : (value) {
+                          FocusManager.instance.primaryFocus?.unfocus();
+                          setState(() => _completed = value);
+                        },
+                ),
+                const SizedBox(height: 8),
                 Text(
-                  'Priority',
-                  style: Theme.of(context).textTheme.labelMedium,
+                  'Text color',
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (var index = 0; index < 3; index++)
-                      ChoiceChip(
-                        label: Text(TaskPriority.values[index].label),
-                        selected: _priority == index,
-                        onSelected: !_enabled
-                            ? null
-                            : (_) {
-                                FocusManager.instance.primaryFocus?.unfocus();
-                                setState(() => _priority = index);
-                              },
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-              ],
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(
-                  Icons.text_fields_rounded,
-                  color: Color(_color ?? defaultColor),
-                ),
-                title: const Text('Text color'),
-                subtitle: Text(
-                  _color == null
-                      ? 'Default'
-                      : '#${_color!.toRadixString(16).substring(2).toUpperCase()}',
-                ),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                enabled: _enabled,
-                onTap: () async {
-                  final choice = await pickOnce(
-                    () => showMotionDialog<({int? color})>(
-                      context: context,
-                      builder: (_) => WeeklyColorPicker(
-                        color: _color,
-                        defaultColor: defaultColor,
-                        fromBoard: _initial.taskId != null,
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: ChoiceChip(
+                    key: const ValueKey('weekly-default-color'),
+                    showCheckmark: false,
+                    backgroundColor: AppColors.surface,
+                    selectedColor: AppColors.primaryLight,
+                    labelStyle: const TextStyle(color: AppColors.textPrimary),
+                    side: BorderSide(
+                      color: _color == null
+                          ? AppColors.primary
+                          : AppColors.divider,
+                    ),
+                    avatar: Container(
+                      key: const ValueKey('weekly-default-color-swatch'),
+                      width: 18,
+                      height: 18,
+                      decoration: BoxDecoration(
+                        color: Color(defaultColor),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppColors.divider),
                       ),
                     ),
-                  );
-                  if (choice != null && mounted) {
-                    setState(() => _color = choice.color);
-                  }
-                },
-              ),
-              SwitchListTile.adaptive(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Completed'),
-                value: _completed,
-                onChanged: !_enabled
-                    ? null
-                    : (value) {
-                        FocusManager.instance.primaryFocus?.unfocus();
-                        setState(() => _completed = value);
-                      },
-              ),
-              if (_initial.taskId != null)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: const Icon(Icons.edit_outlined),
-                  title: const Text('Edit task'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  enabled: _enabled && _valid,
-                  onTap: _editTask,
+                    label: Text(
+                      linked ? 'Default color (from board)' : 'Default color',
+                    ),
+                    selected: _color == null,
+                    onSelected: !_enabled
+                        ? null
+                        : (_) {
+                            FocusManager.instance.primaryFocus?.unfocus();
+                            setState(() => _color = null);
+                          },
+                  ),
                 ),
-              SaveStatus(error: submissionError),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class WeeklyColorPicker extends StatefulWidget {
-  const WeeklyColorPicker({
-    super.key,
-    required this.color,
-    required this.defaultColor,
-    this.fromBoard = false,
-  });
-  final int? color;
-  final int defaultColor;
-  final bool fromBoard;
-  @override
-  State<WeeklyColorPicker> createState() => _WeeklyColorPickerState();
-}
-
-class _WeeklyColorPickerState extends State<WeeklyColorPicker> {
-  late int? _color = widget.color;
-  void _select(int? color) {
-    setState(() => _color = color);
-  }
-
-  @override
-  Widget build(BuildContext context) => TaskFormKeyboard(
-    canSubmit: true,
-    onSubmit: () => Navigator.pop(context, (color: _color)),
-    child: FormDialog(
-      title: const Text('Text color'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: ChoiceChip(
-              showCheckmark: false,
-              backgroundColor: AppColors.surface,
-              selectedColor: AppColors.primaryLight,
-              labelStyle: const TextStyle(color: AppColors.textPrimary),
-              side: BorderSide(
-                color: _color == null ? AppColors.primary : AppColors.divider,
-              ),
-              avatar: Container(
-                key: const ValueKey('weekly-default-color-swatch'),
-                width: 18,
-                height: 18,
-                decoration: BoxDecoration(
-                  color: Color(widget.defaultColor),
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.divider),
-                ),
-              ),
-              label: Text(
-                widget.fromBoard
-                    ? 'Default color (from board)'
-                    : 'Default color',
-              ),
-              selected: _color == null,
-              onSelected: (_) => _select(null),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final color in [0xff000000, ...boardColors])
-                Tooltip(
-                  message:
-                      '#${color.toRadixString(16).substring(2).toUpperCase()}',
-                  child: Semantics(
-                    button: true,
-                    selected: _color == color,
-                    label: 'Color ${color.toRadixString(16).substring(2)}',
-                    child: InkWell(
-                      onTap: () => _select(color),
-                      customBorder: const CircleBorder(),
-                      child: SizedBox(
-                        width: 48,
-                        height: 48,
-                        child: Center(
-                          child: Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: Color(color),
-                              shape: BoxShape.circle,
-                              border: Border.all(color: AppColors.divider),
-                            ),
-                            child: _color == color
-                                ? Icon(
-                                    Icons.check_rounded,
-                                    size: 22,
-                                    color:
-                                        ThemeData.estimateBrightnessForColor(
-                                              Color(color),
-                                            ) ==
-                                            Brightness.dark
-                                        ? Colors.white
-                                        : Colors.black,
-                                  )
-                                : null,
-                          ),
+                const SizedBox(height: 8),
+                IgnorePointer(
+                  ignoring: !_enabled,
+                  child: ExcludeFocus(
+                    excluding: !_enabled,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 328),
+                        child: ColorChoices(
+                          color: effectiveColor,
+                          onChanged: (value) {
+                            if (!_enabled) return;
+                            FocusManager.instance.primaryFocus?.unfocus();
+                            setState(() => _color = value);
+                          },
                         ),
                       ),
                     ),
                   ),
                 ),
-            ],
+                const SizedBox(height: 16),
+                TaskPrioritySelector(
+                  label: linked ? 'Priority (from board)' : 'Priority',
+                  value:
+                      TaskPriority.values[linked
+                          ? (source?.priorityIndex ?? _initial.priorityIndex)
+                          : _priority],
+                  readOnly: linked,
+                  onChanged: linked || !_enabled
+                      ? null
+                      : (value) => setState(() => _priority = value.index),
+                ),
+              ],
+            ),
           ),
-        ],
+        ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          style: TextButton.styleFrom(foregroundColor: Colors.red.shade700),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(context, (color: _color)),
-          child: const Text('Apply'),
-        ),
-      ],
-    ),
-  );
+    );
+  }
 }
