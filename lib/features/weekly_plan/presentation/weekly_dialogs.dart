@@ -61,7 +61,7 @@ Future<void> planTaskFromEditor(BuildContext context, Task draft) async {
       SnackBar(
         content: Text(
           accepted
-              ? 'Planned for ${DateFormat.yMMMd().format(date)}. Your task draft stays open.'
+              ? 'Planned for ${DateFormat.yMMMd().format(date)}.'
               : 'Could not schedule this task. Your draft has been kept.',
         ),
       ),

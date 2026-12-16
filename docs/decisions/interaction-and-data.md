@@ -261,6 +261,8 @@ plan retains the eight answered decisions and full-plan approval evidence.
   Source: 2026-12-13 refinement and correction.
 - Schedule existing tasks from each day's From board picker and through Plan
   task in the full board task editor. Preserve unsaved task drafts.
+  The success notice confirms only the planned date; omit "Your task draft stays
+  open." Source: explicit PR #31 refinement, 2026-12-15.
 - Clicking a planned board item opens a lightweight editor for name, color and
   completion. The four drag drop zones are Mark as completed / Mark as incomplete,
   Delete, Copy, Add to board / Unlink from board, in that order. Completion changes only
