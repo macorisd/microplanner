@@ -348,8 +348,7 @@ class _EditTaskDialogState extends State<EditTaskDialog>
                                     ? null
                                     : (value) =>
                                           setState(() => _completed = value),
-                                onPlanTask:
-                                    widget.onPlanTask == null || _isLoading
+                                onPlanTask: widget.onPlanTask == null
                                     ? null
                                     : () => pickOnce(
                                         () => widget.onPlanTask!(

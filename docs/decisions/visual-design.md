@@ -86,6 +86,10 @@ user refinements (initial consolidation 2026-11-02; audited against
   pressed. Use the existing primary-container colors with readable text/icon
   contrast and preserve its row alignment and touch target. Source: explicit
   follow-up on PR #28, 2026-12-14.
+  Keep Plan task in the form throughout dismissal, including Cancel, the close
+  control and the outside barrier. Disabling interactions must not remove it or
+  give it a separate exit transition; it leaves with the rest of the form.
+  Source: explicit Edit Task dismissal correction, 2026-12-16.
 - Form action standardization, user decision 2026-11-06, applies on Windows and
   Android and to future forms. Creation forms use "Cancel" and "Create X";
   editing forms use "Cancel" and "Save changes"; deletion confirmations use
