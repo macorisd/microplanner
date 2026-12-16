@@ -216,6 +216,16 @@ Source: explicit user requirements on 2026-12-11, captured in the
 [0.14.0 plan](../plans/plan-20261211T154622028Z-version0.14.0.md), refined by the
 user's eight survey answers and full-plan implementation approval that day.
 
+- Add from board and Add to board share the rounded board-list presentation,
+  preserving board icons, colors and saved order. Add from board then shows the
+  selected board above its tasks, with a back control, deadline and priority
+  metadata, and the existing planned dates. Keep search and Cancel outside the
+  scrolling list; grow short lists naturally instead of reserving an empty band
+  above Cancel. Task search is always visible; board search depends on actual
+  unfiltered list overflow, including viewport and text-size changes. A header
+  may scroll when space is severely constrained, preserving search and Cancel.
+  Source: explicit picker refinement and confirmed ordering, 2026-12-16.
+
 - Android shows days in a two-column portrait grid. Wide Windows uses seven
   day columns and adapts to a grid when narrow. Both support expanding a day.
 - Every day header uses the same fixed gray surface, including today. Do not

@@ -261,6 +261,18 @@ plan retains the eight answered decisions and full-plan approval evidence.
   Source: 2026-12-13 refinement and correction.
 - Schedule existing tasks from each day's From board picker and through Plan
   task in the full board task editor. Preserve unsaved task drafts.
+  Add from board first shows boards in their saved order, then all tasks from the
+  selected board. Keep task search visible at all times. Both this board selector
+  and Add to board show board search only when the unfiltered board list requires
+  scrolling in the available viewport; filtering must not remove an active search.
+  Back from tasks returns to boards; Cancel dismisses the picker without scheduling.
+  Sort tasks by incomplete before completed, then deadline, descending priority,
+  then oldest creation. Incomplete deadlines are ascending, including overdue ones.
+  Completed deadlines dated today or later come first in ascending order; past
+  completed deadlines follow in descending order. Classify today by the local
+  calendar date, including deadlines earlier today, and order today's deadlines by
+  time. Use priority and creation only when the full deadline is equal. Source:
+  explicit PR #31 refinement and survey answers, 2026-12-16.
   The success notice confirms only the planned date; omit "Your task draft stays
   open." Source: explicit PR #31 refinement, 2026-12-15.
 - Clicking a planned board item opens a lightweight editor for name, color and
