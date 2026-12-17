@@ -203,6 +203,7 @@ class _SettingsPageState extends State<SettingsPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => FormDialog(
+        icon: Icons.delete_outline_rounded,
         title: const Text('Delete default list?'),
         content: Text(
           'Delete "${list.name}"? Boards that used this list will keep their own types.',

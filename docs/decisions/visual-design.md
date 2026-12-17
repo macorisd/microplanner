@@ -33,6 +33,13 @@ user refinements (initial consolidation 2026-11-02; audited against
   Source: explicit user correction and screenshot, 2026-12-13.
 - New settings, account views and controls must follow the same visual language
   as the existing task forms/sidebar. A new feature is not a separate redesign.
+- Treat repeated visual structures across microplanner as shared design contracts,
+  including components beyond forms. Before adding or changing one, compare its
+  accepted equivalents and reuse the same components, geometry, typography,
+  spacing and interaction states. Keep these product-specific rules here, never
+  in the generic development skill. Propose a broader reusable rule when repeated
+  local preferences clearly suggest one and the user has not already confirmed
+  that scope. Source: explicit consistency and scope clarification, 2026-12-17.
 - Cancel actions are red consistently. Destructive actions and confirmations must
   remain distinguishable; subdued controls must still be readable.
 - Use Subject's rounded downward chevron for selectors throughout the app;
@@ -41,6 +48,36 @@ user refinements (initial consolidation 2026-11-02; audited against
   Source: user refinement, 2026-11-04.
 
 ## Forms and cards
+
+- Every form uses the task form's leading icon treatment beside its title: a
+  coherent action/entity icon in the shared 40-pixel pale rounded container,
+  with the same title alignment and spacing. Reuse existing headings rather
+  than creating a different header for planned items, named editors, selectors
+  or confirmations. Nested views retain their functional Back control instead
+  of adding a competing leading badge. Preserve footer margins and phone fit.
+  Source: explicit all-form icon consistency decision, 2026-12-17.
+- Field validation consistently replaces the field's label with its red warning,
+  as in Name in New planned item. Restore the ordinary label when corrected;
+  preserve the original accessible field name, the complete error and stable
+  input geometry. Do not reserve or display a separate warning row beneath
+  names, descriptions, manual dates/times or reminder values. Long messages
+  remain available through the field tooltip and accessibility without pushing
+  adjacent controls or obscuring them. Use explicit ordinary gaps after removing
+  old supporting-message space, and keep adjacent icons aligned to the input.
+  General save/connection errors are separate from field validation and retain
+  their existing recoverable notices. Source: explicit global validation
+  consistency decision, 2026-12-17; supersedes below-field validation rows.
+
+Shared implementation references for repeated form structures:
+
+| Structure | Reuse / accepted reference |
+| --- | --- |
+| White action strip and action geometry | [FormFooter / FormActions](../../lib/core/widgets/form_actions.dart), as used by New Task. |
+| Leading title icon and header | [FormIcon / FormHeading](../../lib/core/widgets/form_heading.dart), used by task, named and planned-item editors. |
+| Section headings | [FormSectionTitle](../../lib/core/widgets/form_section_title.dart), matching Text color. |
+| Rounded frame, scrolling body, fixed footer | [EditorPanel](../../lib/features/tasks/presentation/widgets/editor_panel.dart), with full content/footer measurement keys for nested views. |
+| Expanded Description | [expandDescription](../../lib/features/tasks/presentation/widgets/expanded_description.dart), using the complete source geometry. |
+| Completion and priority controls | [TaskFormCompletion](../../lib/features/tasks/presentation/widgets/task_completion.dart) and [TaskPrioritySelector](../../lib/features/tasks/presentation/widgets/task_priority_selector.dart). |
 
 - Task-form space improvements must preserve the existing rounded dialog frame,
   field shapes, typography, palette, icons and control states. The user rejected
@@ -74,7 +111,8 @@ user refinements (initial consolidation 2026-11-02; audited against
   above the form, with full messages and the appropriate retry, refresh or
   review action while preserving the draft. Remove the task-form footer's
   reserved message area. Date, time and custom-reminder errors remain inside
-  their own selectors. This replaces the earlier shared footer-error design;
+  their own selectors, now using the same red-label convention. This replaces
+  the earlier shared footer-error design;
   the user approved this proposal on 2026-12-14. Use consistent 8-pixel
   gaps between input surfaces and neighboring rows, including Name/Description
   and both sides of the Completed row. The form's completion mark is 28 pixels
@@ -100,9 +138,13 @@ user refinements (initial consolidation 2026-11-02; audited against
 - These forms always have a white footer outside the scrolling content, including
   short forms and small screens. Windows uses balanced footer padding of 12
   (8 in compact windows); Android uses 16 consistently, matching Edit Board.
-  Increase footer height when needed. Measure the visible button
-  surface: the bottom gap below the rightmost proceed button must equal its right
-  gap to the dialog edge, not merely the padding of an invisible touch box.
+  The top, bottom and right margins around the action surfaces must be equal;
+  keep actions right-aligned. Do not reduce only the top padding for compact
+  content, planned items, copy/board selectors, or date/time pickers. Increase
+  footer and dialog height when needed. Measure the complete visible action strip
+  and button surfaces, not merely padding inside an invisible touch box.
+  Do not add a trailing body spacer that duplicates the footer's top margin;
+  required validation content remains part of its field rather than extra padding.
   Keep actions visible above the keyboard. Cancel's
   pressed/hover/focus surface must match the proceed button's rounded shape,
   height and vertical alignment; without a proceed action, use a standard-sized
@@ -112,7 +154,22 @@ user refinements (initial consolidation 2026-11-02; audited against
   controls retain at least a 48-pixel target. Apply coherent spacing across the
   app and prioritize balanced, aligned layouts over preserving an old footer
   height. Source: user explicitly replaced capsules and required equal visible
-  bottom/right margins on 2026-11-06.
+  bottom/right margins on 2026-11-06; explicitly required top/bottom/right equality
+  in every form on 2026-12-17, using New Task as the visual reference.
+- Form section/field-group headings use the same dark, bold title style as
+  Text color: the shared title-medium typography, primary text color and weight
+  600. Apply it consistently to Priority, Color, Board color/icon, Icon, Subjects,
+  Task types, and the Deadline/Time selector headings. Preserve the separate
+  hierarchy for dialog titles, input floating labels, values, help and errors.
+  Keep the shared 8-pixel gaps between ordinary field surfaces and avoid local
+  spacer exceptions. Source: explicit all-form title/spacing audit, 2026-12-17.
+- Applying these conventions must not introduce scrolling on the Redmi where
+  the form previously fit with the keyboard closed. Let the rounded dialog grow
+  within the available safe area before accepting a new scroll requirement;
+  preserve readable text, controls, footer and content. Smaller screens, enlarged
+  text, keyboard and intrinsically long content may still scroll. Verify the
+  whole component and its variants whenever an element is added or changed.
+  Source: explicit consistency/fit requirement, 2026-12-17.
 - Use each platform's shared footer margins in every form and picker. Android's
   Edit Board is the approved reference; remove the Edit Task-only exception and
   inconsistent picker margins. Source: user consistency correction, 2026-11-06.
@@ -164,16 +221,16 @@ user refinements (initial consolidation 2026-11-02; audited against
   On Android, the invisible target may remain larger to preserve the required
   touch area. Source: user screenshot refinement, 2026-11-09.
 - Validation and save-error messages must not change form/dialog height or move
-  its controls. Reserve stable message space in shared fields and status areas;
-  preserve complete messages through scrolling and accessibility on narrow screens.
+  its controls. Field validation uses stable floating labels; separate general
+  status areas preserve complete messages through scrolling and accessibility.
   Source: user correction, 2026-11-04.
-- Board forms keep compact vertical spacing: no extra gap after the name's
-  reserved message row, no divider between Subjects and Task types, and a compact
-  stable save-error slot in Edit Board's scrolling content. New Board shares its
-  fixed name message row with save failures instead of reserving a second status area.
+- Board forms keep compact vertical spacing: use the ordinary field gap after
+  Name, no divider between Subjects and Task types, and a compact stable general
+  save-error slot in Edit Board's scrolling content. New Board keeps save failures
+  accessible without reserving a second status area.
   Source: user spacing review, 2026-11-04.
-- Align adjacent icons and punctuation with the text input's filled surface,
-  excluding its reserved validation area. Date/time mode switches, Cancel and
+- Align adjacent icons and punctuation with the text input's filled surface.
+  Date/time mode switches, Cancel and
   Apply share a vertically centered footer row aligned to the right edge; wrap
   only when space requires it.
   Source: user screenshot review, 2026-11-04.
@@ -181,12 +238,17 @@ user refinements (initial consolidation 2026-11-02; audited against
   scrolling content, visible at every scroll position and above the keyboard.
   Center the buttons vertically with the balanced shared footer padding; keep the
   stable save-error row in the scrolling content and reveal it when an error occurs.
-  Subject forms omit extra spacing after Name's reserved validation row before
-  Color. Source: user refinement, 2026-11-05.
+  Subject forms use the ordinary 8-pixel gap between Name and Color, without
+  a reserved validation row. Source: user refinements, 2026-11-05/2026-12-17.
 - Expanded description is a dialog with the **same size and shape** as its task
   form, a back button, the noneditable task title and description field. Keep
   unsaved content. Its expand control is compact, uses matching colors and aligns
   with adjacent fields such as Subject; it is not an oversized separate action.
+  This also applies to New planned item and both Edit planned item variants.
+  Measure the complete source frame, including body padding and fixed footer;
+  preserve its normal size after hiding the keyboard and clamp both views to
+  the same available safe area. Source: explicit planned-item correction,
+  2026-12-17.
 - Description scrollbars must remain clear of the entered text and its selection,
   including in the expanded editor; reserve space instead of painting the thumb
   over text. Source: [PR #14](https://github.com/macorisd/microplanner/pull/14).
@@ -239,7 +301,9 @@ user's eight survey answers and full-plan implementation approval that day.
   their normal height while allowing labels to grow with enlarged text; retain
   the day, date, today marker and Add action. Source: PR #27 follow-up, 2026-12-11.
 - Empty days have blank bodies, without an Add item button or placeholder text.
-  Keep creation available through the header's + menu. The week selector reserves
+  Keep creation available through the header's + control. It directly opens
+  New planned item, with Name focused, rather than an intermediate menu. The
+  week selector reserves
   fixed slots for both navigation arrows and centers the date between them;
   different date-range lengths must not move either arrow. Source: explicit
   PR #27 follow-up, 2026-12-11.
@@ -327,17 +391,43 @@ user's eight survey answers and full-plan implementation approval that day.
 - A standalone weekly row has no board icon and defaults to black text. Its
   text color can also be customized. Weekly text-color choice does not change
   the approved board/subject preset palette or unrelated board card styling.
-- Weekly Text color offers only the existing black/preset swatches and Default
-  color; do not offer custom RGB sliders or hexadecimal input. The Name field
-  always renders in black, independently of the selected/inherited row color.
-  Show the resolved default color as a swatch on Default color; omit the separate
-  Your planned item preview below the palette.
-  Label that choice "Default color (from board)" for board-backed items and
-  "Default color" for standalone items, including when a custom preset is active.
-  Keep that swatch unobscured in every state; indicate selection with the chip's
-  background and outline rather than a checkmark over the color sample.
-  Preserve existing saved colors until the user deliberately changes them.
-  Source: explicit PR #27 refinement, 2026-12-13.
+- New planned item and Edit planned item keep the shared rounded dialog and fixed
+  footer. Their fields follow Name, Description, Completed, Text color, Priority.
+  Completed uses the board task form's completion mark, size and left alignment.
+  Text color is an inline swatch palette matching Edit Board's swatch geometry,
+  spacing and preset order; do not open a separate color picker. Name remains
+  black regardless of the planned row color. Preserve legacy saved colors until
+  the user deliberately changes them; do not offer custom RGB or hex input.
+  Default color is always visible outside the palette: black for standalone
+  items and inherited board color for linked items. Keep a 3-by-7 grid at normal
+  phone and desktop widths, using Edit Board's 328-pixel palette width; narrower
+  windows may wrap. Standalone forms keep the
+  21 presets, with black available as Default color. For board-backed items,
+  exclude the board's default color from the grid and append black last, keeping
+  21 choices for a preset-colored board. Preserve the remaining presets if a
+  legacy board color is outside the palette. The default swatch
+  must remain unobscured; use the chip's background and outline rather than a
+  checkmark over it to indicate selection. Label it "Default color (from board)"
+  for linked items and "Default color" for standalone items. Omit the separate
+  Your planned item preview. Source: Q02/Q04 clarifications, 2026-12-16,
+  preserving the label and contrast refinements from 2026-12-13.
+  New planned item adds a full-width Add existing task from board button above
+  Name, using the existing Plan task light-green surface and pressed feedback.
+  Leave 12 pixels between this button and Name. The shared symmetric footer and
+  ordinary content spacing replace the earlier creation-only footer gap.
+  Source: installed-review refinements, 2026-12-16/17.
+  Standalone editing omits that button. Board-backed editing instead places a
+  full-width Edit board task button there, with an edit pencil and the board's
+  sidebar text/background colors and the same 12-pixel gap above Name. Show
+  Description in all three forms. Source: explicit follow-up, 2026-12-17.
+  Priority matches the board task form's three selectable exclamation/label
+  cards in every planned-item form, including linked items, and is labeled
+  Priority. This replaces Q03's informational single-card layout following the
+  user's explicit reversal during installed review, 2026-12-16.
+  Source: explicit planned-item form refinement, 2026-12-16; replaces the separate
+  weekly color picker. Q02/Q04 supersede the initially requested conditional
+  default-color control; the subsequent installed-review correction replaces the
+  board default's duplicate grid swatch with black.
 - Take Weeklo's lightweight, readable weekly-planning interaction as a reference
   while retaining microplanner's shared colors, components and form conventions.
   Do not treat Weeklo's other settings, rich text or visual effects as approved
@@ -455,7 +545,7 @@ button with its colored border and pastel fill inside; only that inner button
 opens the icon picker. The gray container is passive. Keep both headings aligned, including wrapped labels. Narrow
 Windows layouts stack the sections and retain the centered gray selector.
 Source: user refinement, 2026-11-05. Task type forms place Icon left and Name right on Windows and
-Android, aligned with the input surface rather than its validation row. On
+Android, aligned with the input surface. On
 Android the icon button is square, with both sides matching the Name surface's
 full height, including enlarged text. Stack
 only when the available width cannot fit both controls. This supersedes Android's

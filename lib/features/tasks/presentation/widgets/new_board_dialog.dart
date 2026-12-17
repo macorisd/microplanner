@@ -75,6 +75,7 @@ class _NewBoardDialogState extends State<NewBoardDialog>
       canSubmit: !_saving && _nameError(_controller.text) == null,
       onSubmit: _save,
       child: FormDialog(
+        icon: Icons.dashboard_outlined,
         title: Text(widget.creating ? 'New Board' : 'Edit Board'),
         content: LimitedTextField(
           limit: WorkspaceLimits.boardName,

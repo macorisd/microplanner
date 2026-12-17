@@ -96,6 +96,10 @@ void main() {
               platform == TargetPlatform.windows ? (width >= 600 ? 12 : 8) : 16,
             );
             final cancelRect = tester.getRect(cancelSurface);
+            final top = cancelRect.top < actionRect.top
+                ? cancelRect.top
+                : actionRect.top;
+            expect(top - before.top, before.right - actionRect.right);
             if (cancelRect.top == actionRect.top) {
               expect(actionRect.left - cancelRect.right, 8);
             }

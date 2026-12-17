@@ -37,6 +37,9 @@ class _ActionConfirmationDialogState extends State<ActionConfirmationDialog>
   Widget build(BuildContext context) => PendingForm(
     pending: actionBlocked,
     child: FormDialog(
+      icon: widget.destructive
+          ? Icons.delete_outline_rounded
+          : Icons.info_outline_rounded,
       title: Text(widget.title),
       content: Column(
         mainAxisSize: MainAxisSize.min,

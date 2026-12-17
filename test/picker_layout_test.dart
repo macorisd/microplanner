@@ -84,10 +84,7 @@ void main() {
             if (!time) {
               final calendar = tester.getRect(find.byType(CalendarDatePicker));
               final actions = tester.getRect(find.byType(PickerActions));
-              expect(
-                actions.top - calendar.bottom,
-                platform == TargetPlatform.windows ? inset : 0,
-              );
+              expect(actions.top - calendar.bottom, inset);
             }
             final footerRight =
                 tester
@@ -144,7 +141,7 @@ void main() {
               firstActionTop - inputBottom,
               inInclusiveRange(0, 48),
               reason:
-                  'Manual input must not leave a large empty band before actions.',
+                  'Inline validation must not leave a supporting-message gap before the fixed actions.',
             );
             if (width == 320) {
               // The test font has unusually wide glyphs: wrapping is permitted
@@ -227,7 +224,7 @@ void main() {
           isNotNull,
         );
         await tester.enterText(field, '31022026');
-        await tester.pump();
+        await tester.pumpAndSettle();
         expect(find.text('Enter a valid date.'), findsOneWidget);
         expect(
           tester
@@ -236,7 +233,7 @@ void main() {
           isNull,
         );
         await tester.enterText(field, '3102202');
-        await tester.pump();
+        await tester.pumpAndSettle();
         expect(find.text('Enter a valid date.'), findsNothing);
       },
     );

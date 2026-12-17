@@ -1,4 +1,5 @@
 import '../../../../core/widgets/form_actions.dart';
+import '../../../../core/widgets/form_section_title.dart';
 import 'form_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
@@ -49,6 +50,7 @@ Future<String?> chooseBoardIcon(BuildContext context, String selected) async {
   final result = await showMotionDialog<String>(
     context: context,
     builder: (context) => FormDialog(
+      icon: Icons.interests_outlined,
       title: const Text('Choose an icon'),
       content: Align(
         alignment: Alignment.center,
@@ -100,7 +102,6 @@ class IconChoice extends StatelessWidget {
     required this.icon,
     required this.color,
     required this.onPressed,
-    this.labelStyle,
     this.showLabel = true,
     this.filledPanel = false,
   });
@@ -109,7 +110,6 @@ class IconChoice extends StatelessWidget {
   final IconData icon;
   final Color color;
   final VoidCallback? onPressed;
-  final TextStyle? labelStyle;
   final bool showLabel;
   final bool filledPanel;
 
@@ -147,7 +147,7 @@ class IconChoice extends StatelessWidget {
           ? CrossAxisAlignment.stretch
           : CrossAxisAlignment.start,
       children: [
-        Text(label, style: labelStyle),
+        FormSectionTitle(label),
         const SizedBox(height: AppTheme.spacingSmall),
         selector,
       ],
@@ -156,21 +156,27 @@ class IconChoice extends StatelessWidget {
 }
 
 class ColorChoices extends StatelessWidget {
-  const ColorChoices({super.key, required this.color, required this.onChanged});
+  const ColorChoices({
+    super.key,
+    required this.color,
+    required this.onChanged,
+    this.palette,
+  });
   final int color;
   final ValueChanged<int> onChanged;
+  final List<int>? palette;
   @override
   Widget build(BuildContext context) => Wrap(
     spacing: 8,
     runSpacing: 8,
     children: [
-      for (final value in boardColors)
+      for (final (index, value) in (palette ?? boardColors).indexed)
         Tooltip(
-          message: 'Color ${boardColors.indexOf(value) + 1}',
+          message: value == 0xff000000 ? 'Black' : 'Color ${index + 1}',
           child: Semantics(
             button: true,
             selected: value == color,
-            label: 'Color ${boardColors.indexOf(value) + 1}',
+            label: value == 0xff000000 ? 'Black' : 'Color ${index + 1}',
             child: InkWell(
               onTap: () => onChanged(value),
               borderRadius: BorderRadius.circular(24),
@@ -355,22 +361,15 @@ class _CategoryDialogState extends State<_CategoryDialog> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Icon'),
+                    const FormSectionTitle('Icon'),
                     const SizedBox(height: AppTheme.spacingSmall),
                     IntrinsicHeight(
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Padding(
-                            padding: EdgeInsets.only(
-                              bottom: LimitedTextField.supportingHeightOf(
-                                context,
-                              ),
-                            ),
-                            child: AspectRatio(
-                              aspectRatio: 1,
-                              child: _iconChoice(showLabel: false),
-                            ),
+                          AspectRatio(
+                            aspectRatio: 1,
+                            child: _iconChoice(showLabel: false),
                           ),
                           const SizedBox(width: AppTheme.spacingMedium),
                           Expanded(child: _nameField()),
@@ -386,12 +385,7 @@ class _CategoryDialogState extends State<_CategoryDialog> {
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Padding(
-                      padding: EdgeInsets.only(
-                        bottom: LimitedTextField.supportingHeightOf(context),
-                      ),
-                      child: _iconChoice(),
-                    ),
+                    _iconChoice(),
                     const SizedBox(width: 16),
                     Expanded(child: _nameField()),
                   ],
@@ -399,13 +393,18 @@ class _CategoryDialogState extends State<_CategoryDialog> {
               }
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [_nameField(), _iconChoice()],
+                children: [
+                  _nameField(),
+                  const SizedBox(height: 8),
+                  _iconChoice(),
+                ],
               );
             },
           )
         else ...[
           _nameField(),
-          const Text('Color'),
+          const SizedBox(height: 8),
+          const FormSectionTitle('Color'),
           const SizedBox(height: AppTheme.spacingSmall),
           ColorChoices(
             color: _color,
@@ -439,6 +438,7 @@ class EditableCategoryList extends StatelessWidget {
       await showDialog<void>(
         context: context,
         builder: (context) => FormDialog(
+          icon: Icons.info_outline_rounded,
           title: Text('Cannot add $label'),
           content: Text(
             '${isTemplate ? 'A list' : 'A board'} can have up to 25 ${useIcon ? 'task types' : 'subjects'}.',
@@ -468,9 +468,7 @@ class EditableCategoryList extends StatelessWidget {
     children: [
       Row(
         children: [
-          Expanded(
-            child: Text(title, style: Theme.of(context).textTheme.titleMedium),
-          ),
+          Expanded(child: FormSectionTitle(title)),
           IconButton(
             tooltip: 'Add $label',
             onPressed: () => _add(context),

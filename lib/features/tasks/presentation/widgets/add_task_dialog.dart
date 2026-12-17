@@ -1,8 +1,10 @@
+import '../../../../core/widgets/form_heading.dart';
+import 'task_priority_selector.dart';
 import '../../../../core/widgets/form_actions.dart';
+import '../../../../core/widgets/form_section_title.dart';
 import 'task_time_picker.dart';
 import 'expanded_description.dart';
 import 'task_form_keyboard.dart';
-import '../../../../core/theme/app_motion.dart';
 import 'package:flutter/material.dart';
 import '../../../../core/widgets/disclosure_icon.dart';
 import 'package:intl/intl.dart';
@@ -230,7 +232,7 @@ class _AddTaskDialogState extends State<AddTaskDialog>
                           compact ? 16 : 24,
                           compact ? 16 : 24,
                           compact ? 16 : 24,
-                          8,
+                          0,
                         ),
                         child: Form(
                           key: _formKey,
@@ -241,18 +243,7 @@ class _AddTaskDialogState extends State<AddTaskDialog>
                               // Header
                               Row(
                                 children: [
-                                  Container(
-                                    width: 40,
-                                    height: 40,
-                                    decoration: BoxDecoration(
-                                      color: AppColors.primaryLight,
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: const Icon(
-                                      Icons.add_task_rounded,
-                                      color: AppColors.primary,
-                                    ),
-                                  ),
+                                  const FormIcon(Icons.add_task_rounded),
                                   const SizedBox(width: AppTheme.spacingMedium),
                                   Expanded(
                                     child: Text(
@@ -279,7 +270,6 @@ class _AddTaskDialogState extends State<AddTaskDialog>
                               LimitedTextField(
                                 controller: _nameController,
                                 validateOnBlur: true,
-                                errorInLabel: true,
                                 errorLabelBuilder: (error) =>
                                     _nameController.text.trim().isEmpty
                                     ? error
@@ -303,7 +293,6 @@ class _AddTaskDialogState extends State<AddTaskDialog>
                                 ),
                                 child: LimitedTextField(
                                   controller: _descriptionController,
-                                  errorInLabel: true,
                                   errorLabelBuilder: (_) =>
                                       'Max. ${NumberFormat.decimalPattern('en').format(WorkspaceLimits.description)} characters.',
                                   limit: WorkspaceLimits.description,
@@ -541,10 +530,7 @@ class _AddTaskDialogState extends State<AddTaskDialog>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Deadline',
-                    style: Theme.of(context).textTheme.labelMedium,
-                  ),
+                  const FormSectionTitle('Deadline'),
                   const SizedBox(height: 2),
                   Text(
                     DateFormat(
@@ -629,7 +615,7 @@ class _AddTaskDialogState extends State<AddTaskDialog>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Time', style: Theme.of(context).textTheme.labelMedium),
+                  const FormSectionTitle('Time'),
                   const SizedBox(height: 2),
                   Text(
                     _deadlineTime.format(context),
@@ -724,101 +710,8 @@ class _AddTaskDialogState extends State<AddTaskDialog>
     );
   }
 
-  Widget _buildPrioritySelector() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text('Priority', style: Theme.of(context).textTheme.labelMedium),
-        const SizedBox(height: AppTheme.spacingSmall),
-        Row(
-          children: TaskPriority.values.map((priority) {
-            final isSelected = _priority == priority;
-            String text = '';
-            // Use gray colors for selected state but slightly darker/distinct
-            // Actually user wants gray exclamation marks.
-            // Let's use subtle backgrounds for selection to keep it clean.
-
-            switch (priority) {
-              case TaskPriority.low:
-                text = '!';
-                break;
-              case TaskPriority.medium:
-                text = '!!';
-                break;
-              case TaskPriority.high:
-                text = '!!!';
-                break;
-            }
-
-            return Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(
-                  right: priority != TaskPriority.high
-                      ? AppTheme.spacingSmall
-                      : 0,
-                ),
-                child: InkWell(
-                  onTap: () {
-                    FocusManager.instance.primaryFocus?.unfocus();
-                    setState(() => _priority = priority);
-                  },
-                  borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
-                  child: AnimatedContainer(
-                    duration: AppMotion.duration(context, AppMotion.fast),
-                    padding: EdgeInsets.symmetric(
-                      vertical: MediaQuery.sizeOf(context).width < 600
-                          ? AppTheme.spacingSmall
-                          : AppTheme.spacingMedium,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? AppColors.textSecondary.withValues(alpha: 0.1)
-                          : AppColors.surfaceVariant,
-                      borderRadius: BorderRadius.circular(
-                        AppTheme.radiusMedium,
-                      ),
-                      border: Border.all(
-                        color: isSelected
-                            ? AppColors.textSecondary
-                            : AppColors.divider,
-                        width: isSelected ? 2 : 1,
-                      ),
-                    ),
-                    child: Column(
-                      children: [
-                        Text(
-                          text,
-                          style: TextStyle(
-                            color: isSelected
-                                ? AppColors.textPrimary
-                                : AppColors.textSecondary,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 14,
-                            letterSpacing: 1,
-                          ),
-                        ),
-                        const SizedBox(height: AppTheme.spacingXSmall),
-                        Text(
-                          priority.label,
-                          style: Theme.of(context).textTheme.labelMedium
-                              ?.copyWith(
-                                color: isSelected
-                                    ? AppColors.textPrimary
-                                    : AppColors.textSecondary,
-                                fontWeight: isSelected
-                                    ? FontWeight.w600
-                                    : FontWeight.w500,
-                              ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            );
-          }).toList(),
-        ),
-      ],
-    );
-  }
+  Widget _buildPrioritySelector() => TaskPrioritySelector(
+    value: _priority,
+    onChanged: _isLoading ? null : (value) => setState(() => _priority = value),
+  );
 }

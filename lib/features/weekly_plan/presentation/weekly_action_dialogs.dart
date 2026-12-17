@@ -38,8 +38,8 @@ Future<bool?> chooseWeeklyDuplicate(
 ) => showMotionDialog<bool>(
   context: context,
   builder: (context) => FormDialog(
+    icon: Icons.content_copy_rounded,
     title: const Text('Copy item'),
-    compactFooter: true,
     content: Column(
       mainAxisSize: MainAxisSize.min,
       children: [

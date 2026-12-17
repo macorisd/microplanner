@@ -58,6 +58,7 @@ class FailedActionsDialog extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (context) => FormDialog(
+        icon: Icons.event_note_rounded,
         title: const Text('Review saved weekly action'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -322,6 +323,7 @@ class FailedActionsDialog extends StatelessWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => FormDialog(
+        icon: Icons.delete_outline_rounded,
         title: const Text('Discard saved draft?'),
         content: const Text(
           'This removes the saved action and its draft from this device.',
@@ -356,6 +358,7 @@ class FailedActionsDialog extends StatelessWidget {
     final failed =
         queue?.operations.where((item) => item.failure != null).toList() ?? [];
     return FormDialog(
+      icon: Icons.error_outline_rounded,
       title: const Text('Actions needing attention'),
       content: SizedBox(
         width: 520,

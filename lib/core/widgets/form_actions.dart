@@ -101,9 +101,8 @@ class FormActions extends StatelessWidget {
 
 /// A compact, stationary action strip outside a dialog's scrolling content.
 class FormFooter extends StatelessWidget {
-  const FormFooter({super.key, required this.child, this.compactTop = false});
+  const FormFooter({super.key, required this.child});
   final Widget child;
-  final bool compactTop;
 
   @override
   Widget build(BuildContext context) {
@@ -116,7 +115,7 @@ class FormFooter extends StatelessWidget {
           Theme.of(context).platform == TargetPlatform.windows
               ? (compact ? 8 : 12)
               : 16,
-        ).copyWith(top: compactTop ? 8 : null),
+        ),
         child: child,
       ),
     );

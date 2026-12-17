@@ -124,11 +124,11 @@ void main() {
       );
       expect(controller.text.length, 350);
       await tester.enterText(find.byType(TextFormField), repeat('x', 349));
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(controller.text.length, 349);
       expect(find.text('Use at most 300 characters.'), findsOneWidget);
       await tester.enterText(find.byType(TextFormField), 'Corrected');
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(find.text('Use at most 300 characters.'), findsNothing);
       await tester.pumpWidget(const SizedBox());
       controller.dispose();

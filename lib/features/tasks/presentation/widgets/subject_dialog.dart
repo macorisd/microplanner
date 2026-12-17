@@ -1,8 +1,8 @@
 import 'form_dialog.dart';
+import '../../../../core/widgets/form_section_title.dart';
 import 'task_form_keyboard.dart';
 import 'category_editor.dart';
 import 'package:flutter/material.dart';
-import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/data/workspace_limits.dart';
 import '../../../../core/widgets/limited_text_field.dart';
@@ -84,6 +84,7 @@ class _SubjectDialogState extends State<SubjectDialog>
         canSubmit: _canSave,
         onSubmit: _save,
         child: FormDialog(
+          icon: Icons.circle_outlined,
           title: Text(widget.title),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -103,12 +104,8 @@ class _SubjectDialogState extends State<SubjectDialog>
                 ),
                 onSubmitted: (_) => _save(),
               ),
-              Text(
-                'Color',
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: AppColors.textSecondary,
-                ),
-              ),
+              const SizedBox(height: AppTheme.spacingSmall),
+              const FormSectionTitle('Color'),
               const SizedBox(height: AppTheme.spacingSmall),
               ColorChoices(
                 color: _selectedColor,

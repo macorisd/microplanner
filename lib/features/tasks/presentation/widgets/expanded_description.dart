@@ -35,6 +35,7 @@ Future<bool> expandDescription(
   BuildContext context,
   TextEditingController controller, {
   required String taskName,
+  String emptyName = 'New Task',
   required GlobalKey panelKey,
   GlobalKey? footerKey,
   required bool Function() canSubmit,
@@ -53,7 +54,7 @@ Future<bool> expandDescription(
     barrierColor: Colors.transparent,
     builder: (_) => _ExpandedDescription(
       controller: controller,
-      taskName: taskName.trim().isEmpty ? 'New Task' : taskName.trim(),
+      taskName: taskName.trim().isEmpty ? emptyName : taskName.trim(),
       panelSize: panelSize,
       canSubmit: canSubmit,
     ),

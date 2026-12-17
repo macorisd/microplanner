@@ -1,3 +1,4 @@
+import 'editor_panel.dart';
 import 'package:flutter/material.dart';
 import 'task_form_keyboard.dart';
 import 'picker_actions.dart';
@@ -155,78 +156,57 @@ class _TaskDatePickerDialogState extends State<TaskDatePickerDialog> {
       canPop: !_closing,
       child: IgnorePointer(
         ignoring: _closing,
-        child: Dialog(
-          insetPadding: const EdgeInsets.symmetric(
-            horizontal: 16,
-            vertical: 24,
+        child: EditorPanel(
+          dialog: true,
+          width: 360,
+          contentPadding: EdgeInsets.zero,
+          footer: PickerActions(
+            modeTooltip: _input ? 'Switch to calendar' : 'Switch to input',
+            modeIcon: _input
+                ? Icons.calendar_today_rounded
+                : Icons.edit_outlined,
+            onModeChanged: _closing ? null : _toggle,
+            onCancel: _closing ? null : () => _close(null),
+            showApply: _input,
+            onApply: !_closing && _valid ? _accept : null,
           ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 360),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                EditorHeading(
+                  title: widget.title,
+                  icon: Icons.calendar_today_rounded,
+                ),
+                if (_input)
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            widget.title,
-                            style: Theme.of(context).textTheme.titleLarge,
-                          ),
-                        ),
-                        if (_input)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 16),
-                            child: LimitedTextField(
-                              controller: _controller,
-                              keyboardType: TextInputType.number,
-                              inputFormatters: const [DateDigitsFormatter()],
-                              limit: 10,
-                              validationLines: 2,
-                              validator: _error,
-                              autofocus: true,
-                              decoration: InputDecoration(
-                                labelText: 'Date',
-                                hintText: MaterialLocalizations.of(
-                                  context,
-                                ).dateHelpText,
-                              ),
-                              onSubmitted: (_) => _accept(),
-                            ),
-                          )
-                        else
-                          CalendarDatePicker(
-                            key: _calendarKey,
-                            initialDate: _selected,
-                            firstDate: widget.firstDate,
-                            lastDate: widget.lastDate,
-                            onDateChanged: _dateChanged,
-                          ),
-                      ],
+                    padding: const EdgeInsets.only(top: 16),
+                    child: LimitedTextField(
+                      controller: _controller,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: const [DateDigitsFormatter()],
+                      limit: 10,
+                      validator: _error,
+                      autofocus: true,
+                      decoration: InputDecoration(
+                        labelText: 'Date',
+                        hintText: MaterialLocalizations.of(
+                          context,
+                        ).dateHelpText,
+                      ),
+                      onSubmitted: (_) => _accept(),
                     ),
+                  )
+                else
+                  CalendarDatePicker(
+                    key: _calendarKey,
+                    initialDate: _selected,
+                    firstDate: widget.firstDate,
+                    lastDate: widget.lastDate,
+                    onDateChanged: _dateChanged,
                   ),
-                  Padding(
-                    padding: pickerActionInsets(context, androidInset: 16),
-                    child: PickerActions(
-                      modeTooltip: _input
-                          ? 'Switch to calendar'
-                          : 'Switch to input',
-                      modeIcon: _input
-                          ? Icons.calendar_today_rounded
-                          : Icons.edit_outlined,
-                      onModeChanged: _closing ? null : _toggle,
-                      onCancel: _closing ? null : () => _close(null),
-                      showApply: _input,
-                      onApply: !_closing && _valid ? _accept : null,
-                    ),
-                  ),
-                ],
-              ),
+              ],
             ),
           ),
         ),

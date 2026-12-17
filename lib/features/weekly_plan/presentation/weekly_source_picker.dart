@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/widgets/form_heading.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../../core/data/workspace_controller.dart';
@@ -131,25 +132,16 @@ class _PickerFrame extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Row(
-                            children: [
-                              if (onBack != null) ...[
-                                IconButton(
-                                  tooltip: 'Back to boards',
-                                  onPressed: onBack,
-                                  icon: const Icon(Icons.arrow_back_rounded),
-                                ),
-                                const SizedBox(width: 8),
-                              ],
-                              Expanded(
-                                child: Text(
-                                  title,
-                                  style: Theme.of(
-                                    context,
-                                  ).textTheme.headlineSmall,
-                                ),
-                              ),
-                            ],
+                          FormHeading(
+                            icon: Icons.dashboard_outlined,
+                            leading: onBack == null
+                                ? null
+                                : IconButton(
+                                    tooltip: 'Back to boards',
+                                    onPressed: onBack,
+                                    icon: const Icon(Icons.arrow_back_rounded),
+                                  ),
+                            title: Text(title),
                           ),
                           if (subtitle != null) ...[
                             const SizedBox(height: 12),
@@ -173,7 +165,6 @@ class _PickerFrame extends StatelessWidget {
                   ),
                 ),
                 FormFooter(
-                  compactTop: true,
                   child: FormActions(
                     children: [
                       TextButton(

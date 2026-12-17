@@ -19,6 +19,11 @@ consolidated 2026-11-02. Detailed setup lives in
   implementation effort and the number of fixes do not make them minor; minor
   requires a new product capability. Respect the user's explicit classification.
   Source: user clarification, 2026-11-04.
+- Every target version has exactly one matching README history row before the
+  PR is pushed. Mark it unreleased until publication; keep the managed download
+  links on the last verified published APK. Run the release-safeguard tests when
+  changing version manifests or README release history, as well as release
+  scripts. Source: existing release checks and PR #32 failure repair, 2026-12-16.
 - PR bodies contain only `## Changes`, then nonempty `### Major`, `### Minor`,
   `### Patch` subsections in that order. One concise, user-facing bullet per
   requested change, classified individually. Omit absent categories and retain

@@ -1,4 +1,5 @@
 import '../../../../core/widgets/form_actions.dart';
+import '../../../../core/widgets/form_section_title.dart';
 import 'form_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -128,6 +129,7 @@ class _BoardEditorDialogState extends State<BoardEditorDialog>
       () => showMotionDialog<TaskTypeList>(
         context: context,
         builder: (context) => FormDialog(
+          icon: Icons.playlist_add_rounded,
           title: const Text('Apply a default list'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -223,6 +225,7 @@ class _BoardEditorDialogState extends State<BoardEditorDialog>
         () => showDialog<bool>(
           context: context,
           builder: (context) => FormDialog(
+            icon: Icons.save_outlined,
             title: const Text('Save list changes?'),
             content: Text(
               'Removing these entries will clear the subject from $subjectCount ${subjectCount == 1 ? 'task' : 'tasks'} and the task type from $typeCount ${typeCount == 1 ? 'task' : 'tasks'}.',
@@ -362,6 +365,7 @@ class _BoardEditorDialogState extends State<BoardEditorDialog>
             onSubmitted: (_) => _save(),
             decoration: const InputDecoration(labelText: 'Board name'),
           ),
+          const SizedBox(height: AppTheme.spacingSmall),
           LayoutBuilder(
             builder: (context, constraints) {
               final desktop =
@@ -369,7 +373,6 @@ class _BoardEditorDialogState extends State<BoardEditorDialog>
               final sideBySide = desktop && constraints.maxWidth >= 432;
               final icon = IconChoice(
                 label: 'Board icon',
-                labelStyle: Theme.of(context).textTheme.titleMedium,
                 showLabel: !sideBySide,
                 filledPanel: desktop,
                 color: Color(_color),
@@ -388,10 +391,7 @@ class _BoardEditorDialogState extends State<BoardEditorDialog>
               final colors = Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Board color',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
+                  const FormSectionTitle('Board color'),
                   const SizedBox(height: AppTheme.spacingSmall),
                   ColorChoices(
                     color: _color,
@@ -408,18 +408,10 @@ class _BoardEditorDialogState extends State<BoardEditorDialog>
                       children: [
                         SizedBox(
                           width: 328,
-                          child: Text(
-                            'Board color',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
+                          child: const FormSectionTitle('Board color'),
                         ),
                         const SizedBox(width: AppTheme.spacingMedium),
-                        Expanded(
-                          child: Text(
-                            'Board icon',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                        ),
+                        Expanded(child: const FormSectionTitle('Board icon')),
                       ],
                     ),
                     const SizedBox(height: AppTheme.spacingSmall),
