@@ -11,7 +11,7 @@ export const plannedDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value 
 export const weeklyItemSchema = z.object({
   id, taskId: id.nullable(), name: z.string().trim().min(1).max(300),
   description: z.string().max(20000).nullable(),
-  priorityIndex: z.number().int().min(0).max(2), isCompleted: z.boolean(),
+  priorityIndex: z.number().int().min(0).max(2).nullable(), isCompleted: z.boolean(),
   textColor: z.number().int().min(0xff000000).max(0xffffffff).nullable(),
 }).strict();
 export const weeklyPlacementSchema = z.object({
@@ -39,7 +39,7 @@ export function upgradeWeekly(data: WorkspaceData): WorkspaceData {
     boards: upgraded.boards, subjects: upgraded.subjects, tasks: upgraded.tasks,
     boardTypes: upgraded.boardTypes, typeLists: upgraded.typeLists,
     ...(upgraded.notificationPreferences === undefined ? {} : { notificationPreferences: upgraded.notificationPreferences }),
-    schemaVersion: upgraded.schemaVersion === 4 ? 4 : 3,
+    schemaVersion: (upgraded.schemaVersion ?? 1) >= 5 ? 5 : upgraded.schemaVersion === 4 ? 4 : 3,
     weeklyItems: upgraded.weeklyItems ?? [],
     weeklyPlacements: upgraded.weeklyPlacements ?? [],
     weeklyPreferences: upgraded.weeklyPreferences ?? { ...defaultWeeklyPreferences },
@@ -49,6 +49,12 @@ export function upgradeWeekly(data: WorkspaceData): WorkspaceData {
 /** Schema-3 accounts retain legacy read views. Individual completion requires
  * an updated client so mixed daily states are never flattened into shared state. */
 export function workspaceForClient(data: Workspace, capability: string | string[] | undefined): Workspace {
+  if (capability === '5' && (data.schemaVersion ?? 1) >= 3) {
+    return { ...upgradeOptionalPriority(data), revision: data.revision };
+  }
+  if (data.schemaVersion === 5) {
+    throw new ApiError(409, 'client_upgrade_required', 'Update microplanner to use optional planned-item priority.');
+  }
   if (capability === '4' && (data.schemaVersion ?? 1) >= 3) {
     return { ...upgradeDailyCompletion(data), revision: data.revision };
   }
@@ -70,7 +76,7 @@ export function upgradeDailyCompletion(data: WorkspaceData): WorkspaceData {
     weekly.weeklyPreferences ?? defaultWeeklyPreferences;
   const complete = preferences.completeLinkedItems ?? true;
   return {
-    ...weekly, schemaVersion: 4,
+    ...weekly, schemaVersion: weekly.schemaVersion === 5 ? 5 : 4,
     weeklyPlacements: (weekly.weeklyPlacements ?? []).map(placement => ({
       ...placement, isCompleted: placement.isCompleted ?? items.get(placement.itemId) ?? false,
     })),
@@ -78,9 +84,14 @@ export function upgradeDailyCompletion(data: WorkspaceData): WorkspaceData {
   };
 }
 
+/** Preserve every existing explicit priority; only new independent items use null. */
+export function upgradeOptionalPriority(data: WorkspaceData): WorkspaceData {
+  return { ...upgradeDailyCompletion(data), schemaVersion: 5 };
+}
+
 /** Runs in the workspace transaction; refresh and unrelated edits never propagate. */
 export function propagateTaskCompletion(previous: WorkspaceData, next: WorkspaceData): WorkspaceData {
-  if (next.schemaVersion !== 4) return next;
+  if ((next.schemaVersion ?? 1) < 4) return next;
   next = upgradeDailyCompletion(next);
   const before = upgradeDailyCompletion(previous);
   const old = new Map(previous.tasks.map(task => [task.id, task.isCompleted]));

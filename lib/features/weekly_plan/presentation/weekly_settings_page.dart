@@ -98,25 +98,6 @@ class _WeeklySettingsPageState extends State<WeeklySettingsPage>
               : null,
         ),
         const SizedBox(height: 16),
-        _selector<int>(
-          'Default item priority',
-          preferences.defaultPriorityIndex,
-          const [
-            DropdownMenuItem(value: 0, child: Text('Low')),
-            DropdownMenuItem(value: 1, child: Text('Medium')),
-            DropdownMenuItem(value: 2, child: Text('High')),
-          ],
-          enabled
-              ? (value) =>
-                    _change(preferences.copyWith(defaultPriorityIndex: value))
-              : null,
-        ),
-        const SizedBox(height: 6),
-        const Text(
-          'Applies to new items without a board.',
-          style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
-        ),
-        const SizedBox(height: 16),
         _selector<bool>(
           'On opening Weekly Plan',
           preferences.openLastWeek,

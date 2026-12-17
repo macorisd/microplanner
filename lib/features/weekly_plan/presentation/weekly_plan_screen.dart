@@ -2122,21 +2122,24 @@ class _DayPanelState extends State<_DayPanel> {
                                                 ),
                                               ),
                                             ),
-                                            const SizedBox(width: 4),
-                                            Padding(
-                                              padding: const EdgeInsets.only(
-                                                top: 2,
-                                              ),
-                                              child: Text(
-                                                '!' * (item.priorityIndex + 1),
-                                                style: const TextStyle(
-                                                  fontSize: 10,
-                                                  color:
-                                                      AppColors.textSecondary,
-                                                  fontWeight: FontWeight.bold,
+                                            if (item.priorityIndex != null) ...[
+                                              const SizedBox(width: 4),
+                                              Padding(
+                                                padding: const EdgeInsets.only(
+                                                  top: 2,
+                                                ),
+                                                child: Text(
+                                                  '!' *
+                                                      (item.priorityIndex! + 1),
+                                                  style: const TextStyle(
+                                                    fontSize: 10,
+                                                    color:
+                                                        AppColors.textSecondary,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
                                                 ),
                                               ),
-                                            ),
+                                            ],
                                           ],
                                         ),
                                       ),
@@ -2172,7 +2175,7 @@ class _DayPanelState extends State<_DayPanel> {
                                               _relative(placement.id, 1),
                                         },
                                   label:
-                                      '${item.name}, ${item.isCompleted ? 'completed' : 'not completed'}, priority ${['low', 'medium', 'high'][item.priorityIndex]}',
+                                      '${item.name}, ${item.isCompleted ? 'completed' : 'not completed'}, ${item.priorityIndex == null ? 'no priority' : 'priority ${['low', 'medium', 'high'][item.priorityIndex!]}'}',
                                   child: locked
                                       ? Opacity(opacity: 0.65, child: row())
                                       : Theme.of(context).platform ==

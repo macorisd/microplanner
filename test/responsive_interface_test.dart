@@ -12,6 +12,7 @@ import 'package:microplanner/core/theme/app_colors.dart';
 import 'package:microplanner/core/theme/app_theme.dart';
 import 'package:microplanner/features/auth/data/auth_service.dart';
 import 'package:microplanner/features/boards/data/models/board.dart';
+import 'package:microplanner/features/boards/data/models/subject.dart';
 import 'package:microplanner/features/boards/data/board_catalog.dart';
 import 'package:microplanner/features/boards/providers/boards_provider.dart';
 import 'package:microplanner/features/tasks/data/models/task.dart';
@@ -19,9 +20,92 @@ import 'package:microplanner/features/tasks/providers/tasks_provider.dart';
 import 'package:microplanner/features/tasks/presentation/dashboard_screen.dart';
 import 'package:microplanner/features/tasks/presentation/widgets/sidebar.dart';
 import 'package:microplanner/features/tasks/presentation/widgets/task_column.dart';
+import 'package:microplanner/features/tasks/presentation/widgets/task_card.dart';
 import 'support/fakes.dart';
 
 void main() {
+  testWidgets(
+    'Windows New Task hides and returns immediately during navigation',
+    (tester) async {
+      final f = _Fixture();
+      await tester.runAsync(f.initialize);
+      await tester.pumpWidget(
+        f.app(TargetPlatform.windows, const DashboardScreen()),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('New Task').hitTestable(), findsOneWidget);
+      f.boards.navigate(DashboardPage.weeklyPlan);
+      await tester.pump();
+      expect(find.text('New Task').hitTestable(), findsNothing);
+      f.boards.navigate(DashboardPage.board);
+      await tester.pump();
+      expect(find.text('New Task').hitTestable(), findsOneWidget);
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox());
+      f.dispose();
+    },
+  );
+  testWidgets(
+    'Windows subjects use the full row until Delete appears on hover',
+    (tester) async {
+      final f = _Fixture();
+      await tester.runAsync(() async {
+        await f.initialize();
+        expect(
+          await f.h.workspace.mutate(
+            (s) => s.copyWith(
+              subjects: [
+                Subject(
+                  id: 'long',
+                  boardId: 'default-board',
+                  color: 0xff7986cb,
+                  name: 'A long subject that fills the available card row',
+                ),
+              ],
+            ),
+          ),
+          isTrue,
+        );
+      });
+      await tester.pumpWidget(
+        f.app(
+          TargetPlatform.windows,
+          Center(
+            child: SizedBox(
+              width: 300,
+              child: TaskCard(
+                task: _task('hover').copyWith(subjectId: 'long'),
+                onToggleComplete: () {},
+                onDelete: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final subject = find.text(
+        'A long subject that fills the available card row',
+      );
+      final card = find.byType(TaskCard);
+      final original = tester.getRect(subject);
+      final cardRect = tester.getRect(card);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(tester.getCenter(card));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(subject).width, lessThan(original.width));
+      expect(tester.getRect(card), cardRect);
+      expect(find.byTooltip('Delete').hitTestable(), findsOneWidget);
+      await mouse.moveTo(Offset.zero);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(subject), original);
+      expect(tester.getRect(card), cardRect);
+      expect(find.byTooltip('Delete'), findsNothing);
+      await mouse.removePointer();
+      await tester.pumpWidget(const SizedBox());
+      f.dispose();
+    },
+  );
   for (final platform in [TargetPlatform.android, TargetPlatform.windows]) {
     for (final (title, color, background, icon) in [
       (

@@ -160,7 +160,11 @@ class _TaskCardState extends State<TaskCard> {
     // Touch targets occupy the card's padding instead of stretching content rows.
     final actionSlot = touch
         ? SizedBox(width: hasActions ? actionWidth - 12 : 0, height: 24)
-        : actions;
+        : ValueListenableBuilder<bool>(
+            valueListenable: _hovered,
+            builder: (context, hovered, _) =>
+                hovered ? actions : const SizedBox(height: 30),
+          );
 
     return MouseRegion(
       onEnter: (_) => _hovered.value = true,

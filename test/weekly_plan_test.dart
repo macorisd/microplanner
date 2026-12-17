@@ -42,6 +42,43 @@ WorkspaceSnapshot fixture() {
 
 void main() {
   test(
+    'optional priority survives serialization, copies, unlinking and rebasing',
+    () {
+      final old = fixture();
+      final standalone = old.weeklyItems.single.copyWith(taskId: null);
+      final initial = old.copyWith(weeklyItems: [standalone]);
+      final cleared = initial.copyWith(
+        weeklyItems: [standalone.copyWith(priorityIndex: null)],
+      );
+      final delta = WorkspaceDelta.between(initial, cleared);
+      final restored = WorkspaceDelta.fromJson(delta.toJson()).apply(initial)!;
+      expect(restored.schemaVersion, 5);
+      expect(restored.clone().weeklyItems.single.priorityIndex, isNull);
+      expect(
+        restored.weeklyItems.single.copyWith(name: 'Rename').priorityIndex,
+        isNull,
+      );
+      expect(WorkspaceLimits.validate(restored), isNull);
+      for (final linked in [true, false]) {
+        final copy = WeeklyData.duplicate(
+          restored,
+          'monday',
+          linked,
+          newItemId: 'copy',
+          newPlacementId: 'copy-day',
+        )!;
+        expect(copy.weeklyItems.every((i) => i.priorityIndex == null), isTrue);
+        expect(copy.weeklyPlacements, hasLength(3));
+      }
+      final invalid = old.copyWith(
+        weeklyItems: [old.weeklyItems.single.copyWith(priorityIndex: null)],
+      );
+      expect(WorkspaceLimits.validate(invalid), isNotNull);
+      expect(const WeeklyItem(id: 'new', name: 'New').priorityIndex, isNull);
+      expect(old.weeklyItems.single.priorityIndex, 2);
+    },
+  );
+  test(
     'unlink snapshots the whole group without touching task or daily history',
     () async {
       final h = Harness();
@@ -174,7 +211,7 @@ void main() {
           migrated.weeklyPlacements.last,
         ],
       );
-      expect(daily.schemaVersion, 4);
+      expect(daily.schemaVersion, 5);
       expect(daily.clone().weeklyPlacements.map((p) => p.isCompleted), [
         false,
         true,
@@ -454,7 +491,7 @@ void main() {
         weeklyPreferences: const WeeklyPreferences(firstWeekday: 7),
       );
       final applied = WorkspaceDelta.between(old, next).apply(old)!;
-      expect(applied.schemaVersion, 4);
+      expect(applied.schemaVersion, 5);
       expect(applied.boardTypes.length, old.boardTypes.length);
       expect(applied.weeklyPreferences.firstWeekday, 7);
       expect(applied.weeklyPlacements, isEmpty);

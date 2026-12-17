@@ -11,10 +11,12 @@ class TaskPrioritySelector extends StatelessWidget {
     super.key,
     required this.value,
     this.onChanged,
+    this.onClear,
     this.label = 'Priority',
   });
-  final TaskPriority value;
+  final TaskPriority? value;
   final ValueChanged<TaskPriority>? onChanged;
+  final VoidCallback? onClear;
   final String label;
 
   Widget _card(BuildContext context, TaskPriority priority) {
@@ -63,7 +65,11 @@ class TaskPrioritySelector extends StatelessWidget {
             ? null
             : () {
                 FocusManager.instance.primaryFocus?.unfocus();
-                onChanged!(priority);
+                if (selected && onClear != null) {
+                  onClear!();
+                } else {
+                  onChanged!(priority);
+                }
               },
         borderRadius: BorderRadius.circular(AppTheme.radiusMedium),
         child: surface,

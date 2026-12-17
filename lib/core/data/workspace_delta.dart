@@ -100,7 +100,7 @@ class WorkspaceDelta {
   WorkspaceSnapshot? apply(WorkspaceSnapshot current) {
     final result = current.toJson();
     if (items.any((item) => item.kind.startsWith('weekly'))) {
-      result['schemaVersion'] = 4;
+      result['schemaVersion'] = 5;
     }
     final lists = {for (final kind in kinds) kind: _rows(result[kind])};
     final indexes = {

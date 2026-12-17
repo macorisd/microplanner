@@ -118,7 +118,7 @@ void main() {
         final iconTitle = tester.getRect(find.text('Board icon'));
         if (platform == TargetPlatform.windows) {
           expect(iconTitle.top, colorTitle.top);
-          expect(iconTitle.left, greaterThan(colorTitle.right));
+          expect(colorTitle.left, greaterThan(iconTitle.right));
           final swatches = [
             for (var i = 1; i <= 21; i++)
               tester.getRect(find.byTooltip('Color $i')),

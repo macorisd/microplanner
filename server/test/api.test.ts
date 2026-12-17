@@ -9,7 +9,7 @@ import { readConfig } from '../src/config.js';
 import { Repository } from '../src/repository.js';
 import type { Workspace } from '../src/domain.js';
 import { upgradeWorkspace } from '../src/customization-migration.js';
-import { upgradeWeekly, upgradeDailyCompletion } from '../src/weekly-plan.js';
+import { upgradeWeekly, upgradeDailyCompletion, upgradeOptionalPriority } from '../src/weekly-plan.js';
 import { createRuntime } from '../src/runtime.js';
 
 let mongo: MongoMemoryReplSet;
@@ -668,4 +668,51 @@ test('individual daily completion migrates, propagates atomically and protects l
   const history = response.json<Workspace>().weeklyPlacements!.filter(p => !p.id.startsWith('daily-'));
   assert.equal(history.length, 2);
   assert.deepEqual(history.map(p => p.isCompleted).sort(), [false, true]);
+});
+
+
+test('optional independent priority persists, imports and rejects unsupported clients atomically', async () => {
+  const a = await repo.login({ sub: randomUUID(), email: 'optional@example.com' });
+  const initial = await state(a.token);
+  const h5 = { ...headers(a.token), 'x-workspace-schema': '5' };
+  const h4 = { ...headers(a.token), 'x-workspace-schema': '4' };
+  const legacy = upgradeDailyCompletion(initial);
+  legacy.weeklyItems = [{ id: 'plain', taskId: null, name: 'Existing high', description: null,
+    priorityIndex: 2, isCompleted: false, textColor: null }];
+  legacy.weeklyPlacements = [{ id: 'day', itemId: 'plain', date: '2027-01-04', position: 0, isCompleted: true }];
+  const seed = await app.inject({ method: 'PUT', url: '/workspace', headers: h4,
+    payload: { revision: initial.revision, operationId: randomUUID(), data: legacy } });
+  assert.equal(seed.statusCode, 200, seed.body);
+  const view = await app.inject({ url: '/workspace', headers: h5 });
+  const current = view.json<Workspace>();
+  assert.equal(current.schemaVersion, 5);
+  assert.equal(current.weeklyItems![0]!.priorityIndex, 2);
+  assert.equal((await repo.workspace(a.user.id)).schemaVersion, 4, 'Read projection must not rewrite persisted records');
+  current.weeklyItems![0]!.priorityIndex = null;
+  const { revision, ...data } = current;
+  const request = { revision, operationId: randomUUID(), data };
+  const saved = await app.inject({ method: 'PUT', url: '/workspace', headers: h5, payload: request });
+  assert.equal(saved.statusCode, 200, saved.body);
+  assert.equal(saved.json().weeklyItems[0].priorityIndex, null);
+  assert.equal(saved.json().weeklyPlacements[0].isCompleted, true);
+  assert.deepEqual((await app.inject({ method: 'PUT', url: '/workspace', headers: h5, payload: request })).json(), saved.json());
+  const canonical = await repo.workspace(a.user.id);
+  assert.equal(canonical.schemaVersion, 5);
+  for (const method of ['GET', 'PUT', 'POST'] as const) {
+    const response = await app.inject({ method, url: method === 'POST' ? '/workspace/import' : '/workspace', headers: h4,
+      ...(method === 'GET' ? {} : { payload: { revision: canonical.revision, operationId: randomUUID(), data: legacy,
+        ...(method === 'POST' ? { sourceId: randomUUID() } : {}) } }) });
+    assert.equal(response.json().code, 'client_upgrade_required', response.body);
+  }
+  await assert.rejects(() => repo.save(a.user.id, canonical.revision, randomUUID(), legacy, randomUUID(), 4), /Update microplanner/);
+  assert.equal((await repo.workspace(a.user.id)).revision, canonical.revision);
+  const imported = upgradeOptionalPriority(legacy);
+  imported.boards[0]!.name = 'Imported optional priority';
+  imported.weeklyItems![0]!.priorityIndex = null;
+  const merged = await app.inject({ method: 'POST', url: '/workspace/import', headers: h5,
+    payload: { revision: canonical.revision, operationId: randomUUID(), sourceId: randomUUID(), data: imported } });
+  assert.equal(merged.statusCode, 200, merged.body);
+  assert.equal(merged.json().weeklyItems.length, 2);
+  assert.ok(merged.json().weeklyItems.every((i: { priorityIndex: number | null }) => i.priorityIndex === null));
+  assert.ok(merged.json().weeklyPlacements.every((p: { isCompleted: boolean }) => p.isCompleted));
 });

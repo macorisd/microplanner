@@ -1996,7 +1996,7 @@ void main() {
   );
 
   testWidgets(
-    'the five settings save without moving planned dates or rewriting priority',
+    'settings omit the retired default and preserve existing item priorities',
     (tester) async {
       final (h, _, _) = await setup(
         tester,
@@ -2021,7 +2021,7 @@ void main() {
       expect(find.text('Highlight days'), findsNothing);
       expect(find.text('Show completed items'), findsOneWidget);
       expect(find.text('Show week numbers'), findsOneWidget);
-      expect(find.text('Default item priority'), findsOneWidget);
+      expect(find.text('Default item priority'), findsNothing);
       expect(find.text('On opening Weekly Plan'), findsOneWidget);
       await tester.tap(find.byType(Switch).first);
       await tester.runAsync(settleAsync);

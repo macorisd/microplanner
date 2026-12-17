@@ -288,8 +288,9 @@ class WorkspaceLimits {
           !contentIds.add(item.id) ||
           nameError(item.name) != null ||
           descriptionError(item.description) != null ||
-          item.priorityIndex < 0 ||
-          item.priorityIndex > 2 ||
+          (item.priorityIndex == null
+              ? item.taskId != null || data.schemaVersion < 5
+              : item.priorityIndex! < 0 || item.priorityIndex! > 2) ||
           (item.textColor != null &&
               (item.textColor! < 0xff000000 || item.textColor! > 0xffffffff)) ||
           (item.taskId != null &&
