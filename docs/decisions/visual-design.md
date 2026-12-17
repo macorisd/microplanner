@@ -278,6 +278,18 @@ Shared implementation references for repeated form structures:
 
 ## Weekly planning rows
 
+- Independent planned items may have no priority. New items start without a
+  selected card; selecting the active priority clears it. Board-backed items
+  retain a required canonical task priority and cannot clear it. A null priority
+  paints no right-side exclamation badge, including drag feedback. Unlinking
+  preserves the last canonical priority before independent editing can clear it.
+  Source: approved 0.16.0 plan and explicit user request, 2026-12-17.
+- On Windows, planned-item Text color puts a vertical Default color control
+  left of the 3x7 palette under their single shared heading. Its resolved swatch
+  is 40x40, matching the palette circles, above a readable centered wrapping
+  label; both columns share the grid's height within the existing form width. Preserve selected outlines and black-last
+  linked palettes. Stack on narrow windows; Android keeps its existing layout.
+  Source: approved 0.16.0 plan Q03 and swatch-size refinement, 2026-12-17.
 Source: explicit user requirements on 2026-12-11, captured in the
 [0.14.0 plan](../plans/plan-20261211T154622028Z-version0.14.0.md), refined by the
 user's eight survey answers and full-plan implementation approval that day.
@@ -325,9 +337,9 @@ user's eight survey answers and full-plan implementation approval that day.
 - Weekly titles animate completion and its reversal using the board title's
   left-to-right strike drawing and timing. Preserve the two-line ellipsis and row
   geometry, honor reduced motion, and do not replay completed titles on initial
-  display. Keep the priority exclamation marks at the right for both complete and
-  incomplete appearances; completion must not replace them with a tick. If completed
-  items are hidden, let the strike finish before removing a newly completed row.
+  display. When a priority is set, keep its exclamation marks at the right for both
+  complete and incomplete appearances; completion must not replace them with a
+  tick. If completed items are hidden, let the strike finish before removing a newly completed row.
   Source: explicit PR #30 refinement, 2026-12-15.
   Weekly strike lines use the board cards' subdued gray rather than black or
   the item's chosen text color, including while drawing and reversing. Source:
@@ -393,6 +405,8 @@ user's eight survey answers and full-plan implementation approval that day.
   the approved board/subject preset palette or unrelated board card styling.
 - New planned item and Edit planned item keep the shared rounded dialog and fixed
   footer. Their fields follow Name, Description, Completed, Text color, Priority.
+  Show the planned date below the heading without an additional explanatory
+  message about linked appearances. Source: explicit refinement, 2026-12-17.
   Completed uses the board task form's completion mark, size and left alignment.
   Text color is an inline swatch palette matching Edit Board's swatch geometry,
   spacing and preset order; do not open a separate color picker. Name remains
@@ -435,6 +449,12 @@ user's eight survey answers and full-plan implementation approval that day.
 
 ## Platform appearance and motion
 
+- Windows New Task appears/disappears without a floating-action-button navigation
+  transition when switching between a board and Weekly Plan. Keep normal press
+  feedback and unrelated content transitions. Task-card subjects use the full
+  row while Delete is hidden; compress only while that action is visible on hover.
+  Preserve chip proportions, card height and action hitboxes. Source: approved
+  0.16.0 plan, 2026-12-17.
 - Android uses portrait orientation only, including startup, editors and pickers;
   rotating the phone must not switch microplanner to landscape. Source: explicit
   user preference, 2026-11-04.
@@ -537,8 +557,8 @@ Source: user refinement, 2026-11-05.
 Newly created boards default to the final blue-gray preset (#90A4AE), preserving
 all existing board colors and legacy deserialization defaults.
 
-Desktop layout refinement, 2026-11-03: Edit Board places Board color on the left
-(three rows of seven 40-pixel swatches) and Board icon on the right within the
+Desktop layout refinement, 2026-12-17: Edit Board places Board icon on the left
+and Board color on the right (three rows of seven 40-pixel swatches) within the
 normal form width. The Windows board icon sits centered in a light-gray rounded
 panel aligned with the color grid's top and bottom. Keep the original compact
 button with its colored border and pastel fill inside; only that inner button

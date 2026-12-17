@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { dataSchema } from '../src/domain.js';
-import { plannedDate, upgradeWeekly, upgradeDailyCompletion, propagateTaskCompletion, workspaceForClient } from '../src/weekly-plan.js';
+import { plannedDate, upgradeWeekly, upgradeDailyCompletion, upgradeOptionalPriority, propagateTaskCompletion, workspaceForClient } from '../src/weekly-plan.js';
 
 const legacy = { boards: [{ id: 'b', name: 'Board', createdAt: '2026-12-11T00:00:00Z', sortOrder: 0 }],
   subjects: [], tasks: [], notificationPreferences: { advanceMinutes: 45, atDeadline: true } };
@@ -85,4 +85,26 @@ test('calendar dates and weekly references are strict', () => {
   assert.equal(dataSchema.safeParse({ ...data, weeklyPlacements: [...data.weeklyPlacements, { ...data.weeklyPlacements[0], id: 'duplicate' }] }).success, false);
   assert.equal(dataSchema.safeParse({ ...data, weeklyItems: [{ ...data.weeklyItems[0], taskId: 'missing' }] }).success, false);
   assert.equal(dataSchema.safeParse({ ...data, schemaVersion: 2 }).success, false);
+});
+
+
+test('optional priority preserves explicit values and only permits null on schema-5 independent content', () => {
+  const initial = upgradeOptionalPriority(dailyFixture());
+  assert.equal(initial.schemaVersion, 5);
+  assert.equal(initial.weeklyItems![0]!.priorityIndex, 1);
+  assert.deepEqual(initial.weeklyPlacements!.map(p => p.isCompleted), [true, false]);
+  const empty = structuredClone(initial);
+  empty.weeklyItems![0]!.priorityIndex = null;
+  assert.equal(dataSchema.safeParse(empty).success, false, 'Linked priority remains required');
+  empty.weeklyItems![0]!.taskId = null;
+  assert.equal(dataSchema.safeParse(empty).success, true);
+  assert.equal(dataSchema.safeParse({ ...empty, schemaVersion: 4 }).success, false);
+  const view = workspaceForClient({ ...empty, revision: 6 }, '5');
+  assert.equal(view.weeklyItems![0]!.priorityIndex, null);
+  assert.equal(view.revision, 6);
+  assert.throws(() => workspaceForClient({ ...empty, revision: 6 }, '4'), /Update microplanner/);
+  assert.deepEqual(upgradeOptionalPriority(empty), empty);
+  const previous = structuredClone(initial);
+  previous.tasks[0]!.isCompleted = false;
+  assert.deepEqual(propagateTaskCompletion(previous, initial).weeklyPlacements!.map(p => p.isCompleted), [true, true]);
 });

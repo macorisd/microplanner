@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { MongoClient, type ClientSession, type Collection } from 'mongodb';
 import { ApiError, assertBoardNames, assertCustomizationChanges, assertUniqueNames, assertWorkspaceSize, dataSchema, type Profile, type Workspace, type WorkspaceData } from './domain.js';
 import { upgradeWorkspace } from './customization-migration.js';
-import { defaultWeeklyPreferences, upgradeWeekly, upgradeDailyCompletion, propagateTaskCompletion } from './weekly-plan.js';
+import { defaultWeeklyPreferences, upgradeWeekly, upgradeDailyCompletion, upgradeOptionalPriority, propagateTaskCompletion } from './weekly-plan.js';
 
 type User = Profile & { _id: string; googleSub: string; revision: number; operations: string[]; workspaceSchemaVersion?: number; notificationPreferences?: WorkspaceData['notificationPreferences']; weeklyPreferences?: WorkspaceData['weeklyPreferences']; sessionWrite?: string };
 type Session = { _id: string; ownerId: string; expiresAt: Date };
@@ -227,7 +227,7 @@ export class Repository {
       Object.assign(result, { [kind]: rows });
     }
     if ((user.workspaceSchemaVersion ?? 1) >= 2) {
-      result.schemaVersion = user.workspaceSchemaVersion === 4 ? 4 : user.workspaceSchemaVersion === 3 ? 3 : 2;
+      result.schemaVersion = user.workspaceSchemaVersion === 5 ? 5 : user.workspaceSchemaVersion === 4 ? 4 : user.workspaceSchemaVersion === 3 ? 3 : 2;
       result.boardTypes = await this.collection('boardTypes').find({ ownerId }, {
         session, projection: { _id: 0, ownerId: 0 },
       }).toArray();
@@ -257,10 +257,15 @@ export class Repository {
     ));
   }
 
-  async save(ownerId: string, revision: number, operationId: string, data: WorkspaceData, sourceId?: string) {
+  async save(ownerId: string, revision: number, operationId: string, data: WorkspaceData, sourceId?: string, clientSchema = 5) {
     return this.client.withSession(session => session.withTransaction(async () => {
       const user = await this.users.findOne({ _id: ownerId }, { session });
       if (!user) throw new ApiError(401, 'unauthorized', 'Please sign in again.');
+      // Check inside the transaction too: another device may have upgraded
+      // after the route's initial read, including while importing legacy data.
+      if ((user.workspaceSchemaVersion ?? 1) >= 4 && (user.workspaceSchemaVersion ?? 1) > clientSchema) {
+        throw new ApiError(409, 'client_upgrade_required', 'Update microplanner before editing this workspace.');
+      }
       const receipts = this.db.collection<OperationReceipt>('operationReceipts');
       const receiptId = hash(`${ownerId}:${operationId}`);
       const digest = hash(JSON.stringify({ revision, data, sourceId: sourceId ?? null }));
@@ -287,12 +292,13 @@ export class Repository {
       let next = data;
       if (sourceId) {
         let existing = await this.read(ownerId, session);
-        const daily = user.workspaceSchemaVersion === 4 || data.schemaVersion === 4;
+        const optionalPriority = user.workspaceSchemaVersion === 5 || data.schemaVersion === 5;
+        const daily = (user.workspaceSchemaVersion ?? 1) >= 4 || (data.schemaVersion ?? 1) >= 4;
         const weekly = (user.workspaceSchemaVersion ?? 1) >= 3 || (data.schemaVersion ?? 1) >= 3;
         const customized = (user.workspaceSchemaVersion ?? 1) >= 2 || (data.schemaVersion ?? 1) >= 2;
-        const imported = daily ? upgradeDailyCompletion(data) : weekly ? upgradeWeekly(data) : customized ? upgradeWorkspace(data) : data;
+        const imported = optionalPriority ? upgradeOptionalPriority(data) : daily ? upgradeDailyCompletion(data) : weekly ? upgradeWeekly(data) : customized ? upgradeWorkspace(data) : data;
         if (customized || weekly) existing = {
-          ...(daily ? upgradeDailyCompletion(existing) : weekly ? upgradeWeekly(existing) : upgradeWorkspace(existing)), revision: existing.revision,
+          ...(optionalPriority ? upgradeOptionalPriority(existing) : daily ? upgradeDailyCompletion(existing) : weekly ? upgradeWeekly(existing) : upgradeWorkspace(existing)), revision: existing.revision,
         };
         const boardIds = new Map(imported.boards.map(b => [b.id, randomUUID()]));
         const subjectIds = new Map(imported.subjects.map(s => [s.id, randomUUID()]));
@@ -323,7 +329,7 @@ export class Repository {
             typeLists: existing.typeLists ?? [],
           } : {}),
           ...(weekly ? {
-            schemaVersion: daily ? 4 as const : 3 as const,
+            schemaVersion: optionalPriority ? 5 as const : daily ? 4 as const : 3 as const,
             weeklyItems: [...(existing.weeklyItems ?? []), ...(imported.weeklyItems ?? []).map(item => ({
               ...item, id: weeklyIds.get(item.id)!, taskId: item.taskId === null ? null : taskIds.get(item.taskId)!,
             }))],

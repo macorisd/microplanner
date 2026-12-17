@@ -145,7 +145,8 @@ Future<void> performWeeklyDropAction(
           55,
         ),
         type: TaskType.unassigned,
-        priority: TaskPriority.values[item.priorityIndex],
+        priority:
+            TaskPriority.values[item.priorityIndex ?? TaskPriority.low.index],
       );
       await showMotionDialog<void>(
         context: context,

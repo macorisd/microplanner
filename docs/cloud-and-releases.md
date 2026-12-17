@@ -23,6 +23,16 @@ an app to work around a signing mismatch.
 
 ## Vercel deployment
 
+For 0.16.0, deploy the optional-priority API before updating clients. Updated
+clients advertise `X-Workspace-Schema: 5`; their first weekly write commits
+schema 5. Only independent planned content accepts `priorityIndex: null`.
+Existing explicit priorities, linked task priorities and daily completion are
+preserved. Earlier clients receive `client_upgrade_required` after upgrade,
+including attempted downgrade writes and imports. Exact accepted requests remain
+idempotent for supported clients. The retired default-priority preference stays
+on the wire solely for earlier caches and queued requests; it no longer affects
+creation. Keep this compatible API after an account upgrades.
+
 For 0.15.0, deploy the individual daily-completion API before updating clients.
 Android CI and signed publication use Gradle dependency caching and
 `scripts/build_android_ci.py` for bounded download retries. Only explicit transient

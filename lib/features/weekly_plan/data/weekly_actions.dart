@@ -314,10 +314,13 @@ class WeeklyActions {
       return Future.value(false);
     }
     final task = original.tasks.where((t) => t.id == source.taskId).firstOrNull;
+    if (task != null && edited.priorityIndex == null) {
+      return Future.value(false);
+    }
     final updatedTask = task?.copyWith(
       name: edited.name,
       description: edited.description,
-      priority: TaskPriority.values[edited.priorityIndex],
+      priority: TaskPriority.values[edited.priorityIndex!],
     );
     var next = original.copyWith(
       weeklyItems: original.weeklyItems

@@ -92,6 +92,21 @@ void main() {
           rows.update(rect.top, (count) => count + 1, ifAbsent: () => 1);
         }
         expect(rows.values, [7, 7, 7]);
+        if (platform == TargetPlatform.windows) {
+          expect(
+            tester.getSize(
+              find.byKey(const ValueKey('weekly-default-color-swatch')),
+            ),
+            const Size(40, 40),
+          );
+          final defaultRect = tester.getRect(
+            find.byKey(const ValueKey('weekly-default-color')),
+          );
+          final paletteRect = tester.getRect(find.byType(ColorChoices));
+          expect(defaultRect.right, lessThan(paletteRect.left));
+          expect(defaultRect.top, closeTo(paletteRect.top, .01));
+          expect(defaultRect.bottom, closeTo(paletteRect.bottom, .01));
+        }
         await tester.ensureVisible(find.byType(TaskPrioritySelector));
         await tester.pumpAndSettle();
         final selector = find.byType(TaskPrioritySelector);
@@ -107,6 +122,64 @@ void main() {
           find.descendant(of: selector, matching: find.text('!!!')),
           findsOneWidget,
         );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      '$platform standalone priority starts empty and can be cleared on edit',
+      (tester) async {
+        final (h, _, _) = await setup(
+          tester,
+          const WeeklyPlanScreen(),
+          platform: platform,
+          size: const Size(700, 1100),
+        );
+        await tester.tap(find.byTooltip(RegExp('Add to ')).first);
+        await tester.pumpAndSettle();
+        TaskPriority? selected() => tester
+            .widget<TaskPrioritySelector>(find.byType(TaskPrioritySelector))
+            .value;
+        expect(selected(), isNull);
+        await tester.enterText(
+          find.byType(TextFormField).first,
+          'Optional priority',
+        );
+        await tester.ensureVisible(find.text('High'));
+        await tester.tap(find.text('High'));
+        await tester.pump();
+        expect(selected(), TaskPriority.high);
+        await tester.tap(find.text('High'));
+        await tester.pump();
+        expect(selected(), isNull);
+        await tester.tap(find.text('Create item'));
+        await tester.runAsync(settleAsync);
+        await tester.pumpAndSettle();
+        expect(h.workspace.snapshot.weeklyItems.single.priorityIndex, isNull);
+        expect(find.text('!'), findsNothing);
+        expect(find.text('!!'), findsNothing);
+        expect(find.text('!!!'), findsNothing);
+        await tester.tap(find.text('Optional priority'));
+        await tester.pumpAndSettle();
+        expect(selected(), isNull);
+        await tester.ensureVisible(find.text('Low'));
+        await tester.tap(find.text('Low'));
+        await tester.pump();
+        expect(selected(), TaskPriority.low);
+        await tester.tap(find.text('Save changes'));
+        await tester.runAsync(settleAsync);
+        await tester.pumpAndSettle();
+        expect(h.workspace.snapshot.weeklyItems.single.priorityIndex, 0);
+        await tester.tap(find.text('Optional priority'));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(find.text('Low'));
+        await tester.tap(find.text('Low'));
+        await tester.pump();
+        expect(selected(), isNull);
+        await tester.tap(find.text('Save changes'));
+        await tester.runAsync(settleAsync);
+        await tester.pumpAndSettle();
+        expect(h.workspace.snapshot.weeklyItems.single.priorityIndex, isNull);
         expect(tester.takeException(), isNull);
       },
     );
@@ -277,6 +350,7 @@ void main() {
         boardRowBackground(boardColor),
       );
       expect(find.text('Original description'), findsOneWidget);
+      expect(find.textContaining('Content changes apply'), findsNothing);
       final priority = find.byType(TaskPrioritySelector);
       expect(
         tester.widget<TaskPrioritySelector>(priority).onChanged,
@@ -297,6 +371,13 @@ void main() {
       expect(
         find.descendant(of: priority, matching: find.text('Low')),
         findsOneWidget,
+      );
+      await tester.ensureVisible(find.text('High'));
+      await tester.tap(find.text('High'));
+      await tester.pump();
+      expect(
+        tester.widget<TaskPrioritySelector>(priority).value,
+        TaskPriority.high,
       );
       await tester.ensureVisible(find.text('Low'));
       await tester.tap(find.text('Low'));

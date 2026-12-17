@@ -34,7 +34,7 @@ export const dataSchema = z.object({
   boards: z.array(boardSchema).min(1).max(300),
   subjects: z.array(subjectSchema).max(3000),
   tasks: z.array(taskSchema).max(10000),
-  schemaVersion: z.union([z.literal(2), z.literal(3), z.literal(4)]).optional(),
+  schemaVersion: z.union([z.literal(2), z.literal(3), z.literal(4), z.literal(5)]).optional(),
   weeklyItems: z.array(weeklyItemSchema).max(10000).optional(),
   weeklyPlacements: z.array(weeklyPlacementSchema).max(20000).optional(),
   weeklyPreferences: weeklyPreferencesSchema.optional(),
@@ -74,7 +74,11 @@ export const dataSchema = z.object({
           data.weeklyPlacements.some(placement => !itemIds.has(placement.itemId))) {
         ctx.addIssue({ code: 'custom', message: 'Invalid weekly planning relationship or order' });
       }
-      if (data.schemaVersion === 4 &&
+      if (data.weeklyItems.some(item => item.priorityIndex === null &&
+          ((data.schemaVersion ?? 1) < 5 || item.taskId !== null))) {
+        ctx.addIssue({ code: 'custom', message: 'Only independent schema-5 items may have no priority' });
+      }
+      if ((data.schemaVersion ?? 1) >= 4 &&
           (data.weeklyPlacements.some(placement => placement.isCompleted === undefined) ||
            data.weeklyPreferences.completeLinkedItems === undefined)) {
         ctx.addIssue({ code: 'custom', message: 'Invalid individual completion data or preferences' });

@@ -93,11 +93,7 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
   );
   late final WorkspaceSnapshot _original = _actions.data.clone();
   late final WeeklyItem _initial = widget.placementId == null
-      ? WeeklyItem(
-          id: const Uuid().v4(),
-          name: '',
-          priorityIndex: _original.weeklyPreferences.defaultPriorityIndex,
-        )
+      ? WeeklyItem(id: const Uuid().v4(), name: '')
       : WeeklyData.resolve(
           _original,
           _original.weeklyItems.firstWhere(
@@ -117,7 +113,7 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
   late final _description = TextEditingController(
     text: _initial.description ?? '',
   )..addListener(_changed);
-  late int _priority = _initial.priorityIndex;
+  late int? _priority = _initial.priorityIndex;
   late bool _completed = _initial.isCompleted;
   late int? _color = _initial.textColor;
   late final String _date = widget.date;
@@ -201,7 +197,7 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
           draft: source.copyWith(
             name: _edited.name,
             description: _edited.description,
-            priority: TaskPriority.values[_priority],
+            priority: TaskPriority.values[_priority!],
           ),
           hasExternalChanges: _dirty,
           onSave: (updated) => _actions.saveTask(
@@ -236,9 +232,6 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
     final board = _actions.data.boards
         .where((b) => b.id == source?.boardId)
         .firstOrNull;
-    final count = _original.weeklyPlacements
-        .where((p) => p.itemId == _initial.id)
-        .length;
     final defaultColor = WeeklyData.color(
       _actions.data,
       _initial.copyWith(textColor: null),
@@ -286,17 +279,6 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
                   DateFormat.yMMMMEEEEd().format(PlanDate.parse(_date)),
                   style: const TextStyle(color: AppColors.textSecondary),
                 ),
-                if (count > 1)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: Text(
-                      'Content changes apply to all $count linked appearances. Each keeps its own completion, day and order.',
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
                 const SizedBox(height: 16),
                 if (_new) ...[
                   TextButton.icon(
@@ -386,72 +368,172 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
                 const SizedBox(height: 8),
                 const FormSectionTitle('Text color'),
                 const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: ChoiceChip(
-                    key: const ValueKey('weekly-default-color'),
-                    showCheckmark: false,
-                    backgroundColor: AppColors.surface,
-                    selectedColor: AppColors.primaryLight,
-                    labelStyle: const TextStyle(color: AppColors.textPrimary),
-                    side: BorderSide(
-                      color: _color == null
-                          ? AppColors.primary
-                          : AppColors.divider,
-                    ),
-                    avatar: Container(
-                      key: const ValueKey('weekly-default-color-swatch'),
-                      width: 18,
-                      height: 18,
-                      decoration: BoxDecoration(
-                        color: Color(defaultColor),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: AppColors.divider),
-                      ),
-                    ),
-                    label: Text(
-                      linked ? 'Default color (from board)' : 'Default color',
-                    ),
-                    selected: _color == null,
-                    onSelected: !_enabled
-                        ? null
-                        : (_) {
-                            FocusManager.instance.primaryFocus?.unfocus();
-                            setState(() => _color = null);
-                          },
-                  ),
-                ),
-                const SizedBox(height: 8),
-                IgnorePointer(
-                  ignoring: !_enabled,
-                  child: ExcludeFocus(
-                    excluding: !_enabled,
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 328),
-                        child: ColorChoices(
-                          color: effectiveColor,
-                          palette: linked
-                              ? [
-                                  for (final value in boardColors)
-                                    if (value != defaultColor) value,
-                                  if (defaultColor != 0xff000000) 0xff000000,
-                                ]
-                              : null,
-                          onChanged: (value) {
-                            if (!_enabled) return;
-                            FocusManager.instance.primaryFocus?.unfocus();
-                            setState(() => _color = value);
-                          },
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final palette = IgnorePointer(
+                      ignoring: !_enabled,
+                      child: ExcludeFocus(
+                        excluding: !_enabled,
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 328),
+                            child: ColorChoices(
+                              color: effectiveColor,
+                              palette: linked
+                                  ? [
+                                      for (final value in boardColors)
+                                        if (value != defaultColor) value,
+                                      if (defaultColor != 0xff000000)
+                                        0xff000000,
+                                    ]
+                                  : null,
+                              onChanged: (value) {
+                                if (!_enabled) return;
+                                FocusManager.instance.primaryFocus?.unfocus();
+                                setState(() => _color = value);
+                              },
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  ),
+                    );
+                    if (Theme.of(context).platform == TargetPlatform.windows &&
+                        constraints.maxWidth >= 432) {
+                      return IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: Semantics(
+                                button: true,
+                                selected: _color == null,
+                                child: Material(
+                                  key: const ValueKey('weekly-default-color'),
+                                  color: _color == null
+                                      ? AppColors.primaryLight
+                                      : AppColors.surface,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                    side: BorderSide(
+                                      color: _color == null
+                                          ? AppColors.primary
+                                          : AppColors.divider,
+                                    ),
+                                  ),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: InkWell(
+                                    onTap: !_enabled
+                                        ? null
+                                        : () {
+                                            FocusManager.instance.primaryFocus
+                                                ?.unfocus();
+                                            setState(() => _color = null);
+                                          },
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(8),
+                                      child: Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Container(
+                                            key: const ValueKey(
+                                              'weekly-default-color-swatch',
+                                            ),
+                                            width: 40,
+                                            height: 40,
+                                            decoration: BoxDecoration(
+                                              color: Color(defaultColor),
+                                              shape: BoxShape.circle,
+                                              border: Border.all(
+                                                color: AppColors.divider,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(height: 8),
+                                          Text(
+                                            linked
+                                                ? 'Default color (from board)'
+                                                : 'Default color',
+                                            textAlign: TextAlign.center,
+                                            style: const TextStyle(
+                                              color: AppColors.textPrimary,
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            SizedBox(width: 328, child: palette),
+                          ],
+                        ),
+                      );
+                    }
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: ChoiceChip(
+                            key: const ValueKey('weekly-default-color'),
+                            showCheckmark: false,
+                            backgroundColor: AppColors.surface,
+                            selectedColor: AppColors.primaryLight,
+                            labelStyle: const TextStyle(
+                              color: AppColors.textPrimary,
+                            ),
+                            side: BorderSide(
+                              color: _color == null
+                                  ? AppColors.primary
+                                  : AppColors.divider,
+                            ),
+                            avatar: Container(
+                              key: const ValueKey(
+                                'weekly-default-color-swatch',
+                              ),
+                              width: 18,
+                              height: 18,
+                              decoration: BoxDecoration(
+                                color: Color(defaultColor),
+                                shape: BoxShape.circle,
+                                border: Border.all(color: AppColors.divider),
+                              ),
+                            ),
+                            label: Text(
+                              linked
+                                  ? 'Default color (from board)'
+                                  : 'Default color',
+                            ),
+                            selected: _color == null,
+                            onSelected: !_enabled
+                                ? null
+                                : (_) {
+                                    FocusManager.instance.primaryFocus
+                                        ?.unfocus();
+                                    setState(() => _color = null);
+                                  },
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        palette,
+                      ],
+                    );
+                  },
                 ),
                 const SizedBox(height: 16),
                 TaskPrioritySelector(
-                  value: TaskPriority.values[_priority],
+                  value: _priority == null
+                      ? null
+                      : TaskPriority.values[_priority!],
+                  onClear: !_enabled || linked
+                      ? null
+                      : () => setState(() => _priority = null),
                   onChanged: !_enabled
                       ? null
                       : (value) => setState(() => _priority = value.index),

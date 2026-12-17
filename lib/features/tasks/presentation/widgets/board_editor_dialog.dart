@@ -406,12 +406,12 @@ class _BoardEditorDialogState extends State<BoardEditorDialog>
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        Expanded(child: const FormSectionTitle('Board icon')),
+                        const SizedBox(width: AppTheme.spacingMedium),
                         SizedBox(
                           width: 328,
                           child: const FormSectionTitle('Board color'),
                         ),
-                        const SizedBox(width: AppTheme.spacingMedium),
-                        Expanded(child: const FormSectionTitle('Board icon')),
                       ],
                     ),
                     const SizedBox(height: AppTheme.spacingSmall),
@@ -419,6 +419,8 @@ class _BoardEditorDialogState extends State<BoardEditorDialog>
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          Expanded(child: icon),
+                          const SizedBox(width: AppTheme.spacingMedium),
                           SizedBox(
                             width: 328,
                             child: ColorChoices(
@@ -427,8 +429,6 @@ class _BoardEditorDialogState extends State<BoardEditorDialog>
                                   setState(() => _color = value),
                             ),
                           ),
-                          const SizedBox(width: AppTheme.spacingMedium),
-                          Expanded(child: icon),
                         ],
                       ),
                     ),

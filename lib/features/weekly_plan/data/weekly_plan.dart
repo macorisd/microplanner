@@ -49,7 +49,7 @@ class WeeklyItem {
     required this.name,
     this.taskId,
     this.description,
-    this.priorityIndex = 1,
+    this.priorityIndex,
     this.isCompleted = false,
     this.textColor,
   });
@@ -57,7 +57,7 @@ class WeeklyItem {
   final String? taskId;
   final String name;
   final String? description;
-  final int priorityIndex;
+  final int? priorityIndex;
   final bool isCompleted;
   final int? textColor;
 
@@ -77,7 +77,7 @@ class WeeklyItem {
     taskId: json['taskId'] as String?,
     name: json['name'] as String,
     description: json['description'] as String?,
-    priorityIndex: json['priorityIndex'] as int,
+    priorityIndex: json['priorityIndex'] as int?,
     isCompleted: json['isCompleted'] as bool,
     textColor: json['textColor'] as int?,
   );
@@ -97,7 +97,7 @@ class WeeklyItem {
     Object? taskId = _unset,
     String? name,
     Object? description = _unset,
-    int? priorityIndex,
+    Object? priorityIndex = _unset,
     bool? isCompleted,
     Object? textColor = _unset,
   }) => WeeklyItem(
@@ -107,7 +107,9 @@ class WeeklyItem {
     description: identical(description, _unset)
         ? this.description
         : description as String?,
-    priorityIndex: priorityIndex ?? this.priorityIndex,
+    priorityIndex: identical(priorityIndex, _unset)
+        ? this.priorityIndex
+        : priorityIndex as int?,
     isCompleted: isCompleted ?? this.isCompleted,
     textColor: identical(textColor, _unset)
         ? this.textColor
@@ -168,6 +170,7 @@ class WeeklyPreferences {
   final int firstWeekday;
   final bool showCompleted;
   final bool showWeekNumbers;
+  // Retained for old cached/queued workspaces only; new items have no priority.
   final int defaultPriorityIndex;
   final bool openLastWeek;
   final bool completeLinkedItems;

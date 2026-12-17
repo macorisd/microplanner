@@ -141,6 +141,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final android = Theme.of(context).platform == TargetPlatform.android;
+    final windows = Theme.of(context).platform == TargetPlatform.windows;
     final backInset = MediaQuery.systemGestureInsetsOf(context).left;
     final compact = android || MediaQuery.sizeOf(context).width < 850;
     final short = MediaQuery.sizeOf(context).height < 360;
@@ -262,24 +263,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ],
         ),
-        floatingActionButton: android || page != DashboardPage.board
+        floatingActionButtonAnimator: windows
+            ? FloatingActionButtonAnimator.noAnimation
+            : null,
+        floatingActionButton:
+            android || (!windows && page != DashboardPage.board)
             ? null
-            : PressFeedback(
-                child: short
-                    ? FloatingActionButton.small(
-                        tooltip: 'New Task',
-                        onPressed: workspace.canWrite
-                            ? () => _add(context)
-                            : null,
-                        child: const Icon(Icons.add_rounded),
-                      )
-                    : FloatingActionButton.extended(
-                        onPressed: workspace.canWrite
-                            ? () => _add(context)
-                            : null,
-                        icon: const Icon(Icons.add_rounded),
-                        label: const Text('New Task'),
-                      ),
+            : Offstage(
+                offstage: page != DashboardPage.board,
+                child: PressFeedback(
+                  child: short
+                      ? FloatingActionButton.small(
+                          tooltip: 'New Task',
+                          onPressed: workspace.canWrite
+                              ? () => _add(context)
+                              : null,
+                          child: const Icon(Icons.add_rounded),
+                        )
+                      : FloatingActionButton.extended(
+                          onPressed: workspace.canWrite
+                              ? () => _add(context)
+                              : null,
+                          icon: const Icon(Icons.add_rounded),
+                          label: const Text('New Task'),
+                        ),
+                ),
               ),
       ),
     );

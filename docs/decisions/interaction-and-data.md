@@ -221,6 +221,15 @@ Source: [approved 0.11.0 plan](../plans/plan-20261102T143728008Z-version0.11.0.m
 
 ## Weekly planning
 
+- Independent planned-item priority is nullable and initially absent. Clicking
+  the selected priority clears it; linked board tasks retain required priority,
+  with edits synchronized as before. Preserve existing priorities, copy values
+  (including null) and the resolved value when unlinking/deleting a source.
+  Add to board uses ordinary Low only when the source has no priority, editable
+  in the full creation draft before save. Retire Default item priority settings;
+  creation always starts with none. Protect the versioned null contract from
+  incompatible clients without replacing their pending data. Source: approved
+  0.16.0 plan Q01/Q02, 2026-12-17.
 Source: explicit user requirements on 2026-12-11, captured in the
 [0.14.0 plan](../plans/plan-20261211T154622028Z-version0.14.0.md). These are the
 requested product contract, not a claim that implementation is complete. The
@@ -363,11 +372,12 @@ plan retains the eight answered decisions and full-plan approval evidence.
   Source: full daily-completion plan approval, 2026-12-15.
 - Settings > Weekly Planner includes Week starts on (Monday; any weekday),
   Show completed items (on),
-  Show week numbers (off; ISO), Default item priority (Medium; Low/Medium/High)
+  Show week numbers (off; ISO)
   and On opening Weekly Plan (current week, with last viewed week as an option).
   Sync these preference values with the account; keep viewed date/position,
   focused day and scroll per account/device. Visibility filtering preserves
-  manual order and records. Default priority affects only new standalone items.
+  manual order and records. Default item priority was retired by the approved
+  0.16.0 plan; independent creation starts without priority.
   Changing week start never moves saved dates. Preserve Settings navigation and
   account isolation. Highlight days was removed by the user's PR #27 refinement
   on 2026-12-11; gray headers are fixed. The original survey is retained in the plan.

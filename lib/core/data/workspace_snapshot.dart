@@ -39,7 +39,7 @@ class WorkspaceSnapshot {
     bool upgradeLegacy = true,
   }) {
     final version = json['schemaVersion'] as int? ?? 1;
-    if (version < 1 || version > 4) {
+    if (version < 1 || version > 5) {
       throw const FormatException(
         'Update microplanner to read this workspace.',
       );
@@ -327,7 +327,7 @@ class WorkspaceSnapshot {
           weeklyItems != null ||
               weeklyPlacements != null ||
               weeklyPreferences != null
-          ? 4
+          ? 5
           : schemaVersion ?? this.schemaVersion,
       boardTypes: boardTypes ?? this.boardTypes,
       typeLists: typeLists ?? this.typeLists,
