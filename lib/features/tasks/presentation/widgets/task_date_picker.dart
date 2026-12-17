@@ -175,12 +175,9 @@ class _TaskDatePickerDialogState extends State<TaskDatePickerDialog> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    widget.title,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
+                EditorHeading(
+                  title: widget.title,
+                  icon: Icons.calendar_today_rounded,
                 ),
                 if (_input)
                   Padding(
@@ -190,7 +187,6 @@ class _TaskDatePickerDialogState extends State<TaskDatePickerDialog> {
                       keyboardType: TextInputType.number,
                       inputFormatters: const [DateDigitsFormatter()],
                       limit: 10,
-                      validationLines: 2,
                       validator: _error,
                       autofocus: true,
                       decoration: InputDecoration(

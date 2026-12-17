@@ -84,6 +84,7 @@ class _SubjectDialogState extends State<SubjectDialog>
         canSubmit: _canSave,
         onSubmit: _save,
         child: FormDialog(
+          icon: Icons.circle_outlined,
           title: Text(widget.title),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -103,6 +104,7 @@ class _SubjectDialogState extends State<SubjectDialog>
                 ),
                 onSubmitted: (_) => _save(),
               ),
+              const SizedBox(height: AppTheme.spacingSmall),
               const FormSectionTitle('Color'),
               const SizedBox(height: AppTheme.spacingSmall),
               ColorChoices(

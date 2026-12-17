@@ -1,3 +1,4 @@
+import '../../../../core/widgets/form_heading.dart';
 import 'task_priority_selector.dart';
 import '../../../../core/widgets/form_actions.dart';
 import '../../../../core/widgets/form_section_title.dart';
@@ -242,18 +243,7 @@ class _AddTaskDialogState extends State<AddTaskDialog>
                               // Header
                               Row(
                                 children: [
-                                  Container(
-                                    width: 40,
-                                    height: 40,
-                                    decoration: BoxDecoration(
-                                      color: AppColors.primaryLight,
-                                      borderRadius: BorderRadius.circular(10),
-                                    ),
-                                    child: const Icon(
-                                      Icons.add_task_rounded,
-                                      color: AppColors.primary,
-                                    ),
-                                  ),
+                                  const FormIcon(Icons.add_task_rounded),
                                   const SizedBox(width: AppTheme.spacingMedium),
                                   Expanded(
                                     child: Text(
@@ -280,7 +270,6 @@ class _AddTaskDialogState extends State<AddTaskDialog>
                               LimitedTextField(
                                 controller: _nameController,
                                 validateOnBlur: true,
-                                errorInLabel: true,
                                 errorLabelBuilder: (error) =>
                                     _nameController.text.trim().isEmpty
                                     ? error
@@ -304,7 +293,6 @@ class _AddTaskDialogState extends State<AddTaskDialog>
                                 ),
                                 child: LimitedTextField(
                                   controller: _descriptionController,
-                                  errorInLabel: true,
                                   errorLabelBuilder: (_) =>
                                       'Max. ${NumberFormat.decimalPattern('en').format(WorkspaceLimits.description)} characters.',
                                   limit: WorkspaceLimits.description,

@@ -40,6 +40,10 @@ practices, not optional examples.
   inventory of modified and reviewed forms for delivery. These checks also apply
   when changing a single control in a repeated component. Source: explicit
   consistency and fit audit, 2026-12-17.
+  Verify the leading title icon and label-based validation on every affected
+  editor/picker: pristine, invalid, corrected, duplicate/legacy and long-error
+  states must keep field/footer geometry stable and expose the complete error.
+  Source: global validation and form-header decisions, 2026-12-17.
 
 ## Windows
 

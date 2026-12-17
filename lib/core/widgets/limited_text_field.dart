@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'form_message.dart';
 
 /// Uses the API's UTF-16 length without splitting emoji or composed characters.
 class ContractLengthFormatter extends TextInputFormatter {
@@ -36,11 +35,6 @@ class ContractLengthFormatter extends TextInputFormatter {
 }
 
 class LimitedTextField extends StatefulWidget {
-  /// Align adjacent controls with the input surface rather than its message row.
-  static double supportingHeightOf(BuildContext context, {int lines = 1}) =>
-      FormMessage.heightOf(context, lines: lines) +
-      (Theme.of(context).useMaterial3 ? 4 : 8);
-
   final TextEditingController controller;
   final int limit;
   final String? Function(String?) validator;
@@ -56,8 +50,6 @@ class LimitedTextField extends StatefulWidget {
   final TextStyle? style;
   final TextInputType? keyboardType;
   final String? errorText;
-  final int validationLines;
-  final bool errorInLabel;
   final String Function(String error)? errorLabelBuilder;
   final List<TextInputFormatter> inputFormatters;
   const LimitedTextField({
@@ -77,8 +69,6 @@ class LimitedTextField extends StatefulWidget {
     this.style,
     this.keyboardType,
     this.errorText,
-    this.validationLines = 1,
-    this.errorInLabel = false,
     this.errorLabelBuilder,
     this.inputFormatters = const [],
   });
@@ -95,7 +85,7 @@ class _LimitedTextFieldState extends State<LimitedTextField> {
 
   String? _validate(String? value) {
     final error = widget.validator(value);
-    if (widget.errorInLabel && _lastValidationError != error) {
+    if (_lastValidationError != error) {
       _lastValidationError = error;
       final revision = ++_validationRevision;
       // Validation may run during the field's build. Update its label after
@@ -130,15 +120,14 @@ class _LimitedTextFieldState extends State<LimitedTextField> {
       :style,
       :keyboardType,
       :errorText,
-      :validationLines,
       :onSubmitted,
       :limit,
       :inputFormatters,
       :decoration,
     ) = widget;
-    final labelError = widget.errorInLabel ? errorText ?? _labelError : null;
+    final labelError = errorText ?? _labelError;
     final showLabelError = labelError != null;
-    return Semantics(
+    final field = Semantics(
       label: showLabelError ? '${decoration.labelText}. $labelError' : null,
       liveRegion: showLabelError,
       child: TextFormField(
@@ -162,9 +151,7 @@ class _LimitedTextFieldState extends State<LimitedTextField> {
             : TextCapitalization.none,
         validator: _validate,
         forceErrorText: errorText,
-        errorBuilder: (context, error) => widget.errorInLabel
-            ? const SizedBox.shrink()
-            : FormMessage(message: error, lines: validationLines),
+        errorBuilder: (context, error) => const SizedBox.shrink(),
         autovalidateMode: AutovalidateMode.onUserInteraction,
         onFieldSubmitted: onSubmitted,
         onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
@@ -190,9 +177,7 @@ class _LimitedTextFieldState extends State<LimitedTextField> {
                   color: Colors.red.shade700,
                 )
               : decoration.floatingLabelStyle,
-          helper: widget.errorInLabel
-              ? const SizedBox.shrink()
-              : FormMessage(lines: validationLines),
+          helper: const SizedBox.shrink(),
           suffix: ValueListenableBuilder<TextEditingValue>(
             valueListenable: controller,
             builder: (context, value, _) => value.text.length < limit * 0.8
@@ -205,6 +190,11 @@ class _LimitedTextFieldState extends State<LimitedTextField> {
           ),
         ),
       ),
+    );
+    return Tooltip(
+      message: labelError ?? '',
+      excludeFromSemantics: true,
+      child: field,
     );
   }
 }

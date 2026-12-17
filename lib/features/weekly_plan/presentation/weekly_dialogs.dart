@@ -277,9 +277,9 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
-                  _new ? 'New planned item' : 'Edit planned item',
-                  style: Theme.of(context).textTheme.headlineSmall,
+                EditorHeading(
+                  title: _new ? 'New planned item' : 'Edit planned item',
+                  icon: _new ? Icons.add_task_rounded : Icons.edit_outlined,
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -336,7 +336,6 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
                   autofocus: _new,
                   enabled: _enabled,
                   validateOnBlur: true,
-                  errorInLabel: true,
                   decoration: const InputDecoration(labelText: 'Name'),
                   style: const TextStyle(color: Colors.black),
                 ),
@@ -346,7 +345,6 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
                   limit: WorkspaceLimits.description,
                   validator: WorkspaceLimits.descriptionError,
                   enabled: _enabled,
-                  errorInLabel: true,
                   maxLines: 2,
                   minLines: 2,
                   focusNode: _descriptionFocus,

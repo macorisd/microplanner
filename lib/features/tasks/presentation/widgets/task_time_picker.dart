@@ -191,9 +191,9 @@ class _TaskTimePickerDialogState extends State<TaskTimePickerDialog> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    localizations.timePickerDialHelpText,
-                    style: Theme.of(context).textTheme.titleLarge,
+                  EditorHeading(
+                    title: localizations.timePickerDialHelpText,
+                    icon: Icons.access_time_rounded,
                   ),
                   const SizedBox(height: 20),
                   LayoutBuilder(
@@ -241,16 +241,9 @@ class _TaskTimePickerDialogState extends State<TaskTimePickerDialog> {
                               children: [
                                 Expanded(child: hour),
                                 Padding(
-                                  padding:
-                                      const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                      ).copyWith(
-                                        bottom: _input
-                                            ? LimitedTextField.supportingHeightOf(
-                                                context,
-                                              )
-                                            : 0,
-                                      ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
                                   child: Text(
                                     ':',
                                     style: Theme.of(

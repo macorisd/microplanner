@@ -5,6 +5,7 @@ import 'package:microplanner/core/data/workspace_controller.dart';
 import 'package:microplanner/core/theme/app_theme.dart';
 import 'package:microplanner/core/widgets/limited_text_field.dart';
 import 'package:microplanner/core/widgets/form_actions.dart';
+import 'package:microplanner/core/widgets/form_message.dart';
 import 'package:microplanner/features/boards/providers/boards_provider.dart';
 import 'package:microplanner/features/tasks/data/models/task.dart';
 import 'package:microplanner/features/tasks/presentation/widgets/add_task_dialog.dart';
@@ -126,10 +127,10 @@ void main() {
             final buttonTop = tester
                 .getTopLeft(find.widgetWithText(TextButton, 'Cancel'))
                 .dy;
-            // Reserved name message row + balanced footer; no duplicate spacer.
+            // Inline validation leaves only the shared footer margin.
             expect(
               buttonTop - bottom,
-              platform == TargetPlatform.windows ? 32 : 36,
+              platform == TargetPlatform.windows ? 12 : 16,
             );
           }
           await tester.enterText(field, 'A valid name');
@@ -215,6 +216,13 @@ void main() {
         expect(tester.getRect(find.byKey(key)), before);
         expect(tester.getRect(find.text('Footer')), footer);
         expect(find.text(error.value!), findsOneWidget);
+        expect(find.byTooltip(error.value!), findsOneWidget);
+        expect(find.byType(FormMessage), findsNothing);
+        final decoration = tester
+            .widget<InputDecorator>(find.byType(InputDecorator))
+            .decoration;
+        expect(decoration.labelText, error.value);
+        expect(decoration.floatingLabelStyle?.color, Colors.red.shade700);
         error.value = null;
         await tester.pumpAndSettle();
         expect(tester.getRect(find.byKey(key)), before);

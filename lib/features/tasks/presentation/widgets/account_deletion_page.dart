@@ -157,6 +157,7 @@ class _DeleteAccountDialogState extends State<_DeleteAccountDialog> {
           },
         },
         child: FormDialog(
+          icon: Icons.person_remove_outlined,
           title: const Text('Delete account'),
           content: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

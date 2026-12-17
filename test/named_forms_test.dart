@@ -9,6 +9,7 @@ import 'package:microplanner/core/data/workspace_delta.dart';
 import 'package:microplanner/core/theme/app_theme.dart';
 import 'package:microplanner/core/widgets/form_message.dart';
 import 'package:microplanner/core/widgets/form_actions.dart';
+import 'package:microplanner/core/widgets/form_heading.dart';
 import 'package:microplanner/features/boards/data/models/subject.dart';
 import 'package:microplanner/features/boards/providers/boards_provider.dart';
 import 'package:microplanner/features/tasks/data/models/task.dart';
@@ -150,6 +151,7 @@ void main() {
             }
             await tester.pumpAndSettle();
             final field = find.byType(TextFormField).first;
+            expect(find.byType(FormIcon), findsOneWidget);
             final editable = tester.widget<EditableText>(
               find.descendant(of: field, matching: find.byType(EditableText)),
             );
@@ -169,6 +171,21 @@ void main() {
             await tester.pumpAndSettle();
             expect(find.text('Please enter a name.'), findsOneWidget);
             expect(tester.getRect(field), before);
+            final invalid = tester
+                .widget<InputDecorator>(
+                  find.descendant(
+                    of: field,
+                    matching: find.byType(InputDecorator),
+                  ),
+                )
+                .decoration;
+            expect(invalid.labelText, 'Please enter a name.');
+            expect(invalid.floatingLabelBehavior, FloatingLabelBehavior.always);
+            expect(invalid.floatingLabelStyle?.color, Colors.red.shade700);
+            expect(
+              find.descendant(of: field, matching: find.byType(FormMessage)),
+              findsNothing,
+            );
             // The same form must retain its actions when the viewport and IME
             // leave only a small scrolling body, including on creation routes.
             tester.view.physicalSize = const Size(360, 700);

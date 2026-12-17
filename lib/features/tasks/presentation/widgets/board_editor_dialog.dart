@@ -129,6 +129,7 @@ class _BoardEditorDialogState extends State<BoardEditorDialog>
       () => showMotionDialog<TaskTypeList>(
         context: context,
         builder: (context) => FormDialog(
+          icon: Icons.playlist_add_rounded,
           title: const Text('Apply a default list'),
           content: Column(
             mainAxisSize: MainAxisSize.min,
@@ -224,6 +225,7 @@ class _BoardEditorDialogState extends State<BoardEditorDialog>
         () => showDialog<bool>(
           context: context,
           builder: (context) => FormDialog(
+            icon: Icons.save_outlined,
             title: const Text('Save list changes?'),
             content: Text(
               'Removing these entries will clear the subject from $subjectCount ${subjectCount == 1 ? 'task' : 'tasks'} and the task type from $typeCount ${typeCount == 1 ? 'task' : 'tasks'}.',
@@ -363,6 +365,7 @@ class _BoardEditorDialogState extends State<BoardEditorDialog>
             onSubmitted: (_) => _save(),
             decoration: const InputDecoration(labelText: 'Board name'),
           ),
+          const SizedBox(height: AppTheme.spacingSmall),
           LayoutBuilder(
             builder: (context, constraints) {
               final desktop =

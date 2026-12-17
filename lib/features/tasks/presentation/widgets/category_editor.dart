@@ -50,6 +50,7 @@ Future<String?> chooseBoardIcon(BuildContext context, String selected) async {
   final result = await showMotionDialog<String>(
     context: context,
     builder: (context) => FormDialog(
+      icon: Icons.interests_outlined,
       title: const Text('Choose an icon'),
       content: Align(
         alignment: Alignment.center,
@@ -366,16 +367,9 @@ class _CategoryDialogState extends State<_CategoryDialog> {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Padding(
-                            padding: EdgeInsets.only(
-                              bottom: LimitedTextField.supportingHeightOf(
-                                context,
-                              ),
-                            ),
-                            child: AspectRatio(
-                              aspectRatio: 1,
-                              child: _iconChoice(showLabel: false),
-                            ),
+                          AspectRatio(
+                            aspectRatio: 1,
+                            child: _iconChoice(showLabel: false),
                           ),
                           const SizedBox(width: AppTheme.spacingMedium),
                           Expanded(child: _nameField()),
@@ -391,12 +385,7 @@ class _CategoryDialogState extends State<_CategoryDialog> {
                 return Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Padding(
-                      padding: EdgeInsets.only(
-                        bottom: LimitedTextField.supportingHeightOf(context),
-                      ),
-                      child: _iconChoice(),
-                    ),
+                    _iconChoice(),
                     const SizedBox(width: 16),
                     Expanded(child: _nameField()),
                   ],
@@ -404,12 +393,17 @@ class _CategoryDialogState extends State<_CategoryDialog> {
               }
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [_nameField(), _iconChoice()],
+                children: [
+                  _nameField(),
+                  const SizedBox(height: 8),
+                  _iconChoice(),
+                ],
               );
             },
           )
         else ...[
           _nameField(),
+          const SizedBox(height: 8),
           const FormSectionTitle('Color'),
           const SizedBox(height: AppTheme.spacingSmall),
           ColorChoices(
@@ -444,6 +438,7 @@ class EditableCategoryList extends StatelessWidget {
       await showDialog<void>(
         context: context,
         builder: (context) => FormDialog(
+          icon: Icons.info_outline_rounded,
           title: Text('Cannot add $label'),
           content: Text(
             '${isTemplate ? 'A list' : 'A board'} can have up to 25 ${useIcon ? 'task types' : 'subjects'}.',

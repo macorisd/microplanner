@@ -563,7 +563,7 @@ void main() {
     await tester.tap(find.byTooltip('Switch to input'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField), '31/02/2026extra');
-    await tester.pump();
+    await tester.pumpAndSettle();
     final field = tester.widget<TextField>(find.byType(TextField));
     expect(field.controller!.text.length, 10);
     expect(find.text('Enter a valid date.'), findsOneWidget);

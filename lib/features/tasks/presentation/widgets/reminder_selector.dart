@@ -126,6 +126,7 @@ class _DurationEditorState extends State<DurationEditor> {
     canSubmit: minutes != null && minutes != widget.minutes,
     onSubmit: _save,
     child: FormDialog(
+      icon: Icons.notifications_outlined,
       title: const Text('Custom reminder'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
@@ -133,7 +134,6 @@ class _DurationEditorState extends State<DurationEditor> {
           LimitedTextField(
             controller: _value,
             limit: 5,
-            validationLines: 2,
             errorText: minutes == null
                 ? 'Choose a duration from 1 minute to 7 days.'
                 : null,
@@ -147,6 +147,7 @@ class _DurationEditorState extends State<DurationEditor> {
                 : null,
             onSubmitted: (_) => _save(),
           ),
+          const SizedBox(height: 8),
           DropdownButtonFormField<int>(
             initialValue: _unit,
             decoration: const InputDecoration(labelText: 'Unit'),

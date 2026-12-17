@@ -4,6 +4,7 @@ import 'package:microplanner/core/constants/app_constants.dart';
 import 'package:microplanner/core/theme/app_colors.dart';
 import 'package:microplanner/core/theme/app_theme.dart';
 import 'package:microplanner/core/widgets/form_actions.dart';
+import 'package:microplanner/core/widgets/form_heading.dart';
 import 'package:microplanner/core/widgets/form_section_title.dart';
 import 'package:microplanner/features/tasks/data/models/task.dart';
 import 'package:microplanner/features/tasks/presentation/widgets/task_date_picker.dart';
@@ -102,6 +103,7 @@ void main() {
           }
           await tester.pumpAndSettle();
           expectBalancedFooter(tester, platform);
+          expect(find.byType(FormIcon), findsOneWidget);
           for (final label in ['Text color', 'Priority']) {
             final title = find.descendant(
               of: find.byWidgetPredicate(

@@ -49,11 +49,31 @@ user refinements (initial consolidation 2026-11-02; audited against
 
 ## Forms and cards
 
+- Every form uses the task form's leading icon treatment beside its title: a
+  coherent action/entity icon in the shared 40-pixel pale rounded container,
+  with the same title alignment and spacing. Reuse existing headings rather
+  than creating a different header for planned items, named editors, selectors
+  or confirmations. Nested views retain their functional Back control instead
+  of adding a competing leading badge. Preserve footer margins and phone fit.
+  Source: explicit all-form icon consistency decision, 2026-12-17.
+- Field validation consistently replaces the field's label with its red warning,
+  as in Name in New planned item. Restore the ordinary label when corrected;
+  preserve the original accessible field name, the complete error and stable
+  input geometry. Do not reserve or display a separate warning row beneath
+  names, descriptions, manual dates/times or reminder values. Long messages
+  remain available through the field tooltip and accessibility without pushing
+  adjacent controls or obscuring them. Use explicit ordinary gaps after removing
+  old supporting-message space, and keep adjacent icons aligned to the input.
+  General save/connection errors are separate from field validation and retain
+  their existing recoverable notices. Source: explicit global validation
+  consistency decision, 2026-12-17; supersedes below-field validation rows.
+
 Shared implementation references for repeated form structures:
 
 | Structure | Reuse / accepted reference |
 | --- | --- |
 | White action strip and action geometry | [FormFooter / FormActions](../../lib/core/widgets/form_actions.dart), as used by New Task. |
+| Leading title icon and header | [FormIcon / FormHeading](../../lib/core/widgets/form_heading.dart), used by task, named and planned-item editors. |
 | Section headings | [FormSectionTitle](../../lib/core/widgets/form_section_title.dart), matching Text color. |
 | Rounded frame, scrolling body, fixed footer | [EditorPanel](../../lib/features/tasks/presentation/widgets/editor_panel.dart), with full content/footer measurement keys for nested views. |
 | Expanded Description | [expandDescription](../../lib/features/tasks/presentation/widgets/expanded_description.dart), using the complete source geometry. |
@@ -91,7 +111,8 @@ Shared implementation references for repeated form structures:
   above the form, with full messages and the appropriate retry, refresh or
   review action while preserving the draft. Remove the task-form footer's
   reserved message area. Date, time and custom-reminder errors remain inside
-  their own selectors. This replaces the earlier shared footer-error design;
+  their own selectors, now using the same red-label convention. This replaces
+  the earlier shared footer-error design;
   the user approved this proposal on 2026-12-14. Use consistent 8-pixel
   gaps between input surfaces and neighboring rows, including Name/Description
   and both sides of the Completed row. The form's completion mark is 28 pixels
@@ -200,16 +221,16 @@ Shared implementation references for repeated form structures:
   On Android, the invisible target may remain larger to preserve the required
   touch area. Source: user screenshot refinement, 2026-11-09.
 - Validation and save-error messages must not change form/dialog height or move
-  its controls. Reserve stable message space in shared fields and status areas;
-  preserve complete messages through scrolling and accessibility on narrow screens.
+  its controls. Field validation uses stable floating labels; separate general
+  status areas preserve complete messages through scrolling and accessibility.
   Source: user correction, 2026-11-04.
-- Board forms keep compact vertical spacing: no extra gap after the name's
-  reserved message row, no divider between Subjects and Task types, and a compact
-  stable save-error slot in Edit Board's scrolling content. New Board shares its
-  fixed name message row with save failures instead of reserving a second status area.
+- Board forms keep compact vertical spacing: use the ordinary field gap after
+  Name, no divider between Subjects and Task types, and a compact stable general
+  save-error slot in Edit Board's scrolling content. New Board keeps save failures
+  accessible without reserving a second status area.
   Source: user spacing review, 2026-11-04.
-- Align adjacent icons and punctuation with the text input's filled surface,
-  excluding its reserved validation area. Date/time mode switches, Cancel and
+- Align adjacent icons and punctuation with the text input's filled surface.
+  Date/time mode switches, Cancel and
   Apply share a vertically centered footer row aligned to the right edge; wrap
   only when space requires it.
   Source: user screenshot review, 2026-11-04.
@@ -217,8 +238,8 @@ Shared implementation references for repeated form structures:
   scrolling content, visible at every scroll position and above the keyboard.
   Center the buttons vertically with the balanced shared footer padding; keep the
   stable save-error row in the scrolling content and reveal it when an error occurs.
-  Subject forms omit extra spacing after Name's reserved validation row before
-  Color. Source: user refinement, 2026-11-05.
+  Subject forms use the ordinary 8-pixel gap between Name and Color, without
+  a reserved validation row. Source: user refinements, 2026-11-05/2026-12-17.
 - Expanded description is a dialog with the **same size and shape** as its task
   form, a back button, the noneditable task title and description field. Keep
   unsaved content. Its expand control is compact, uses matching colors and aligns
@@ -524,7 +545,7 @@ button with its colored border and pastel fill inside; only that inner button
 opens the icon picker. The gray container is passive. Keep both headings aligned, including wrapped labels. Narrow
 Windows layouts stack the sections and retain the centered gray selector.
 Source: user refinement, 2026-11-05. Task type forms place Icon left and Name right on Windows and
-Android, aligned with the input surface rather than its validation row. On
+Android, aligned with the input surface. On
 Android the icon button is square, with both sides matching the Name surface's
 full height, including enlarged text. Stack
 only when the available width cannot fit both controls. This supersedes Android's

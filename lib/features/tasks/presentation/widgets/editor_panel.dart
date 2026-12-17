@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/widgets/disclosure_icon.dart';
 import '../../../../core/widgets/form_actions.dart';
+import '../../../../core/widgets/form_heading.dart';
 
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -116,35 +117,23 @@ class EditorHeading extends StatelessWidget {
   final VoidCallback? onClose;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      if (onBack != null)
-        IconButton(
-          tooltip: 'Back',
-          onPressed: onBack,
-          icon: const Icon(Icons.arrow_back_rounded),
-        )
-      else
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: AppColors.primaryLight,
-            borderRadius: BorderRadius.circular(10),
+  Widget build(BuildContext context) => FormHeading(
+    title: Text(title),
+    icon: icon,
+    leading: onBack == null
+        ? null
+        : IconButton(
+            tooltip: 'Back',
+            onPressed: onBack,
+            icon: const Icon(Icons.arrow_back_rounded),
           ),
-          child: Icon(icon, color: AppColors.primary),
-        ),
-      const SizedBox(width: AppTheme.spacingMedium),
-      Expanded(
-        child: Text(title, style: Theme.of(context).textTheme.headlineSmall),
-      ),
-      if (onClose != null)
-        IconButton(
-          tooltip: 'Close',
-          onPressed: onClose,
-          icon: const Icon(Icons.close_rounded),
-        ),
-    ],
+    trailing: onClose == null
+        ? null
+        : IconButton(
+            tooltip: 'Close',
+            onPressed: onClose,
+            icon: const Icon(Icons.close_rounded),
+          ),
   );
 }
 
