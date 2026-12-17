@@ -249,6 +249,16 @@ void main() {
             final footerRect = tester.getRect(footer);
             final inset = platform == TargetPlatform.windows ? 8 : 16;
             expect(footerRect.right - actionSurface.right, inset);
+            final cancelSurface = tester.getRect(
+              find.descendant(
+                of: find.widgetWithText(TextButton, 'Cancel'),
+                matching: find.byType(Material),
+              ),
+            );
+            final groupTop = cancelSurface.top < actionSurface.top
+                ? cancelSurface.top
+                : actionSurface.top;
+            expect(groupTop - footerRect.top, inset);
             expect(footerRect.bottom - actionSurface.bottom, inset);
             expect(tester.takeException(), isNull);
             await tester.pumpWidget(const SizedBox());

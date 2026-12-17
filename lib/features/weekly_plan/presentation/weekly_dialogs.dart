@@ -9,6 +9,7 @@ import '../../../core/data/workspace_snapshot.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/widgets/form_actions.dart';
+import '../../../core/widgets/form_section_title.dart';
 import '../../../core/widgets/limited_text_field.dart';
 import '../../../core/widgets/pending_action.dart';
 import '../../boards/data/board_catalog.dart';
@@ -255,9 +256,9 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
             dialog: true,
             onSubmit: _save,
             canSubmit: _canSave,
-            compactFooter: true,
+            contentKey: _panel,
+            footerKey: _footer,
             footer: FormActions(
-              key: _footer,
               children: [
                 TextButton(
                   onPressed: actionBlocked ? null : closeForm,
@@ -273,7 +274,6 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
               ],
             ),
             child: Column(
-              key: _panel,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -327,7 +327,7 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
                     icon: const Icon(Icons.edit_outlined),
                     label: const Text('Edit board task'),
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
                 ],
                 LimitedTextField(
                   controller: _name,
@@ -361,6 +361,9 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
                                   context,
                                   _description,
                                   taskName: _name.text,
+                                  emptyName: _new
+                                      ? 'New planned item'
+                                      : 'Edit planned item',
                                   panelKey: _panel,
                                   footerKey: _footer,
                                   canSubmit: () => _canSave,
@@ -383,10 +386,7 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
                         },
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  'Text color',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
+                const FormSectionTitle('Text color'),
                 const SizedBox(height: 8),
                 Align(
                   alignment: Alignment.centerLeft,
@@ -458,7 +458,6 @@ class _WeeklyItemDialogState extends State<WeeklyItemDialog>
                       ? null
                       : (value) => setState(() => _priority = value.index),
                 ),
-                if (_new) const SizedBox(height: 4),
               ],
             ),
           ),

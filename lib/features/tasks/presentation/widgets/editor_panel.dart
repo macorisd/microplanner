@@ -16,39 +16,50 @@ class EditorPanel extends StatelessWidget {
     this.onSubmit,
     this.canSubmit = false,
     this.footer,
-    this.compactFooter = false,
+    this.contentKey,
+    this.footerKey,
+    this.width = 480,
+    this.contentPadding,
   });
   final Widget child;
   final bool dialog;
   final VoidCallback? onSubmit;
   final bool canSubmit;
   final Widget? footer;
-  final bool compactFooter;
+  final GlobalKey? contentKey, footerKey;
+  final double width;
+  final EdgeInsets? contentPadding;
 
   @override
   Widget build(BuildContext context) {
     final compact =
         usesTouchControls(context) || MediaQuery.sizeOf(context).width < 600;
     final contents = SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        compact ? AppTheme.spacingMedium : AppTheme.spacingLarge,
-        compact ? AppTheme.spacingMedium : AppTheme.spacingLarge,
-        compact ? AppTheme.spacingMedium : AppTheme.spacingLarge,
-        footer == null
-            ? (compact ? AppTheme.spacingMedium : AppTheme.spacingLarge)
-            : (compactFooter ? 0 : AppTheme.spacingSmall),
+      child: Padding(
+        key: contentKey,
+        padding:
+            contentPadding ??
+            EdgeInsets.fromLTRB(
+              compact ? AppTheme.spacingMedium : AppTheme.spacingLarge,
+              compact ? AppTheme.spacingMedium : AppTheme.spacingLarge,
+              compact ? AppTheme.spacingMedium : AppTheme.spacingLarge,
+              footer == null
+                  ? (compact ? AppTheme.spacingMedium : AppTheme.spacingLarge)
+                  : 0,
+            ),
+        child: child,
       ),
-      child: child,
     );
     if (dialog) {
       final panel = Dialog(
         insetPadding: EdgeInsets.symmetric(
           horizontal: compact ? 16 : 40,
-          vertical: 24,
+          vertical: MediaQuery.sizeOf(context).height < 420 ? 12 : 24,
         ),
         clipBehavior: Clip.antiAlias,
         child: SizedBox(
-          width: 480,
+          key: const ValueKey('editor-panel-frame'),
+          width: width,
           child: footer == null
               ? contents
               : Column(
@@ -56,7 +67,7 @@ class EditorPanel extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Flexible(child: contents),
-                    FormFooter(compactTop: compactFooter, child: footer!),
+                    FormFooter(key: footerKey, child: footer!),
                   ],
                 ),
         ),

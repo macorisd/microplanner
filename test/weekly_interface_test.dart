@@ -45,6 +45,7 @@ Future<(Harness, BoardsProvider, WeeklyViewStorage)> setup(
   double scale = 1,
   bool reducedMotion = false,
   bool durable = false,
+  ThemeData Function()? theme,
 }) async {
   final h = Harness(cache: durable ? _WeeklyJournal() : null);
   await tester.runAsync(() async {
@@ -71,11 +72,13 @@ Future<(Harness, BoardsProvider, WeeklyViewStorage)> setup(
       child: MaterialApp(
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         supportedLocales: const [Locale('en', 'GB')],
-        theme: ThemeData(
-          platform: platform,
-          colorScheme: AppTheme.lightColorScheme,
-          useMaterial3: true,
-        ),
+        theme:
+            theme?.call() ??
+            ThemeData(
+              platform: platform,
+              colorScheme: AppTheme.lightColorScheme,
+              useMaterial3: true,
+            ),
         builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(
             textScaler: TextScaler.linear(scale),
@@ -750,7 +753,7 @@ void main() {
       expect(
         tester.getRect(find.widgetWithText(TextButton, 'Cancel')).top -
             lastOption.bottom,
-        closeTo(8, .01),
+        closeTo(16, .01),
       );
       await tester.tap(find.text('Cancel'));
       await tester.pumpAndSettle();

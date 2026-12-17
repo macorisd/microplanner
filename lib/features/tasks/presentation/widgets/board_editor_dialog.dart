@@ -1,4 +1,5 @@
 import '../../../../core/widgets/form_actions.dart';
+import '../../../../core/widgets/form_section_title.dart';
 import 'form_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -369,7 +370,6 @@ class _BoardEditorDialogState extends State<BoardEditorDialog>
               final sideBySide = desktop && constraints.maxWidth >= 432;
               final icon = IconChoice(
                 label: 'Board icon',
-                labelStyle: Theme.of(context).textTheme.titleMedium,
                 showLabel: !sideBySide,
                 filledPanel: desktop,
                 color: Color(_color),
@@ -388,10 +388,7 @@ class _BoardEditorDialogState extends State<BoardEditorDialog>
               final colors = Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Board color',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
+                  const FormSectionTitle('Board color'),
                   const SizedBox(height: AppTheme.spacingSmall),
                   ColorChoices(
                     color: _color,
@@ -408,18 +405,10 @@ class _BoardEditorDialogState extends State<BoardEditorDialog>
                       children: [
                         SizedBox(
                           width: 328,
-                          child: Text(
-                            'Board color',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
+                          child: const FormSectionTitle('Board color'),
                         ),
                         const SizedBox(width: AppTheme.spacingMedium),
-                        Expanded(
-                          child: Text(
-                            'Board icon',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                        ),
+                        Expanded(child: const FormSectionTitle('Board icon')),
                       ],
                     ),
                     const SizedBox(height: AppTheme.spacingSmall),

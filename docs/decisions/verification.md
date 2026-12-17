@@ -33,6 +33,13 @@ practices, not optional examples.
   reservations and accumulated padding. Check compact/large layouts, keyboard
   and error states, plus actual installations on both platforms. Passing margin
   assertions or inspecting isolated footers does not establish visual quality.
+  Compare actual footer top, bottom and right margins, the shared dark/bold
+  section headings and nested Description frame sizes. Check whether each form
+  still fits the Redmi without keyboard-induced scrolling; increase available
+  dialog space where needed instead of degrading the design. Keep a concrete
+  inventory of modified and reviewed forms for delivery. These checks also apply
+  when changing a single control in a repeated component. Source: explicit
+  consistency and fit audit, 2026-12-17.
 
 ## Windows
 

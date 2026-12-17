@@ -39,7 +39,6 @@ Future<bool?> chooseWeeklyDuplicate(
   context: context,
   builder: (context) => FormDialog(
     title: const Text('Copy item'),
-    compactFooter: true,
     content: Column(
       mainAxisSize: MainAxisSize.min,
       children: [

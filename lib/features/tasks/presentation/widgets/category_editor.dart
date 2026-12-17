@@ -1,4 +1,5 @@
 import '../../../../core/widgets/form_actions.dart';
+import '../../../../core/widgets/form_section_title.dart';
 import 'form_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
@@ -100,7 +101,6 @@ class IconChoice extends StatelessWidget {
     required this.icon,
     required this.color,
     required this.onPressed,
-    this.labelStyle,
     this.showLabel = true,
     this.filledPanel = false,
   });
@@ -109,7 +109,6 @@ class IconChoice extends StatelessWidget {
   final IconData icon;
   final Color color;
   final VoidCallback? onPressed;
-  final TextStyle? labelStyle;
   final bool showLabel;
   final bool filledPanel;
 
@@ -147,7 +146,7 @@ class IconChoice extends StatelessWidget {
           ? CrossAxisAlignment.stretch
           : CrossAxisAlignment.start,
       children: [
-        Text(label, style: labelStyle),
+        FormSectionTitle(label),
         const SizedBox(height: AppTheme.spacingSmall),
         selector,
       ],
@@ -361,7 +360,7 @@ class _CategoryDialogState extends State<_CategoryDialog> {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Icon'),
+                    const FormSectionTitle('Icon'),
                     const SizedBox(height: AppTheme.spacingSmall),
                     IntrinsicHeight(
                       child: Row(
@@ -411,7 +410,7 @@ class _CategoryDialogState extends State<_CategoryDialog> {
           )
         else ...[
           _nameField(),
-          const Text('Color'),
+          const FormSectionTitle('Color'),
           const SizedBox(height: AppTheme.spacingSmall),
           ColorChoices(
             color: _color,
@@ -474,9 +473,7 @@ class EditableCategoryList extends StatelessWidget {
     children: [
       Row(
         children: [
-          Expanded(
-            child: Text(title, style: Theme.of(context).textTheme.titleMedium),
-          ),
+          Expanded(child: FormSectionTitle(title)),
           IconButton(
             tooltip: 'Add $label',
             onPressed: () => _add(context),

@@ -3,6 +3,7 @@ import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_motion.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/form_section_title.dart';
 
 /// Shared task-form priority choices and geometry.
 class TaskPrioritySelector extends StatelessWidget {
@@ -74,7 +75,7 @@ class TaskPrioritySelector extends StatelessWidget {
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Text(label, style: Theme.of(context).textTheme.labelMedium),
+      FormSectionTitle(label),
       const SizedBox(height: 8),
       Row(
         children: [

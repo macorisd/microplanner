@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:microplanner/core/theme/app_theme.dart';
 import 'package:microplanner/core/utils/task_date_range.dart';
+import 'package:microplanner/core/widgets/limited_text_field.dart';
 import 'package:microplanner/features/tasks/presentation/widgets/task_date_picker.dart';
 import 'package:microplanner/features/tasks/presentation/widgets/task_time_picker.dart';
 import 'package:microplanner/features/tasks/presentation/widgets/picker_actions.dart';
@@ -84,10 +85,7 @@ void main() {
             if (!time) {
               final calendar = tester.getRect(find.byType(CalendarDatePicker));
               final actions = tester.getRect(find.byType(PickerActions));
-              expect(
-                actions.top - calendar.bottom,
-                platform == TargetPlatform.windows ? inset : 0,
-              );
+              expect(actions.top - calendar.bottom, inset);
             }
             final footerRight =
                 tester
@@ -142,9 +140,18 @@ void main() {
                 .dy;
             expect(
               firstActionTop - inputBottom,
-              inInclusiveRange(0, 48),
+              inInclusiveRange(
+                0,
+                time
+                    ? 48
+                    : LimitedTextField.supportingHeightOf(
+                            tester.element(find.byType(EditableText).last),
+                            lines: 2,
+                          ) +
+                          inset,
+              ),
               reason:
-                  'Manual input must not leave a large empty band before actions.',
+                  'Only the reserved validation lines and symmetric footer may separate input from actions.',
             );
             if (width == 320) {
               // The test font has unusually wide glyphs: wrapping is permitted

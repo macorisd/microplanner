@@ -126,10 +126,10 @@ void main() {
             final buttonTop = tester
                 .getTopLeft(find.widgetWithText(TextButton, 'Cancel'))
                 .dy;
-            // Reserved name message row + body spacing + balanced footer inset.
+            // Reserved name message row + balanced footer; no duplicate spacer.
             expect(
               buttonTop - bottom,
-              platform == TargetPlatform.windows ? 40 : 44,
+              platform == TargetPlatform.windows ? 32 : 36,
             );
           }
           await tester.enterText(field, 'A valid name');

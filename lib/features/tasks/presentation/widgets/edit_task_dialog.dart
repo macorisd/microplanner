@@ -1,5 +1,6 @@
 import 'task_priority_selector.dart';
 import '../../../../core/widgets/form_actions.dart';
+import '../../../../core/widgets/form_section_title.dart';
 import 'task_time_picker.dart';
 import 'expanded_description.dart';
 import 'task_form_keyboard.dart';
@@ -230,7 +231,7 @@ class _EditTaskDialogState extends State<EditTaskDialog>
                           compact ? 16 : 24,
                           compact ? 16 : 24,
                           compact ? 16 : 24,
-                          8,
+                          0,
                         ),
                         child: Form(
                           key: _formKey,
@@ -563,10 +564,7 @@ class _EditTaskDialogState extends State<EditTaskDialog>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Deadline',
-                    style: Theme.of(context).textTheme.labelMedium,
-                  ),
+                  const FormSectionTitle('Deadline'),
                   const SizedBox(height: 2),
                   Text(
                     DateFormat(
@@ -651,7 +649,7 @@ class _EditTaskDialogState extends State<EditTaskDialog>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Time', style: Theme.of(context).textTheme.labelMedium),
+                  const FormSectionTitle('Time'),
                   const SizedBox(height: 2),
                   Text(
                     _deadlineTime.format(context),

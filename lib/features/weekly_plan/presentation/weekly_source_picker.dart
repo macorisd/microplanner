@@ -173,7 +173,6 @@ class _PickerFrame extends StatelessWidget {
                   ),
                 ),
                 FormFooter(
-                  compactTop: true,
                   child: FormActions(
                     children: [
                       TextButton(

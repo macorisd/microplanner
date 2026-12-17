@@ -33,6 +33,13 @@ user refinements (initial consolidation 2026-11-02; audited against
   Source: explicit user correction and screenshot, 2026-12-13.
 - New settings, account views and controls must follow the same visual language
   as the existing task forms/sidebar. A new feature is not a separate redesign.
+- Treat repeated visual structures across microplanner as shared design contracts,
+  including components beyond forms. Before adding or changing one, compare its
+  accepted equivalents and reuse the same components, geometry, typography,
+  spacing and interaction states. Keep these product-specific rules here, never
+  in the generic development skill. Propose a broader reusable rule when repeated
+  local preferences clearly suggest one and the user has not already confirmed
+  that scope. Source: explicit consistency and scope clarification, 2026-12-17.
 - Cancel actions are red consistently. Destructive actions and confirmations must
   remain distinguishable; subdued controls must still be readable.
 - Use Subject's rounded downward chevron for selectors throughout the app;
@@ -41,6 +48,16 @@ user refinements (initial consolidation 2026-11-02; audited against
   Source: user refinement, 2026-11-04.
 
 ## Forms and cards
+
+Shared implementation references for repeated form structures:
+
+| Structure | Reuse / accepted reference |
+| --- | --- |
+| White action strip and action geometry | [FormFooter / FormActions](../../lib/core/widgets/form_actions.dart), as used by New Task. |
+| Section headings | [FormSectionTitle](../../lib/core/widgets/form_section_title.dart), matching Text color. |
+| Rounded frame, scrolling body, fixed footer | [EditorPanel](../../lib/features/tasks/presentation/widgets/editor_panel.dart), with full content/footer measurement keys for nested views. |
+| Expanded Description | [expandDescription](../../lib/features/tasks/presentation/widgets/expanded_description.dart), using the complete source geometry. |
+| Completion and priority controls | [TaskFormCompletion](../../lib/features/tasks/presentation/widgets/task_completion.dart) and [TaskPrioritySelector](../../lib/features/tasks/presentation/widgets/task_priority_selector.dart). |
 
 - Task-form space improvements must preserve the existing rounded dialog frame,
   field shapes, typography, palette, icons and control states. The user rejected
@@ -100,9 +117,13 @@ user refinements (initial consolidation 2026-11-02; audited against
 - These forms always have a white footer outside the scrolling content, including
   short forms and small screens. Windows uses balanced footer padding of 12
   (8 in compact windows); Android uses 16 consistently, matching Edit Board.
-  Increase footer height when needed. Measure the visible button
-  surface: the bottom gap below the rightmost proceed button must equal its right
-  gap to the dialog edge, not merely the padding of an invisible touch box.
+  The top, bottom and right margins around the action surfaces must be equal;
+  keep actions right-aligned. Do not reduce only the top padding for compact
+  content, planned items, copy/board selectors, or date/time pickers. Increase
+  footer and dialog height when needed. Measure the complete visible action strip
+  and button surfaces, not merely padding inside an invisible touch box.
+  Do not add a trailing body spacer that duplicates the footer's top margin;
+  required validation content remains part of its field rather than extra padding.
   Keep actions visible above the keyboard. Cancel's
   pressed/hover/focus surface must match the proceed button's rounded shape,
   height and vertical alignment; without a proceed action, use a standard-sized
@@ -112,7 +133,22 @@ user refinements (initial consolidation 2026-11-02; audited against
   controls retain at least a 48-pixel target. Apply coherent spacing across the
   app and prioritize balanced, aligned layouts over preserving an old footer
   height. Source: user explicitly replaced capsules and required equal visible
-  bottom/right margins on 2026-11-06.
+  bottom/right margins on 2026-11-06; explicitly required top/bottom/right equality
+  in every form on 2026-12-17, using New Task as the visual reference.
+- Form section/field-group headings use the same dark, bold title style as
+  Text color: the shared title-medium typography, primary text color and weight
+  600. Apply it consistently to Priority, Color, Board color/icon, Icon, Subjects,
+  Task types, and the Deadline/Time selector headings. Preserve the separate
+  hierarchy for dialog titles, input floating labels, values, help and errors.
+  Keep the shared 8-pixel gaps between ordinary field surfaces and avoid local
+  spacer exceptions. Source: explicit all-form title/spacing audit, 2026-12-17.
+- Applying these conventions must not introduce scrolling on the Redmi where
+  the form previously fit with the keyboard closed. Let the rounded dialog grow
+  within the available safe area before accepting a new scroll requirement;
+  preserve readable text, controls, footer and content. Smaller screens, enlarged
+  text, keyboard and intrinsically long content may still scroll. Verify the
+  whole component and its variants whenever an element is added or changed.
+  Source: explicit consistency/fit requirement, 2026-12-17.
 - Use each platform's shared footer margins in every form and picker. Android's
   Edit Board is the approved reference; remove the Edit Task-only exception and
   inconsistent picker margins. Source: user consistency correction, 2026-11-06.
@@ -187,6 +223,11 @@ user refinements (initial consolidation 2026-11-02; audited against
   form, a back button, the noneditable task title and description field. Keep
   unsaved content. Its expand control is compact, uses matching colors and aligns
   with adjacent fields such as Subject; it is not an oversized separate action.
+  This also applies to New planned item and both Edit planned item variants.
+  Measure the complete source frame, including body padding and fixed footer;
+  preserve its normal size after hiding the keyboard and clamp both views to
+  the same available safe area. Source: explicit planned-item correction,
+  2026-12-17.
 - Description scrollbars must remain clear of the entered text and its selection,
   including in the expanded editor; reserve space instead of painting the thumb
   over text. Source: [PR #14](https://github.com/macorisd/microplanner/pull/14).
@@ -351,12 +392,13 @@ user's eight survey answers and full-plan implementation approval that day.
   preserving the label and contrast refinements from 2026-12-13.
   New planned item adds a full-width Add existing task from board button above
   Name, using the existing Plan task light-green surface and pressed feedback.
-  Leave 12 pixels between this button and Name, and a modest 12-pixel separation
-  between its priority cards and footer actions. These replace the previous
-  8-pixel gaps in creation only. Source: installed-review refinement, 2026-12-16.
+  Leave 12 pixels between this button and Name. The shared symmetric footer and
+  ordinary content spacing replace the earlier creation-only footer gap.
+  Source: installed-review refinements, 2026-12-16/17.
   Standalone editing omits that button. Board-backed editing instead places a
   full-width Edit board task button there, with an edit pencil and the board's
-  sidebar text/background colors. Show Description in all three forms.
+  sidebar text/background colors and the same 12-pixel gap above Name. Show
+  Description in all three forms. Source: explicit follow-up, 2026-12-17.
   Priority matches the board task form's three selectable exclamation/label
   cards in every planned-item form, including linked items, and is labeled
   Priority. This replaces Q03's informational single-card layout following the
