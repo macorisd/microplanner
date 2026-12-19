@@ -123,7 +123,11 @@ export const dataSchema = z.object({
 export const saveSchema = z.object({
   revision: z.number().int().min(0), operationId: z.uuid(), data: dataSchema,
 }).strict();
-export const importSchema = saveSchema.extend({ sourceId: z.uuid() });
+export const importSchema = saveSchema.extend({
+  sourceId: z.uuid(),
+  preparedImport: z.literal(true).optional(),
+  importIds: z.record(z.string().max(310), z.string().regex(/^[\w-]{1,150}$/)).optional(),
+});
 export type WorkspaceData = z.infer<typeof dataSchema>;
 export type Workspace = WorkspaceData & { revision: number };
 export type Profile = { id: string; email: string; displayName: string; photoUrl: string | null };

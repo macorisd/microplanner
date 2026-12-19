@@ -257,7 +257,7 @@ export class Repository {
     ));
   }
 
-  async save(ownerId: string, revision: number, operationId: string, data: WorkspaceData, sourceId?: string, clientSchema = 5) {
+  async save(ownerId: string, revision: number, operationId: string, data: WorkspaceData, sourceId?: string, clientSchema = 5, importIds?: Record<string, string>, preparedImport = false) {
     return this.client.withSession(session => session.withTransaction(async () => {
       const user = await this.users.findOne({ _id: ownerId }, { session });
       if (!user) throw new ApiError(401, 'unauthorized', 'Please sign in again.');
@@ -268,7 +268,7 @@ export class Repository {
       }
       const receipts = this.db.collection<OperationReceipt>('operationReceipts');
       const receiptId = hash(`${ownerId}:${operationId}`);
-      const digest = hash(JSON.stringify({ revision, data, sourceId: sourceId ?? null }));
+      const digest = hash(JSON.stringify({ revision, data, sourceId: sourceId ?? null, ...(importIds ? { importIds } : {}), ...(preparedImport ? { preparedImport } : {}) }));
       const operationReceipt = await receipts.findOne({ _id: receiptId, ownerId }, { session });
       if (operationReceipt) {
         if (operationReceipt.digest !== digest) {
@@ -279,7 +279,14 @@ export class Repository {
       if (sourceId) {
         const receipt = await this.db.collection<{ _id: string; ownerId: string }>('imports')
           .findOne({ _id: sourceId }, { session });
-        if (receipt?.ownerId === ownerId) return this.read(ownerId, session);
+        if (receipt?.ownerId === ownerId) {
+          if (importIds || preparedImport) {
+            // A different import operation cannot acknowledge the caller's new
+            // destination IDs. Exact receipt replay was handled above.
+            throw new ApiError(409, 'already_imported', 'These local data are already imported. Their existing items are kept; review any newer saved drafts.');
+          }
+          return this.read(ownerId, session);
+        }
         if (receipt) throw new ApiError(409, 'already_imported', 'These local data were imported to another account.');
       }
       if (user.operations.includes(operationId)) return this.read(ownerId, session);
@@ -291,64 +298,80 @@ export class Repository {
       }
       let next = data;
       if (sourceId) {
-        let existing = await this.read(ownerId, session);
-        const optionalPriority = user.workspaceSchemaVersion === 5 || data.schemaVersion === 5;
-        const daily = (user.workspaceSchemaVersion ?? 1) >= 4 || (data.schemaVersion ?? 1) >= 4;
-        const weekly = (user.workspaceSchemaVersion ?? 1) >= 3 || (data.schemaVersion ?? 1) >= 3;
-        const customized = (user.workspaceSchemaVersion ?? 1) >= 2 || (data.schemaVersion ?? 1) >= 2;
-        const imported = optionalPriority ? upgradeOptionalPriority(data) : daily ? upgradeDailyCompletion(data) : weekly ? upgradeWeekly(data) : customized ? upgradeWorkspace(data) : data;
-        if (customized || weekly) existing = {
-          ...(optionalPriority ? upgradeOptionalPriority(existing) : daily ? upgradeDailyCompletion(existing) : weekly ? upgradeWeekly(existing) : upgradeWorkspace(existing)), revision: existing.revision,
-        };
-        const boardIds = new Map(imported.boards.map(b => [b.id, randomUUID()]));
-        const subjectIds = new Map(imported.subjects.map(s => [s.id, randomUUID()]));
-        const typeIds = new Map((imported.boardTypes ?? []).map(t => [t.id, randomUUID()]));
-        const taskIds = new Map(imported.tasks.map(task => [task.id, randomUUID()]));
-        const weeklyIds = new Map((imported.weeklyItems ?? []).map(item => [item.id, randomUUID()]));
-        const dayEnds = new Map<string, number>();
-        for (const placement of existing.weeklyPlacements ?? []) {
-          dayEnds.set(placement.date, Math.max(dayEnds.get(placement.date) ?? -1, placement.position));
+        if (!preparedImport) {
+          let existing = await this.read(ownerId, session);
+          const optionalPriority = user.workspaceSchemaVersion === 5 || data.schemaVersion === 5;
+          const daily = (user.workspaceSchemaVersion ?? 1) >= 4 || (data.schemaVersion ?? 1) >= 4;
+          const weekly = (user.workspaceSchemaVersion ?? 1) >= 3 || (data.schemaVersion ?? 1) >= 3;
+          const customized = (user.workspaceSchemaVersion ?? 1) >= 2 || (data.schemaVersion ?? 1) >= 2;
+          const imported = optionalPriority ? upgradeOptionalPriority(data) : daily ? upgradeDailyCompletion(data) : weekly ? upgradeWeekly(data) : customized ? upgradeWorkspace(data) : data;
+          if (customized || weekly) existing = {
+            ...(optionalPriority ? upgradeOptionalPriority(existing) : daily ? upgradeDailyCompletion(existing) : weekly ? upgradeWeekly(existing) : upgradeWorkspace(existing)), revision: existing.revision,
+          };
+          const kinds = ['boards', 'subjects', 'boardTypes', 'tasks', 'weeklyItems', 'weeklyPlacements'] as const;
+          if (importIds) {
+            const expected = new Set(kinds.flatMap(kind => (imported[kind] ?? []).map(row => `${kind}:${row.id}`)));
+            const supplied = Object.keys(importIds);
+            const destinations = Object.values(importIds);
+            const occupied = new Set(kinds.flatMap(kind => (existing[kind] ?? []).map(row => row.id)));
+            if (supplied.length !== expected.size || supplied.some(key => !expected.has(key)) ||
+                new Set(destinations).size !== destinations.length || destinations.some(id => occupied.has(id))) {
+              throw new ApiError(400, 'invalid_import_ids', 'The import destination identifiers are invalid.');
+            }
+          }
+          const map = (kind: typeof kinds[number]) => new Map((imported[kind] ?? []).map(row =>
+            [row.id, importIds?.[`${kind}:${row.id}`] ?? randomUUID()]));
+          const boardIds = map('boards');
+          const subjectIds = map('subjects');
+          const typeIds = map('boardTypes');
+          const taskIds = map('tasks');
+          const weeklyIds = map('weeklyItems');
+          const placementIds = map('weeklyPlacements');
+          const dayEnds = new Map<string, number>();
+          for (const placement of existing.weeklyPlacements ?? []) {
+            dayEnds.set(placement.date, Math.max(dayEnds.get(placement.date) ?? -1, placement.position));
+          }
+          next = {
+            boards: [...existing.boards, ...imported.boards.map((b, i) => ({
+              ...b, id: boardIds.get(b.id)!, sortOrder: existing.boards.length + i,
+            }))],
+            subjects: [...existing.subjects, ...imported.subjects.map(s => ({
+              ...s, id: subjectIds.get(s.id)!, boardId: boardIds.get(s.boardId)!,
+            }))],
+            tasks: [...existing.tasks, ...imported.tasks.map(t => ({
+              ...t, id: taskIds.get(t.id)!, boardId: boardIds.get(t.boardId)!,
+              subjectId: t.subjectId === null ? null : subjectIds.get(t.subjectId)!,
+              ...((imported.schemaVersion ?? 1) >= 2 ? { typeId: t.typeId == null ? null : typeIds.get(t.typeId)! } : {}),
+            }))],
+            ...((imported.schemaVersion ?? 1) >= 2 ? {
+              schemaVersion: imported.schemaVersion,
+              boardTypes: [...(existing.boardTypes ?? []), ...(imported.boardTypes ?? []).map(t => ({
+                ...t, id: typeIds.get(t.id)!, boardId: boardIds.get(t.boardId)!,
+              }))],
+              typeLists: existing.typeLists ?? [],
+            } : {}),
+            ...(weekly ? {
+              schemaVersion: optionalPriority ? 5 as const : daily ? 4 as const : 3 as const,
+              weeklyItems: [...(existing.weeklyItems ?? []), ...(imported.weeklyItems ?? []).map(item => ({
+                ...item, id: weeklyIds.get(item.id)!, taskId: item.taskId === null ? null : taskIds.get(item.taskId)!,
+              }))],
+              weeklyPlacements: [...(existing.weeklyPlacements ?? []),
+                ...[...(imported.weeklyPlacements ?? [])].sort((a, b) => a.position - b.position).map(placement => {
+                  const position = (dayEnds.get(placement.date) ?? -1) + 1;
+                  dayEnds.set(placement.date, position);
+                  return { ...placement, id: placementIds.get(placement.id)!, itemId: weeklyIds.get(placement.itemId)!, position };
+                })],
+              weeklyPreferences: existing.weeklyPreferences ?? { ...defaultWeeklyPreferences },
+            } : {}),
+          };
         }
-        next = {
-          boards: [...existing.boards, ...imported.boards.map((b, i) => ({
-            ...b, id: boardIds.get(b.id)!, sortOrder: existing.boards.length + i,
-          }))],
-          subjects: [...existing.subjects, ...imported.subjects.map(s => ({
-            ...s, id: subjectIds.get(s.id)!, boardId: boardIds.get(s.boardId)!,
-          }))],
-          tasks: [...existing.tasks, ...imported.tasks.map(t => ({
-            ...t, id: taskIds.get(t.id)!, boardId: boardIds.get(t.boardId)!,
-            subjectId: t.subjectId === null ? null : subjectIds.get(t.subjectId)!,
-            ...((imported.schemaVersion ?? 1) >= 2 ? { typeId: t.typeId == null ? null : typeIds.get(t.typeId)! } : {}),
-          }))],
-          ...((imported.schemaVersion ?? 1) >= 2 ? {
-            schemaVersion: imported.schemaVersion,
-            boardTypes: [...(existing.boardTypes ?? []), ...(imported.boardTypes ?? []).map(t => ({
-              ...t, id: typeIds.get(t.id)!, boardId: boardIds.get(t.boardId)!,
-            }))],
-            typeLists: existing.typeLists ?? [],
-          } : {}),
-          ...(weekly ? {
-            schemaVersion: optionalPriority ? 5 as const : daily ? 4 as const : 3 as const,
-            weeklyItems: [...(existing.weeklyItems ?? []), ...(imported.weeklyItems ?? []).map(item => ({
-              ...item, id: weeklyIds.get(item.id)!, taskId: item.taskId === null ? null : taskIds.get(item.taskId)!,
-            }))],
-            weeklyPlacements: [...(existing.weeklyPlacements ?? []),
-              ...[...(imported.weeklyPlacements ?? [])].sort((a, b) => a.position - b.position).map(placement => {
-                const position = (dayEnds.get(placement.date) ?? -1) + 1;
-                dayEnds.set(placement.date, position);
-                return { ...placement, id: randomUUID(), itemId: weeklyIds.get(placement.itemId)!, position };
-              })],
-            weeklyPreferences: existing.weeklyPreferences ?? { ...defaultWeeklyPreferences },
-          } : {}),
-        };
         // The receipt and all imported entities commit together or not at all.
         await this.db.collection<{ _id: string; ownerId: string }>('imports')
           .insertOne({ _id: sourceId, ownerId }, { session });
       }
       dataSchema.parse(next);
       const previous = await this.read(ownerId, session);
-      if (!sourceId) next = propagateTaskCompletion(previous, next);
+      if (!sourceId || preparedImport) next = propagateTaskCompletion(previous, next, !preparedImport);
       const savedTasks = new Map(previous.tasks.map(task => [task.id, task]));
       // Omission by an older client preserves new data; null explicitly inherits.
       next = {

@@ -42,6 +42,99 @@ before(async () => {
   });
 });
 after(async () => { await app?.close(); await client?.close(); await mongo?.stop(); });
+
+test('preallocated import IDs survive receipt replay and permit dependent edits', async () => {
+  const account = await repo.login({ sub: randomUUID(), email: 'import-map@example.com' });
+  const initial = await repo.workspace(account.user.id);
+  const source = upgradeOptionalPriority(initial);
+  source.boards[0]!.name = 'Preallocated import';
+  source.tasks = [{ id: 'source-task', boardId: source.boards[0]!.id, name: 'Imported task',
+    deadline: '2030-01-01T23:55:00.000Z', createdAt: '2026-12-19T10:00:00.000Z',
+    isCompleted: false, typeIndex: 0, priorityIndex: 0, subjectId: null, typeId: null, description: null }];
+  source.weeklyItems = [{ id: 'source-content', taskId: 'source-task', name: 'Imported task',
+    priorityIndex: 0, isCompleted: false, textColor: null, description: null }];
+  source.weeklyPlacements = [{ id: 'source-placement', itemId: 'source-content', date: '2030-01-01', position: 0, isCompleted: false }];
+  const kinds = ['boards', 'subjects', 'boardTypes', 'tasks', 'weeklyItems', 'weeklyPlacements'] as const;
+  const importIds = Object.fromEntries(kinds.flatMap(kind => (source[kind] ?? []).map(row => [`${kind}:${row.id}`, randomUUID()])));
+  const body = { revision: initial.revision, operationId: randomUUID(), sourceId: randomUUID(), data: source, importIds };
+  const h5 = { authorization: `Bearer ${account.token}`, 'x-workspace-schema': '5' };
+  const call = (payload: unknown) => app.inject({ method: 'POST', url: '/workspace/import', headers: h5, payload });
+  const result = await call(body);
+  assert.equal(result.statusCode, 200, result.body);
+  const saved = result.json<Workspace>();
+  assert.equal(saved.tasks[0]!.id, importIds['tasks:source-task']);
+  assert.equal(saved.weeklyPlacements![0]!.id, importIds['weeklyPlacements:source-placement']);
+  const task = saved.tasks[0]!;
+  task.name = 'Edited before import receipt arrived';
+  const edited = await app.inject({ method: 'PUT', url: '/workspace', headers: h5,
+    payload: { revision: saved.revision, operationId: randomUUID(), data: (({ revision: _revision, ...data }) => data)(saved) } });
+  assert.equal(edited.statusCode, 200, edited.body);
+  const replay = await call(body);
+  assert.equal(replay.statusCode, 200, replay.body);
+  assert.equal(replay.json<Workspace>().tasks[0]!.name, task.name);
+  const changedMap = { ...importIds, 'tasks:source-task': randomUUID() };
+  assert.equal((await call({ ...body, importIds: changedMap })).json().code, 'operation_id_reused');
+  const secondOperation = await call({ ...body, revision: replay.json<Workspace>().revision,
+    operationId: randomUUID(), importIds: changedMap });
+  assert.equal(secondOperation.json().code, 'already_imported');
+  assert.equal((await repo.workspace(account.user.id)).revision, replay.json<Workspace>().revision);
+});
+
+test('import map validation is atomic for missing, extra, duplicate and occupied IDs', async () => {
+  const account = await repo.login({ sub: randomUUID(), email: 'invalid-import-map@example.com' });
+  const initial = await repo.workspace(account.user.id);
+  const source = upgradeOptionalPriority(initial);
+  source.boards[0]!.name = 'Invalid map fixture';
+  const kinds = ['boards', 'subjects', 'boardTypes', 'tasks', 'weeklyItems', 'weeklyPlacements'] as const;
+  const ids = Object.fromEntries(kinds.flatMap(kind => (source[kind] ?? []).map(row => [`${kind}:${row.id}`, randomUUID()])));
+  const keys = Object.keys(ids);
+  for (const bad of [{}, { ...ids, 'boards:extra': randomUUID() },
+    { ...ids, [keys[0]!]: initial.boards[0]!.id },
+    { ...ids, [keys[1]!]: ids[keys[0]!] }]) {
+    const response = await app.inject({ method: 'POST', url: '/workspace/import',
+      headers: { authorization: `Bearer ${account.token}`, 'x-workspace-schema': '5' },
+      payload: { revision: initial.revision, operationId: randomUUID(), sourceId: randomUUID(), data: source, importIds: bad } });
+    assert.equal(response.statusCode, 400, response.body);
+    assert.equal((await repo.workspace(account.user.id)).revision, initial.revision);
+  }
+});
+
+test('prepared import recovery is atomic and keeps mixed daily history', async () => {
+  const account = await repo.login({ sub: randomUUID(), email: 'prepared-import@example.com' });
+  const initial = await repo.workspace(account.user.id);
+  const data = upgradeOptionalPriority(initial);
+  data.boards.push({ ...data.boards[0]!, id: 'prepared-board', name: data.boards[0]!.name, sortOrder: 1 });
+  data.subjects.push(...Array.from({ length: 26 }, (_, index) => ({ id: `legacy-subject-${index}`,
+    boardId: 'prepared-board', name: index === 0 ? 'Legacy subject '.repeat(5) : `Subject ${index}`,
+    color: 0xff64b5f6, sortOrder: index })));
+
+  data.tasks.push({ id: 'prepared-task', boardId: 'prepared-board', name: 'Before correction',
+    deadline: '2030-01-01T23:55:00.000Z', createdAt: '2026-12-19T10:00:00.000Z',
+    isCompleted: true, typeIndex: 0, priorityIndex: 0, subjectId: null, typeId: null, description: null });
+  data.weeklyItems!.push({ id: 'prepared-content', taskId: 'prepared-task', name: 'Before correction',
+    priorityIndex: 0, isCompleted: true, textColor: null, description: null });
+  data.weeklyPlacements!.push(
+    { id: 'prepared-one', itemId: 'prepared-content', date: '2030-01-01', position: 0, isCompleted: true },
+    { id: 'prepared-two', itemId: 'prepared-content', date: '2030-01-02', position: 0, isCompleted: false });
+  const sourceId = randomUUID();
+  const headers5 = { authorization: `Bearer ${account.token}`, 'x-workspace-schema': '5' };
+  const call = (payload: unknown) => app.inject({ method: 'POST', url: '/workspace/import', headers: headers5, payload });
+  const rejected = await call({ revision: initial.revision, operationId: randomUUID(), sourceId, preparedImport: true, data });
+  assert.equal(rejected.statusCode, 400, rejected.body);
+  assert.equal((await repo.workspace(account.user.id)).revision, initial.revision);
+  assert.equal(await repo.db.collection('imports').countDocuments({ _id: sourceId }), 0);
+  data.boards[1]!.name = 'Corrected import';
+  data.tasks[0]!.name = 'Latest local task';
+  const body = { revision: initial.revision, operationId: randomUUID(), sourceId, preparedImport: true, data };
+  const accepted = await call(body);
+  assert.equal(accepted.statusCode, 200, accepted.body);
+  assert.equal(accepted.json<Workspace>().tasks[0]!.name, 'Latest local task');
+  assert.deepEqual(accepted.json<Workspace>().weeklyPlacements!.map(p => p.isCompleted), [true, false]);
+  assert.equal((await call(body)).statusCode, 200);
+  assert.equal(await repo.db.collection('imports').countDocuments({ _id: sourceId }), 1);
+  const repeated = await call({ ...body, revision: accepted.json<Workspace>().revision, operationId: randomUUID() });
+  assert.equal(repeated.json().code, 'already_imported');
+});
 async function login(sub = randomUUID()) {
   const response = await app.inject({ method: 'POST', url: '/auth/google', payload: { idToken: sub, platform: 'android' } });
   assert.equal(response.statusCode, 200, response.body);
