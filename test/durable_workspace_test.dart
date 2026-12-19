@@ -116,10 +116,11 @@ void main() {
               ? jsonResponse({'code': 'bad', 'message': 'Rejected'}, 400)
               : jsonResponse(h.server.states['A']!.toJson()),
         );
-        expect(await save, !reject);
+        expect(await save, isTrue);
         await settleAsync();
         expect(h.workspace.pendingBoardIds, isEmpty);
-        expect(boards.boards.any((b) => b.id == created.id), !reject);
+        expect(boards.boards.any((b) => b.id == created.id), isTrue);
+        expect(h.workspace.outbox!.hasFailures, reject);
         boards.dispose();
         h.dispose();
       },
@@ -150,13 +151,16 @@ void main() {
       final secondGate = Completer<http.Response>();
       h.server.nextWrite = firstGate;
       final first = tasks.toggleTaskCompletion('one');
+      await tester.pump();
       await tester.runAsync(settleAsync);
       final second = tasks.toggleTaskCompletion('two');
+      await tester.pump();
       h.server.nextWrite = secondGate;
       await tester.runAsync(() async {
         firstGate.complete(jsonResponse(h.server.states['A']!.toJson()));
         await settleAsync();
       });
+      await tester.pump();
       expect(await first, isTrue);
       expect(h.workspace.isSaving, isTrue);
       now = now.add(const Duration(seconds: 3));
@@ -167,6 +171,7 @@ void main() {
         secondGate.complete(jsonResponse(h.server.states['A']!.toJson()));
         await settleAsync();
       });
+      await tester.pump();
       expect(await second, isTrue);
       expect(h.workspace.isSaving, isFalse);
       expect(tasks.transitions['one']!.phase, TaskTransitionPhase.source);
@@ -340,7 +345,7 @@ void main() {
     },
   );
   testWidgets(
-    'a pending completion paints the source and blocks only that task',
+    'a pending completion paints the source and accepts another action',
     (tester) async {
       tester.view.physicalSize = const Size(900, 900);
       tester.view.devicePixelRatio = 1;
@@ -407,7 +412,7 @@ void main() {
       expect(visual.visual.target, TaskColumnKind.completed);
       expect(visual.visual.phase, TaskTransitionPhase.source);
       expect(tasks.upcomingTasks.map((task) => task.id), contains('one'));
-      expect(await tasks.toggleTaskCompletion('one'), isFalse);
+      final reopened = tasks.toggleTaskCompletion('one');
       expect(tasks.transitions.locked('two'), isFalse);
       await tester.runAsync(() async {
         await settleAsync();
@@ -415,9 +420,10 @@ void main() {
         await settleAsync();
       });
       expect(await result, isTrue);
+      expect(await reopened, isTrue);
       now = now.add(const Duration(milliseconds: 1001));
       await tester.pump(const Duration(milliseconds: 1001));
-      expect(tasks.completedTasks.map((task) => task.id), contains('one'));
+      expect(tasks.upcomingTasks.map((task) => task.id), contains('one'));
       now = now.add(const Duration(milliseconds: 1001));
       await tester.pump(const Duration(milliseconds: 1001));
       expect(tasks.transitions.locked('one'), isFalse);
@@ -487,6 +493,8 @@ void main() {
       await tester.tap(find.text('Create task'));
       await tester.pump();
       expect(find.byType(CircularProgressIndicator), findsNothing);
+      await tester.runAsync(settleAsync);
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byType(AddTaskDialog), findsNothing);
       await tester.runAsync(() async {
@@ -574,6 +582,8 @@ void main() {
       await tester.pump();
       await tester.tap(find.text('Create task'));
       await tester.pump();
+      await tester.runAsync(settleAsync);
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
       expect(find.byType(AddTaskDialog), findsNothing);
       expect(h.workspace.snapshot.tasks.single.name, 'Background task');
@@ -589,34 +599,37 @@ void main() {
       h.dispose();
     },
   );
-  test('refresh requested during a save runs after it finishes', () async {
-    final h = Harness(cache: _Cache());
-    await h.initialize();
-    await h.login('A');
-    final boards = BoardsProvider(h.workspace);
-    final tasks = TasksProvider(h.workspace, boards);
-    final gate = Completer<http.Response>();
-    h.server.nextWrite = gate;
-    final pending = tasks.addTask(
-      name: 'Pending',
-      deadline: DateTime(2030),
-      type: TaskType.unassigned,
-      priority: TaskPriority.low,
-    );
-    await settleAsync();
-    final reads = h.server.reads;
-    final refresh = h.workspace.refresh();
-    await settleAsync();
-    expect(h.server.reads, reads);
-    gate.complete(jsonResponse(h.server.states['A']!.toJson()));
-    expect(await pending, isTrue);
-    await refresh;
-    expect(h.server.reads, reads + 1);
-    expect(h.workspace.snapshot.tasks.single.name, 'Pending');
-    tasks.dispose();
-    boards.dispose();
-    h.dispose();
-  });
+  test(
+    'refresh requested during a save can read without draining the writer',
+    () async {
+      final h = Harness(cache: _Cache());
+      await h.initialize();
+      await h.login('A');
+      final boards = BoardsProvider(h.workspace);
+      final tasks = TasksProvider(h.workspace, boards);
+      final gate = Completer<http.Response>();
+      h.server.nextWrite = gate;
+      final pending = tasks.addTask(
+        name: 'Pending',
+        deadline: DateTime(2030),
+        type: TaskType.unassigned,
+        priority: TaskPriority.low,
+      );
+      await settleAsync();
+      final reads = h.server.reads;
+      final refresh = h.workspace.refresh();
+      await settleAsync();
+      expect(h.server.reads, reads + 1);
+      gate.complete(jsonResponse(h.server.states['A']!.toJson()));
+      expect(await pending, isTrue);
+      await refresh;
+      expect(h.server.reads, reads + 1);
+      expect(h.workspace.snapshot.tasks.single.name, 'Pending');
+      tasks.dispose();
+      boards.dispose();
+      h.dispose();
+    },
+  );
   test(
     'a stale task form preserves unrelated edits and reports conflicting edits',
     () async {
@@ -662,7 +675,8 @@ void main() {
         ),
         isFalse,
       );
-      expect(h.workspace.snapshot.tasks.single.name, 'Another device');
+      expect(h.workspace.snapshot.tasks.single.name, 'My conflicting draft');
+      expect(h.workspace.confirmedSnapshot.tasks.single.name, 'Another device');
       expect(
         h.workspace.outbox!.operations.single.delta.items.single.after!['name'],
         'My conflicting draft',

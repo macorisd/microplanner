@@ -147,38 +147,10 @@ class WeeklyActions {
   String _id() => const Uuid().v4();
 
   bool itemLocked(String itemId) {
-    final taskId = data.weeklyItems
-        .where((i) => i.id == itemId)
-        .firstOrNull
-        ?.taskId;
-    return !active ||
-        !workspace.canWrite ||
-        (workspace.outbox?.operations.any(
-              (operation) =>
-                  operation.failure == null &&
-                  operation.delta.items.any(
-                    (change) =>
-                        (change.kind == 'weeklyItems' && change.id == itemId) ||
-                        (change.kind == 'tasks' && change.id == taskId),
-                  ),
-            ) ??
-            false);
+    return !active || !workspace.canWrite;
   }
 
-  bool dayLocked(String date) =>
-      !active ||
-      !workspace.canWrite ||
-      (workspace.outbox?.operations.any(
-            (operation) =>
-                operation.failure == null &&
-                operation.delta.items.any(
-                  (change) =>
-                      change.kind == 'weeklyPlacements' &&
-                      (change.before?['date'] == date ||
-                          change.after?['date'] == date),
-                ),
-          ) ??
-          false);
+  bool dayLocked(String date) => !active || !workspace.canWrite;
 
   Future<bool> create(String date, WeeklyItem item) {
     if (dayLocked(date)) return Future.value(false);
@@ -202,8 +174,7 @@ class WeeklyActions {
   }
 
   Future<bool> schedule(String taskId, String date) {
-    if (dayLocked(date) ||
-        (workspace.outbox?.pendingTaskIds.contains(taskId) ?? false)) {
+    if (dayLocked(date)) {
       return Future.value(false);
     }
     PlanDate.parse(date);

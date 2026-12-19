@@ -97,7 +97,13 @@ class WorkspaceDelta {
   };
 
   /// Returns null when rebasing would overwrite an independently changed field.
-  WorkspaceSnapshot? apply(WorkspaceSnapshot current) {
+  WorkspaceSnapshot? apply(
+    WorkspaceSnapshot current, {
+    bool draft = false,
+    bool validate = true,
+    bool completeCreatedTasks = true,
+    Set<String> importedBoardIds = const {},
+  }) {
     final result = current.toJson();
     if (items.any((item) => item.kind.startsWith('weekly'))) {
       result['schemaVersion'] = 5;
@@ -143,19 +149,26 @@ class WorkspaceDelta {
           index[item.id] = added;
           order[item.kind]!.add(item.id);
         } else if (!_equal(currentRow, next)) {
-          return null;
+          if (!draft) return null;
+          index[item.id] = Map<String, dynamic>.of(next);
         }
       } else if (old != null && next == null) {
         if (currentRow != null) {
-          if (!_equal(currentRow, old)) return null;
+          if (!draft && !_equal(currentRow, old)) return null;
           index.remove(item.id);
         }
       } else if (old != null && next != null) {
-        if (currentRow == null) return null;
+        if (currentRow == null) {
+          if (!draft) return null;
+          index[item.id] = Map<String, dynamic>.of(next);
+          order[item.kind]!.add(item.id);
+          continue;
+        }
         // Conversion/detachment changes the authority for every shared field.
         // Do not hide concurrent content edits behind a new task reference.
         if (item.kind == 'weeklyItems' &&
             old['taskId'] != next['taskId'] &&
+            !draft &&
             !_equal(currentRow, old)) {
           return null;
         }
@@ -178,7 +191,8 @@ class WorkspaceDelta {
 
           final previousType = mapped(old);
           final nextType = mapped(next);
-          if (updated['typeId'] != previousType &&
+          if (!draft &&
+              updated['typeId'] != previousType &&
               updated['typeId'] != nextType) {
             return null;
           }
@@ -191,7 +205,8 @@ class WorkspaceDelta {
             continue;
           }
           if (_valueEqual(old[key], next[key])) continue;
-          if (!_valueEqual(updated[key], old[key]) &&
+          if (!draft &&
+              !_valueEqual(updated[key], old[key]) &&
               !_valueEqual(updated[key], next[key])) {
             return null;
           }
@@ -237,8 +252,15 @@ class WorkspaceDelta {
       }
       final snapshot = WorkspaceSnapshot.fromJson(
         result,
-      ).withTaskCompletionFrom(current);
-      return WorkspaceLimits.validate(snapshot, previous: current) == null
+      ).withTaskCompletionFrom(current, includeCreated: completeCreatedTasks);
+      return draft ||
+              !validate ||
+              WorkspaceLimits.validate(
+                    snapshot,
+                    previous: current,
+                    importedBoardIds: importedBoardIds,
+                  ) ==
+                  null
           ? snapshot
           : null;
     } catch (_) {
@@ -272,6 +294,8 @@ class WorkspaceDelta {
     }
     return a == b;
   }
+
+  static bool equal(Object? a, Object? b) => _valueEqual(a, b);
 }
 
 class WorkspaceDeltaItem {
@@ -280,6 +304,16 @@ class WorkspaceDeltaItem {
   final Map<String, dynamic>? before;
   final Map<String, dynamic>? after;
   const WorkspaceDeltaItem(this.kind, this.id, this.before, this.after);
+  String get key => '$kind:$id';
+  Set<String> get fields =>
+      before == null ||
+          after == null ||
+          (kind == 'weeklyItems' && before!['taskId'] != after!['taskId'])
+      ? {'*'}
+      : {
+          for (final field in {...before!.keys, ...after!.keys})
+            if (!WorkspaceDelta.equal(before![field], after![field])) field,
+        };
   factory WorkspaceDeltaItem.fromJson(Map<String, dynamic> json) =>
       WorkspaceDeltaItem(
         json['kind'] as String,

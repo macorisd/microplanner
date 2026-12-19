@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'package:flutter/animation.dart';
 import '../../../core/data/workspace_operation.dart';
+import '../../../core/data/workspace_delta.dart';
 import '../../../core/data/workspace_snapshot.dart';
 import '../../../core/theme/app_motion.dart';
 import '../data/models/task.dart';
@@ -21,7 +23,16 @@ typedef TaskTransitionCarry = ({
   DateTime destinationAt,
   DateTime capturedAt,
   TaskTransitionPhase phase,
+  List<TaskTransitionLayer> layers,
+  double strike,
 });
+
+class TaskTransitionLayer {
+  final TaskColumnKind? target;
+  final double strength;
+  final DateTime started, at;
+  const TaskTransitionLayer(this.target, this.strength, this.started, this.at);
+}
 
 class TaskTransition {
   final String id;
@@ -71,10 +82,8 @@ class TaskTransitions {
 
   TaskTransitions({required this.now, required this.changed});
   TaskTransition? operator [](String id) => _items[id];
-  bool locked(String id) {
-    final item = _items[id];
-    return item != null && !_arrived(item.phase);
-  }
+  // Animation phases never own the logical task or prevent another action.
+  bool locked(String id) => false;
 
   static bool _arrived(TaskTransitionPhase phase) =>
       phase == TaskTransitionPhase.destination ||
@@ -90,16 +99,137 @@ class TaskTransitions {
       ? (t.failed ? standaloneDuration - settleDuration : standaloneDuration)
       : baseDuration;
 
-  TaskTransitionCarry? _carry(TaskTransition? previous, DateTime time) =>
-      previous != null && _arrived(previous.phase)
-      ? (
-          target: previous.to,
-          started: previous.started,
-          destinationAt: previous.phaseAt,
-          capturedAt: time,
-          phase: previous.phase,
-        )
-      : null;
+  static double _fraction(Duration elapsed, Duration total) =>
+      (elapsed.inMicroseconds / total.inMicroseconds).clamp(0.0, 1.0);
+
+  static bool blendsCarry(TaskTransitionPhase phase) =>
+      phase == TaskTransitionPhase.source ||
+      phase == TaskTransitionPhase.editing ||
+      phase == TaskTransitionPhase.creating;
+
+  static double strengthAt(
+    TaskTransitionPhase phase,
+    DateTime started,
+    DateTime phaseAt,
+    DateTime at,
+  ) {
+    final base = Curves.easeOutCubic.transform(
+      _fraction(at.difference(started), baseDuration),
+    );
+    if (blendsCarry(phase)) return base;
+    if (phase == TaskTransitionPhase.destination) {
+      return 1 -
+          Curves.easeOutCubic.transform(
+            _fraction(
+              at.difference(phaseAt) - destinationHoldDuration,
+              destinationDuration - destinationHoldDuration,
+            ),
+          );
+    }
+    if (phase == TaskTransitionPhase.creationFinish) {
+      final hold = started.add(standaloneDuration - settleDuration);
+      final fadeAt = phaseAt.isAfter(hold) ? phaseAt : hold;
+      return base *
+          (1 -
+              Curves.easeOutCubic.transform(
+                _fraction(at.difference(fadeAt), settleDuration),
+              ));
+    }
+    final initial = phase == TaskTransitionPhase.rollback
+        ? Curves.easeOutCubic.transform(
+            _fraction(phaseAt.difference(started), baseDuration),
+          )
+        : 1.0;
+    return initial *
+        (1 -
+            Curves.easeOutCubic.transform(
+              _fraction(at.difference(phaseAt), settleDuration),
+            ));
+  }
+
+  static double strikeAt(
+    TaskTransitionPhase phase,
+    bool beforeCompleted,
+    bool afterCompleted,
+    DateTime started,
+    DateTime phaseAt,
+    DateTime at, {
+    double? initialStrike,
+  }) {
+    final from = initialStrike ?? (beforeCompleted ? 1.0 : 0.0);
+    final to = afterCompleted ? 1.0 : 0.0;
+    if (_arrived(phase) || phase == TaskTransitionPhase.creating) return to;
+    final progress = Curves.easeInOutCubic.transform(
+      _fraction(at.difference(started), baseDuration),
+    );
+    if (phase == TaskTransitionPhase.source ||
+        phase == TaskTransitionPhase.editing) {
+      return from + (to - from) * progress;
+    }
+    final failedAt = Curves.easeInOutCubic.transform(
+      _fraction(phaseAt.difference(started), baseDuration),
+    );
+    final reverse = Curves.easeInOutCubic.transform(
+      _fraction(at.difference(phaseAt), settleDuration),
+    );
+    return (from + (to - from) * failedAt) * (1 - reverse) + from * reverse;
+  }
+
+  TaskTransitionCarry? _carry(TaskTransition? previous, DateTime time) {
+    if (previous == null || previous.after == null) return null;
+    final strength = strengthAt(
+      previous.phase,
+      previous.started,
+      previous.phaseAt,
+      time,
+    );
+    var layers = <TaskTransitionLayer>[
+      if (blendsCarry(previous.phase))
+        for (final layer in previous.carry?.layers ?? <TaskTransitionLayer>[])
+          if (layer.strength * (1 - strength) > 0.0001)
+            TaskTransitionLayer(
+              layer.target,
+              layer.strength * (1 - strength),
+              layer.started,
+              layer.at,
+            ),
+      if (strength > 0.0001)
+        TaskTransitionLayer(previous.to, strength, previous.started, time),
+    ];
+    // Human interactions retain the exact composite. Bound adversarial bursts
+    // by summarizing only the oldest layers of the same tint.
+    if (layers.length > 64) {
+      final tail = layers.sublist(0, layers.length - 60);
+      final summary = <TaskColumnKind?, TaskTransitionLayer>{};
+      for (final layer in tail) {
+        final old = summary[layer.target];
+        summary[layer.target] = TaskTransitionLayer(
+          layer.target,
+          (old?.strength ?? 0) + layer.strength,
+          layer.started,
+          layer.at,
+        );
+      }
+      layers = [...summary.values, ...layers.sublist(layers.length - 60)];
+    }
+    return (
+      target: previous.to,
+      started: previous.started,
+      destinationAt: previous.phaseAt,
+      capturedAt: time,
+      phase: previous.phase,
+      layers: List.unmodifiable(layers),
+      strike: strikeAt(
+        previous.phase,
+        previous.before?.isCompleted ?? false,
+        previous.after?.isCompleted ?? false,
+        previous.started,
+        previous.phaseAt,
+        time,
+        initialStrike: previous.carry?.strike,
+      ),
+    );
+  }
 
   void seed(String owner, List<Task> tasks, DateTime seenAt) {
     _timer?.cancel();
@@ -138,6 +268,7 @@ class TaskTransitions {
     List<Task> tasks,
     List<WorkspaceOperation> operations, {
     bool syncing = false,
+    List<Task>? workingTasks,
   }) {
     final time = now();
     if (_syncing && !syncing) {
@@ -155,48 +286,58 @@ class TaskTransitions {
       _owner = owner;
       revision++;
     }
-    final current = {for (final task in tasks) task.id: task};
+    final current = {for (final task in workingTasks ?? tasks) task.id: task};
     final byOperation = {
       for (final operation in operations) operation.id: operation,
     };
     final taskOperations = <String>{};
+    final latest = <String, (WorkspaceOperation, WorkspaceDeltaItem)>{};
     for (final operation in operations) {
       for (final item in operation.delta.items.where(
         (item) => item.kind == 'tasks',
       )) {
-        taskOperations.add(item.id);
-        final previous = _items[item.id];
-        if (operation.failure != null ||
-            locked(item.id) ||
-            previous?.operationId == operation.id) {
-          continue;
-        }
-        final before = _previous[item.id] ?? _read(item.before);
-        final after = _read(item.after);
-        final from = before == null ? null : column(before, time);
-        final to = after == null ? null : column(after, time);
-        final sameColumnEdit =
-            before != null &&
-            after != null &&
-            from == to &&
-            before.boardId == after.boardId;
-        _items[item.id] = TaskTransition(
-          id: item.id,
-          operationId: operation.id,
-          before: before,
-          after: after,
-          from: from,
-          to: to,
-          started: time,
-          carry: _carry(previous, time),
-          phase: before == null
-              ? TaskTransitionPhase.creating
-              : sameColumnEdit
-              ? TaskTransitionPhase.editing
-              : TaskTransitionPhase.source,
-        );
-        revision++;
+        latest[item.id] = (operation, item);
       }
+    }
+    for (final pair in latest.values) {
+      final operation = pair.$1;
+      final item = pair.$2;
+      taskOperations.add(item.id);
+      final previous = _items[item.id];
+      if (operation.failure != null || previous?.operationId == operation.id) {
+        continue;
+      }
+      final before = item.before == null
+          ? null
+          : previous?.phase == TaskTransitionPhase.source
+          ? previous!.before
+          : _previous[item.id] ?? _read(item.before);
+      // A stale editor's unchanged deadline/type is not part of its command.
+      // Geometry follows the applied working target, never the raw form row.
+      final after = workingTasks == null ? _read(item.after) : current[item.id];
+      final from = before == null ? null : column(before, time);
+      final to = after == null ? null : column(after, time);
+      final sameColumnEdit =
+          before != null &&
+          after != null &&
+          from == to &&
+          before.boardId == after.boardId;
+      _items[item.id] = TaskTransition(
+        id: item.id,
+        operationId: operation.id,
+        before: before,
+        after: after,
+        from: from,
+        to: to,
+        started: time,
+        carry: _carry(previous, time),
+        phase: before == null
+            ? TaskTransitionPhase.creating
+            : sameColumnEdit
+            ? TaskTransitionPhase.editing
+            : TaskTransitionPhase.source,
+      );
+      revision++;
     }
     for (final transition in _items.values.toList()) {
       if (transition.operationId == null) continue;
@@ -204,7 +345,7 @@ class TaskTransitions {
       if (operation?.failure != null && !transition.failed) {
         transition.failed = true;
         revision++;
-      } else if (operation == null &&
+      } else if ((operation == null || operation.settled) &&
           !transition.confirmed &&
           !transition.failed &&
           transition.phase != TaskTransitionPhase.rollback) {
@@ -223,7 +364,8 @@ class TaskTransitions {
       for (final entry in _previous.entries) {
         final old = entry.value;
         final next = current[entry.key];
-        if (locked(entry.key) || taskOperations.contains(entry.key)) {
+        if (_items.containsKey(entry.key) ||
+            taskOperations.contains(entry.key)) {
           continue;
         }
         final from = column(old, _previousAt!);
@@ -281,8 +423,7 @@ class TaskTransitions {
                   t.after != null) ||
               time.difference(t.started) >= _sourceMinimum(t))) {
         if (t.failed) {
-          t.phase = TaskTransitionPhase.rollback;
-          t.phaseAt = time;
+          _items.remove(entry.key);
           revision++;
         } else if (t.after == null) {
           _items.remove(entry.key);
@@ -340,23 +481,7 @@ class TaskTransitions {
   }
 
   List<Task> present(List<Task> current) {
-    final result = {for (final task in current) task.id: task};
-    for (final transition in _items.values) {
-      if (transition.phase == TaskTransitionPhase.source ||
-          transition.phase == TaskTransitionPhase.rollback) {
-        if (transition.before != null) {
-          result[transition.id] = transition.before!;
-        } else if (transition.after != null) {
-          result[transition.id] = transition.after!;
-        } else {
-          result.remove(transition.id);
-        }
-      } else if (transition.phase == TaskTransitionPhase.creating &&
-          transition.after != null) {
-        result[transition.id] = transition.after!;
-      }
-    }
-    return result.values.toList();
+    return current;
   }
 
   TaskColumnKind displayedColumn(Task task, DateTime time) {

@@ -187,7 +187,7 @@ void main() {
           tracker.update('A', [updated], []);
           expect(
             tracker.present([updated]).single.isCompleted,
-            old.isCompleted,
+            updated.isCompleted,
           );
           expect(
             tracker.displayedColumn(tracker.present([updated]).single, now),
@@ -213,7 +213,7 @@ void main() {
   }
 
   testWidgets(
-    'slow work holds the source; failed work rolls back; unrelated tasks progress',
+    'slow work holds the source; failed work releases its visual; unrelated tasks progress',
     (tester) async {
       var now = start;
       final tracker = TaskTransitions(now: () => now, changed: () {});
@@ -230,7 +230,7 @@ void main() {
       expect(tracker['one']!.phase, TaskTransitionPhase.source);
       first.failure = 'Rejected';
       tracker.update('A', [one, twoDone], [first]);
-      expect(tracker['one']!.phase, TaskTransitionPhase.rollback);
+      expect(tracker['one'], isNull);
       expect(tracker['two']!.phase, TaskTransitionPhase.destination);
       expect(
         tracker
@@ -252,7 +252,7 @@ void main() {
   );
 
   testWidgets(
-    'an early failure still finishes the base animation before rollback',
+    'an early failure finishes the base effect without reverting local data',
     (tester) async {
       var now = start;
       final tracker = TaskTransitions(now: () => now, changed: () {});
@@ -266,7 +266,7 @@ void main() {
       expect(tracker['failed']!.phase, TaskTransitionPhase.source);
       now = start.add(const Duration(milliseconds: 1001));
       await tester.pump(const Duration(milliseconds: 1001));
-      expect(tracker['failed']!.phase, TaskTransitionPhase.rollback);
+      expect(tracker['failed'], isNull);
       now = start.add(const Duration(milliseconds: 2002));
       await tester.pump(const Duration(milliseconds: 1001));
       expect(tracker['failed'], isNull);

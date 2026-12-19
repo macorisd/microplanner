@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../../core/data/workspace_controller.dart';
 import '../../../core/data/workspace_snapshot.dart';
+import '../../../core/data/workspace_submission.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../boards/data/board_catalog.dart';
@@ -235,9 +236,9 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     _persistSoon();
   }
 
-  Future<void> _run(Future<bool> future) async {
+  Future<void> _run(Future<bool> Function() action) async {
     final workspace = context.read<WorkspaceController>();
-    final result = await future.catchError((Object _) => false);
+    final result = await WorkspaceSubmission.capture(action).accepted;
     if (!result && mounted && workspace.ownerId == _owner) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -300,7 +301,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
       _finishDrag();
       unawaited(
         _run(
-          WeeklyActions(
+          () => WeeklyActions(
             context.read<WorkspaceController>(),
           ).toggleCompletion(id),
         ),
@@ -320,7 +321,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
           context,
           id,
           action,
-          onWrite: (future) => unawaited(_run(future)),
+          onWrite: (action) => unawaited(_run(action)),
         );
       } finally {
         _modal = false;
@@ -355,7 +356,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
             mounted &&
             actions.active &&
             PlanDate.key(date) != placement.date) {
-          unawaited(_run(actions.move(id, PlanDate.key(date))));
+          unawaited(_run(() => actions.move(id, PlanDate.key(date))));
         }
       } finally {
         _modal = false;
@@ -426,7 +427,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
       onEdit: (id) => _edit(date, id),
       onMove: (id, beforeId) {
         _finishDrag();
-        _run(actions.move(id, date, beforeId: beforeId));
+        _run(() => actions.move(id, date, beforeId: beforeId));
       },
       onDrag: (id) {
         _dragWeekOffset.value =
@@ -486,7 +487,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
                                   ),
                               onAcceptWithDetails: (details) {
                                 _finishDrag();
-                                _run(actions.move(details.data, date));
+                                _run(() => actions.move(details.data, date));
                               },
                               builder: (context, candidates, rejected) =>
                                   ChoiceChip(
@@ -663,9 +664,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     final title = Text('Weekly Plan', style: titleStyle);
     final refresh = IconButton(
       tooltip: 'Refresh cloud data',
-      onPressed: workspace.isLoading || workspace.isSaving
-          ? null
-          : workspace.refresh,
+      onPressed: workspace.isLoading ? null : workspace.refresh,
       icon: const Icon(Icons.refresh_rounded),
     );
     return Focus(

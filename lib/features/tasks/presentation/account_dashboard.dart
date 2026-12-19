@@ -46,7 +46,7 @@ class _AccountDashboardState extends State<AccountDashboard>
         auth.signOut();
       } else if (_wasInBackground) {
         _wasInBackground = false;
-        context.read<WorkspaceController>().refresh();
+        // The account-scoped controller owns foreground workspace recovery.
       }
     }
   }

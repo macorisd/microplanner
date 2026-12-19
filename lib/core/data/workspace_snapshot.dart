@@ -344,12 +344,16 @@ class WorkspaceSnapshot {
 
   /// Derived from the task edit on each rebase, never from an ordinary refresh.
   /// Keeping this out of the stored intent preserves newer preference choices.
-  WorkspaceSnapshot withTaskCompletionFrom(WorkspaceSnapshot previous) {
+  WorkspaceSnapshot withTaskCompletionFrom(
+    WorkspaceSnapshot previous, {
+    bool includeCreated = true,
+  }) {
     if (schemaVersion < 4) return this;
     final oldTasks = {for (final task in previous.tasks) task.id: task};
     final changed = <String, bool>{};
     for (final task in tasks) {
       final old = oldTasks[task.id];
+      if (old == null && !includeCreated) continue;
       if (old?.isCompleted == task.isCompleted ||
           (old == null && !task.isCompleted)) {
         continue;

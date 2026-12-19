@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/data/workspace_controller.dart';
 import '../../../core/data/workspace_delta.dart';
+import '../../../core/data/workspace_submission.dart';
 import '../../../core/data/workspace_snapshot.dart';
 import '../../../core/data/same_list.dart';
 import '../data/models/board.dart';
@@ -51,10 +52,7 @@ class BoardsProvider extends ChangeNotifier {
   List<BoardTaskType> typesForBoard(String? boardId) =>
       _types.where((type) => type.boardId == boardId).toList()
         ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
-  bool get canReorderBoards =>
-      workspace.canWrite &&
-      workspace.pendingBoardIds.isEmpty &&
-      !workspace.hasPendingBoardReorder;
+  bool get canReorderBoards => workspace.canWrite;
   BoardTaskType? getTypeById(String? id) =>
       _types.where((type) => type.id == id).firstOrNull;
   bool get isLoading => workspace.isLoading;
@@ -320,27 +318,31 @@ class BoardsProvider extends ChangeNotifier {
       return 'Board $number';
     }
 
-    final success = await workspace.mutate(
-      (s) => s.copyWith(
-        boards: [
-          ...s.boards,
-          Board.create(
-            id: id,
-            name: name?.trim() ?? unusedName(s),
-            sortOrder:
-                s.boards.fold<int>(
-                  -1,
-                  (max, b) => b.sortOrder > max ? b.sortOrder : max,
-                ) +
-                1,
-          ),
-        ],
-        boardTypes: [
-          ...s.boardTypes,
-          if (s.schemaVersion >= 2) ...WorkspaceSnapshot.defaultBoardTypes(id),
-        ],
+    final submission = WorkspaceSubmission.capture(
+      () => workspace.mutate(
+        (s) => s.copyWith(
+          boards: [
+            ...s.boards,
+            Board.create(
+              id: id,
+              name: name?.trim() ?? unusedName(s),
+              sortOrder:
+                  s.boards.fold<int>(
+                    -1,
+                    (max, b) => b.sortOrder > max ? b.sortOrder : max,
+                  ) +
+                  1,
+            ),
+          ],
+          boardTypes: [
+            ...s.boardTypes,
+            if (s.schemaVersion >= 2)
+              ...WorkspaceSnapshot.defaultBoardTypes(id),
+          ],
+        ),
       ),
     );
+    final success = await submission.accepted;
     if (success &&
         owner == workspace.ownerId &&
         selectionVersion == _selectionVersion) {

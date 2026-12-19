@@ -407,9 +407,6 @@ class _TaskStageState extends State<_TaskStage> {
                 final task = tasks[index];
                 final dates = (plannedDates[task.id]?.toList() ?? <String>[])
                   ..sort();
-                final busy =
-                    widget.workspace.outbox?.pendingTaskIds.contains(task.id) ??
-                    false;
                 return ListTile(
                   key: ValueKey('weekly-task:${task.id}'),
                   title: Text(
@@ -435,7 +432,7 @@ class _TaskStageState extends State<_TaskStage> {
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  enabled: widget.workspace.canWrite && !busy,
+                  enabled: widget.workspace.canWrite,
                   onTap: () => Navigator.pop(context, task.id),
                 );
               },

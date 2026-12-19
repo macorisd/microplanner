@@ -51,6 +51,9 @@ class NotificationController extends ChangeNotifier
   String? _owner;
   bool _loaded = false;
   Future<void> _tail = Future.value();
+  bool _reconciling = false;
+  bool _reconcileRequested = false;
+  bool get isReconciling => _reconciling;
   Future<void>? _deviceWrite;
   final Set<String> _deletedOwners = {};
   bool _disposed = false;
@@ -145,7 +148,9 @@ class NotificationController extends ChangeNotifier
       device = next;
       _generation++;
       error = null;
-      await reconcile();
+      // Local acceptance is independent of permission/OS scheduling work.
+      // Generation checks make an older reconciliation yield to newer choices.
+      unawaited(reconcile());
       return true;
     } catch (_) {
       error = 'Could not save notification settings. Try again.';
@@ -160,13 +165,22 @@ class NotificationController extends ChangeNotifier
   Future<bool> updateDefaults(NotificationPreferences preferences) =>
       workspace.mutate((s) => s.copyWith(notificationPreferences: preferences));
   Future<void> reconcile() {
+    _reconcileRequested = true;
+    if (_reconciling) return _tail;
     final completer = Completer<void>();
+    _reconciling = true;
     _tail = _tail.catchError((Object _) {}).then((_) async {
       try {
-        await _reconcile();
+        while (_reconcileRequested && !_disposed) {
+          _reconcileRequested = false;
+          final generation = _generation;
+          await _reconcile();
+          if (generation != _generation) _reconcileRequested = true;
+        }
       } catch (_) {
         error = 'Some reminders could not be updated. Try again.';
       } finally {
+        _reconciling = false;
         if (!_disposed) notifyListeners();
         completer.complete();
       }
@@ -206,6 +220,7 @@ class NotificationController extends ChangeNotifier
       }
       await storage.write('reminders-active-owner', nextOwner);
       final settings = await storage.read('reminders-device:$nextOwner');
+      if (_disposed || nextOwner != workspace.ownerId) return;
       if (settings != null) {
         device = DeviceNotificationPreferences.fromJson(
           jsonDecode(settings) as Map<String, dynamic>,
@@ -235,7 +250,7 @@ class NotificationController extends ChangeNotifier
           'enabled': enabled,
           'paused':
               workspace.isLoading ||
-              (workspace.outbox?.hasPending ?? false) ||
+              (workspace.outbox?.operations.isNotEmpty ?? false) ||
               workspace.outbox?.storageError != null,
           'revision': workspace.confirmedSnapshot.revision,
         }),
@@ -251,7 +266,6 @@ class NotificationController extends ChangeNotifier
     }
     final suppressed = <String>{};
     for (final op in workspace.outbox?.operations ?? []) {
-      if (op.failure != null) continue;
       for (final item in op.delta.items) {
         if (item.kind == 'tasks' &&
             (item.after == null ||
@@ -377,7 +391,7 @@ class NotificationController extends ChangeNotifier
         !device.backgroundSync ||
         workspace.auth.isInitializing ||
         workspace.isLoading ||
-        (workspace.outbox?.hasPending ?? false)) {
+        (workspace.outbox?.operations.isNotEmpty ?? false)) {
       return;
     }
     _syncing = true;
