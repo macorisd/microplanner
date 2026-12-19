@@ -23,6 +23,16 @@ an app to work around a signing mismatch.
 
 ## Vercel deployment
 
+For 0.17.0, deploy the compatible import extension before updating clients.
+Workspace schema remains 5. New imports preallocate destination IDs and persist
+them with their dependent local commands. The client sends a validated full
+workspace with `preparedImport: true` to the existing import endpoint; its source
+marker and operation receipt commit atomically. Legacy imports and exact recorded
+request bodies retain their original protocol. A source already imported under a
+different operation cannot acknowledge a new destination map. No background job
+submits the foreground action journal. The encrypted owner-scoped journal holds
+the confirmed checkpoint and pending/rejected commands; preserve it on updates.
+
 For 0.16.0, deploy the optional-priority API before updating clients. Updated
 clients advertise `X-Workspace-Schema: 5`; their first weekly write commits
 schema 5. Only independent planned content accepts `priorityIndex: null`.
