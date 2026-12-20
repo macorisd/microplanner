@@ -9,9 +9,6 @@ import 'board_editor_dialog.dart';
 import '../../../weekly_plan/data/weekly_actions.dart';
 
 Future<void> editBoard(BuildContext context, Board board) async {
-  if (context.read<WorkspaceController>().pendingBoardIds.contains(board.id)) {
-    return;
-  }
   await showMotionDialog<void>(
     context: context,
     builder: (_) => BoardEditorDialog(board: board),
@@ -20,9 +17,6 @@ Future<void> editBoard(BuildContext context, Board board) async {
 
 Future<void> confirmBoardDeletion(BuildContext context, Board board) async {
   final boards = context.read<BoardsProvider>();
-  if (context.read<WorkspaceController>().pendingBoardIds.contains(board.id)) {
-    return;
-  }
   if (boards.boards.length <= 1) return;
   final data = WeeklyActions(context.read<WorkspaceController>()).data;
   final taskIds = data.tasks

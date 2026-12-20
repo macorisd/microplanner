@@ -90,14 +90,14 @@ export function upgradeOptionalPriority(data: WorkspaceData): WorkspaceData {
 }
 
 /** Runs in the workspace transaction; refresh and unrelated edits never propagate. */
-export function propagateTaskCompletion(previous: WorkspaceData, next: WorkspaceData): WorkspaceData {
+export function propagateTaskCompletion(previous: WorkspaceData, next: WorkspaceData, includeCreated = true): WorkspaceData {
   if ((next.schemaVersion ?? 1) < 4) return next;
   next = upgradeDailyCompletion(next);
   const before = upgradeDailyCompletion(previous);
   const old = new Map(previous.tasks.map(task => [task.id, task.isCompleted]));
   const preferences = next.weeklyPreferences!;
   const changed = new Map(next.tasks.filter(task =>
-    (old.has(task.id) ? old.get(task.id) !== task.isCompleted : task.isCompleted) &&
+    (old.has(task.id) ? old.get(task.id) !== task.isCompleted : includeCreated && task.isCompleted) &&
     task.isCompleted && preferences.completeLinkedItems)
     .map(task => [task.id, task.isCompleted]));
   const reopened = new Set(next.tasks.filter(task => old.get(task.id) === true && !task.isCompleted).map(task => task.id));

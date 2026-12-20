@@ -161,9 +161,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     };
     final refresh = IconButton(
       tooltip: 'Refresh cloud data',
-      onPressed: workspace.isLoading || workspace.isSaving
-          ? null
-          : workspace.refresh,
+      onPressed: workspace.isLoading ? null : workspace.refresh,
       icon: const Icon(Icons.refresh),
     );
     return CallbackShortcuts(
@@ -458,7 +456,11 @@ class _BoardHeadingState extends State<_BoardHeading> {
   Widget build(BuildContext context) {
     final board = widget.board;
     final pending = context.select<WorkspaceController, bool>(
-      (workspace) => workspace.pendingBoardIds.contains(board?.id),
+      (workspace) =>
+          workspace.isOnline && workspace.pendingBoardIds.contains(board?.id),
+    );
+    final canEdit = context.select<WorkspaceController, bool>(
+      (workspace) => workspace.canWrite,
     );
     final canDelete = context.select<BoardsProvider, bool>(
       (boards) => boards.boards.length > 1,
@@ -496,7 +498,7 @@ class _BoardHeadingState extends State<_BoardHeading> {
                             borderRadius: BorderRadius.circular(
                               AppTheme.radiusMedium,
                             ),
-                            onTap: board == null || pending
+                            onTap: board == null || !canEdit
                                 ? null
                                 : () => editBoard(context, board),
                             child: Padding(
@@ -549,7 +551,7 @@ class _BoardHeadingState extends State<_BoardHeading> {
                               size: 20,
                               color: foreground,
                             ),
-                            onPressed: pending
+                            onPressed: !canEdit
                                 ? null
                                 : () => confirmBoardDeletion(context, board),
                           ),

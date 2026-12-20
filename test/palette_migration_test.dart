@@ -109,6 +109,7 @@ void main() {
     expect(h.server.writes, 0);
     h.server.offline = false;
     await h.workspace.refresh();
+    await h.workspace.outbox!.idle;
     expect(h.server.states['A']!.hasRetiredCategoryColors, isFalse);
     expect(h.workspace.snapshot.subjects.length, 4);
     h.dispose();

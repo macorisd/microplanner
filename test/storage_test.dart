@@ -31,7 +31,7 @@ void main() {
         'A',
         '{"operations":[{"failure":"Review draft"}]}',
       );
-      expect(secure.values['reminders-pending:A'], 'false');
+      expect(secure.values['reminders-pending:A'], 'true');
       await cache.writeJournal('A', 'unreadable');
       expect(secure.values['reminders-pending:A'], 'true');
       await Hive.close();

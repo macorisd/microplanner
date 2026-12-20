@@ -92,26 +92,43 @@ plan choices (for example, restoring each board's column instead of Upcoming).
 
 ## Actions, persistence and errors
 
-- Accept create/edit/delete actions once, then close the form/confirmation
-  immediately and show the floating sync notice. Permit navigation and independent
-  actions. Prevent duplicate submissions and conflicting writes to a pending item.
-  This supersedes the earlier rule of keeping a saving form locked open.
-- Journal accepted pending actions securely per account/device; resume only with
-  that account. Preserve failed drafts for review/safe retry. A timeout with an
-  unknown outcome is not a confirmed failure; use idempotency and revision checks.
-- Disable controls on a task only while its real operation is unresolved. Once it
-  has arrived in the destination, controls work immediately even during its color
-  fade; another move/delete starts smoothly from the current visual state.
-- While a board creation/save is unresolved, disable that board's Edit/Delete
-  controls in the sidebar and open heading. Other boards and navigation remain
-  available; confirmation or a definite failure releases the pending state.
-  Include saves that change only subjects or task types. Newly accepted boards
-  appear in the sidebar immediately. Source: user refinement, 2026-11-05.
-  Disabled Edit/Delete targets consume clicks without selecting/opening the board;
-  its name area still selects it. Source: user correction, 2026-11-05.
-- Offline mode shows the last account-scoped cache and prevents new edits. Startup
-  sync happens while the logo is visible; do not flash a sync notice on first
-  entering the board. Do not expose another account's data on sign-out/switch.
+- Accept each valid workspace command after durable local persistence, then close
+  its form/confirmation and show the floating status. Permit further valid actions
+  on the same task, board, planned item, category, list or day while earlier work
+  synchronizes. Pending network work is not an interaction lock. Keep duplicate
+  gesture/route/submission guards scoped to one real local submission.
+- Journal commands and the latest working state per account/device. Reopened forms,
+  selectors and subsequent actions use the latest accepted local revision, not an
+  older confirmed snapshot or cosmetic animation frame. Keep confirmations,
+  validation, ownership/session rules and real storage prerequisites.
+- A timeout/unknown dispatched outcome is not a definite failure: preserve its
+  exact request/identity and reconcile the receipt. Definite failures retain the
+  latest local version, clearly unresolved and editable, plus dependent drafts.
+  Independent work continues; only indispensable dependencies await repair.
+- Waiting for a healthy earlier command is an ordinary queue state, never a
+  failed draft. Further edits must preserve every original command and its
+  receipt. Automatic repair applies only to actual rejected branches; an ancestor
+  requiring conflict review cannot be bypassed through an editable descendant.
+  Source: rapid planned-completion regression reported by the user, 2026-12-20.
+- Task controls remain usable during the origin phase and destination hold/fade,
+  including while their real write is unresolved. Preserve current animation
+  phases/effects/timings; retarget later actions from current progress and fence
+  obsolete timers/receipts so they cannot overwrite newer logical data.
+- Pending/new boards remain editable/deletable and usable by subsequent task and
+  category commands. Board reorders can follow other reorders or editor saves.
+  Preserve stable IDs/order and atomic category-only saves. Nested Edit/Delete
+  targets must never also select their board, including genuinely disabled ones.
+- Offline work is allowed on the available account-scoped cache with operational
+  durable storage, under legitimate owner/session protections. Synchronize on
+  reconnection without dropping or replaying drafts under another account.
+  Startup sync stays with the logo; sign-out/ordinary expiry preserve local work.
+- Confirmed user deletions disappear after local acceptance; preserve existing
+  confirmation/cascade rules and recovery data. Do not retain records merely to
+  wait for cloud confirmation or resurrect them on a late response.
+  Source: app-wide continuous-actions request and Q01-Q04, 2026-12-19, in the
+  [0.17.0 plan](../plans/plan-20261219T175038638Z-version0.17.0.md). These replace
+  earlier task/day/board pending locks, offline edit prohibition and failure
+  rollback; animation timing/style remain as explicitly requested.
 - Validate text and extreme values consistently in UI and API, using shared
   limits. Board names have a 50-character maximum. Preserve drafts on errors and
   keep valid actions enabled; refresh/resume must never consume a user's click.
@@ -132,20 +149,50 @@ plan choices (for example, restoring each board's column instead of Upcoming).
   animated colored haze until the write is confirmed and sync is finished. Only
   then transfer. The destination holds full color **1.5 seconds** and fades to its
   normal surface over **1 second** (2.5 seconds total), even on a fast response.
-- Creation, deletion and edits that stay in the same board/column show feedback
-  only while their own real operation is unresolved. End it on confirmation or
-  definite failure, without a minimum duration or a destination hold/fade;
-  unrelated pending writes must not prolong it. Creation appears pending
-  immediately; deletion remains present until confirmed, and failure restores
-  the confirmed state. Source: [PR #14](https://github.com/macorisd/microplanner/pull/14)
-  (0.10.3), which supersedes PR #13's earlier standalone minimum duration.
+- Creation and edits that stay in the same board/column show feedback only
+  while their own real operation is unresolved; unrelated writes must not prolong
+  it. End on confirmation or definite failure without a standalone minimum hold.
+  Deletion hides the logical record after local acceptance under the 0.17.0
+  decision; any brief exit decoration must not leave a stale clickable record.
 - Completion strikes animate left to right; uncompletion reverses them. Source
   completion strike is black; destination uses its normal muted appearance without
   a sudden end-of-animation color change. Keep the colored haze alive on slow sync.
-- Independent transitions can overlap. Failed column moves restore original state
-  with inverse motion; standalone actions end their pending feedback as above.
+- Independent transitions can overlap. Definite failure preserves the latest
+  local logical version and exposes repair status; it must not restore old cloud
+  data over later local work. Explicit user reversals retain the inverse animation.
+  Standalone actions end their pending feedback as above.
   Late responses, old timers, account switches or new actions must not overwrite
   newer state. Check chains during the destination fade.
+
+## Dependency-aware actions and errors
+
+Source: explicit whole-app request and answered Q01-Q04, 2026-12-19. Detailed
+coverage is in the [action inventory](../plans/queued-actions-inventory-20261219.md).
+These are accepted requirements; implementation approval is a separate plan gate.
+
+- Distinguish confirmed cloud state, the latest local working state and visual
+  transitions. Follow-up editing/selecting/counting/confirmation uses working
+  state consistently across every app domain, including new local parents.
+- Declare real reference, order, authority, field and derived-effect dependencies.
+  Do not equate every shared task/day/board with a reason to block interaction.
+  Keep each parent Save/cascade/conversion atomic and preserve local action order.
+- Do not cancel/coalesce intermediate actions just because final fields match:
+  completing then reopening a board task must retain completed planned-day work.
+- Build each network payload from its confirmed base and eligible command effects,
+  never from unrelated failed or not-yet-sendable local overlays. Preserve exact
+  uncertain requests, atomic receipts and monotonic confirmed/local revisions.
+- Keep latest failed drafts editable across tasks, boards, categories, lists and
+  planner bundles. Repair must retain older unsaved fields and descendants, not
+  merely the newly corrected field. Discard must expose dependent impact; never
+  treat it as cancellation of an uncertain dispatched mutation.
+- Separate validation, definite rejection, real remote conflict, ambiguous outcome,
+  retryable transport/rate-limit failure, local storage failure, unsupported format
+  and owner/deletion boundaries. Use bounded retry/backoff and actionable review;
+  never silently force overlapping remote edits or claim cloud confirmation from
+  local acceptance. Genuine authentication/OS/verified-erasure prerequisites remain.
+- Keep reminders conservative with relevant unresolved local intent, including
+  retained failure overlays; background work never sends foreground commands or
+  overwrites their journal/drafts. Preserve current confirmed-data alarm rules.
 
 ## Board customization and account pages
 
@@ -170,19 +217,13 @@ Source: [approved 0.11.0 plan](../plans/plan-20261102T143728008Z-version0.11.0.m
   not a removable entry. Explain the 25-item limit when an addition is attempted
   beyond it, rather than showing a permanent warning. Source: the approved
   0.11.0 plan, B02, and [PR #15](https://github.com/macorisd/microplanner/pull/15).
-- Preserve board order through subsequent queued edits, refresh and cache restore;
-  reordering retains board IDs. Show the accepted order immediately after a drop,
-  throughout synchronization and on confirmation, without reverting to the old
-  order while waiting. A definite failure restores the confirmed order.
-  After any board reorder is accepted, disable every board drag until that order
-  write resolves. A second reorder must not enqueue, alter the visible order or
-  wait behind the first; confirmation or definite failure unlocks dragging.
-  This does not disable board Edit/Delete controls or navigation.
-  While any board creation/editor save shows pending synchronization, disable
-  reordering all sidebar boards; keep board navigation available. Re-enable
-  dragging when those saves resolve, including definite failure. This includes
-  category-only saves, but task writes alone do not block board reordering.
-  Source: user correction, 2026-11-06.
+- Preserve board order through subsequent queued edits, refresh and cache restore.
+  Reorders retain board IDs and semantic relative placement; show each accepted
+  working order immediately. Consecutive reorders and board/category saves may
+  be queued without disabling all board dragging. Failed intents remain available
+  for repair without replacing the user's latest local order with old cloud data.
+  Source: app-wide continuous-actions request and failure-state decision,
+  2026-12-19, superseding the earlier one-pending-reorder and editor-save locks.
   Windows board rows can be dragged immediately;
   Android rows require a long press, while ordinary swipes scroll without
   reordering. Source: PR #15's ordering and touch refinements.
@@ -272,7 +313,8 @@ plan retains the eight answered decisions and full-plan approval evidence.
   Blank space below that day's visible items opens the same form for that day,
   including empty and expanded days. Keep item editing, scrolling, swiping and
   drag/drop independent; do not create an extra blank area when the items fill
-  the day, and respect the same write/pending guards as +. Source: explicit
+  the day, and respect the same real validity/durability checks as +, without network
+  pending locks. Source: explicit
   installed-review refinement, 2026-12-16.
   Its Add existing task from board button opens the existing board/task selector.
   Editing an existing standalone planned item has no such button. Selecting an existing

@@ -28,7 +28,7 @@ void main() {
   for (final platform in [TargetPlatform.windows, TargetPlatform.android]) {
     for (final action in ['move', 'delete', 'edit']) {
       testWidgets(
-        '$platform $action works during arrival and retains pending guards',
+        '$platform $action works during arrival and accepts further actions before confirmation',
         (tester) async {
           final h = Harness(cache: _Cache());
           final original = Task.create(
@@ -122,6 +122,11 @@ void main() {
           }
           await tester.pump();
           expect(h.workspace.outbox!.pendingTaskIds, contains('one'));
+          // Drain the local journal in both test zones before capturing the
+          // response. The network gate itself is still deliberately unresolved.
+          await tester.runAsync(settleAsync);
+          await tester.pump();
+          expect(h.server.writes, 2);
           final pending = tasks.transitions['one']!;
           if (action == 'edit') {
             expect(pending.phase, TaskTransitionPhase.editing);
@@ -131,14 +136,19 @@ void main() {
             expect(pending.before!.isCompleted, isTrue);
             expect(pending.carry!.target, TaskColumnKind.completed);
           }
-          await tester.tap(find.text('One'));
-          await tester.pump();
-          expect(
-            edits,
-            1,
-            reason: 'A real pending write must still disable editing.',
-          );
-          expect(await tasks.toggleTaskCompletion('one'), isFalse);
+          Future<bool>? chained;
+          if (action == 'delete') {
+            expect(tasks.tasks, isEmpty);
+          } else {
+            await tester.tap(find.text(action == 'edit' ? 'Edited' : 'One'));
+            await tester.pump();
+            expect(
+              edits,
+              2,
+              reason: 'Synchronization must not disable editing.',
+            );
+            if (action == 'move') chained = tasks.toggleTaskCompletion('one');
+          }
           await tester.runAsync(() async {
             await settleAsync();
             gate.complete(jsonResponse(h.server.states['A']!.toJson()));
@@ -146,6 +156,7 @@ void main() {
           });
           await tester.pump();
           if (saving != null) expect(await saving, isTrue);
+          if (chained != null) expect(await chained, isTrue);
           final finishDelay = Duration(
             milliseconds: action == 'delete' ? 2501 : 1001,
           );
@@ -155,15 +166,11 @@ void main() {
           expect(h.workspace.outbox!.pendingTaskIds, isEmpty);
           expect(
             h.server.writes,
-            2,
-            reason: 'The first move and new action each save exactly once.',
+            action == 'move' ? 3 : 2,
+            reason: 'Every deliberate action saves exactly once.',
           );
           if (action == 'move') {
-            expect(tasks.tasks.single.isCompleted, isFalse);
-            expect(
-              tasks.transitions['one']!.phase,
-              TaskTransitionPhase.destination,
-            );
+            expect(tasks.tasks.single.isCompleted, isTrue);
             expect(tasks.transitions.locked('one'), isFalse);
           } else if (action == 'delete') {
             expect(tasks.tasks, isEmpty);

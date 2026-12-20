@@ -233,6 +233,9 @@ export async function buildApp(repo: Repository, config: Config, options: {
   });
   app.post('/workspace/import', { preHandler: authenticate }, async request => {
     const body = importSchema.parse(request.body);
+    if (body.preparedImport && body.importIds) {
+      throw new ApiError(400, 'invalid_import_ids', 'Choose one import format.');
+    }
     if (body.data.schemaVersion === 5 && request.headers['x-workspace-schema'] !== '5') {
       throw new ApiError(409, 'client_upgrade_required', 'Update microplanner before importing this workspace.');
     }
@@ -241,7 +244,7 @@ export async function buildApp(repo: Repository, config: Config, options: {
     }
     workspaceForClient(await repo.workspace(request.ownerId!), request.headers['x-workspace-schema']);
     return workspaceForClient(await repo.save(request.ownerId!, body.revision, body.operationId, body.data, body.sourceId,
-      Number(request.headers['x-workspace-schema']) || 2), request.headers['x-workspace-schema']);
+      Number(request.headers['x-workspace-schema']) || 2, body.importIds, body.preparedImport === true), request.headers['x-workspace-schema']);
   });
   return app;
 }

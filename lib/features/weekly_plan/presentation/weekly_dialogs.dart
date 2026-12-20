@@ -6,6 +6,7 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/data/workspace_controller.dart';
 import '../../../core/data/workspace_limits.dart';
 import '../../../core/data/workspace_snapshot.dart';
+import '../../../core/data/workspace_submission.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_motion.dart';
 import '../../../core/widgets/form_actions.dart';
@@ -47,20 +48,11 @@ Future<void> planTaskFromEditor(BuildContext context, Task draft) async {
   final owner = workspace.ownerId;
   final date = await chooseWeeklyDate(context, DateTime.now());
   if (date == null || !context.mounted || workspace.ownerId != owner) return;
-  final previous = {
-    for (final operation in workspace.outbox?.operations ?? []) operation.id,
-  };
-  final result = WeeklyActions(
-    workspace,
-  ).schedule(draft.id, PlanDate.key(date));
+  final submission = WorkspaceSubmission.capture(
+    () => WeeklyActions(workspace).schedule(draft.id, PlanDate.key(date)),
+  );
   // Scheduling is independent of the still-open task draft.
-  final operation = workspace.outbox?.operations
-      .where((operation) => !previous.contains(operation.id))
-      .firstOrNull;
-  final accepted = operation != null && operation.failure == null
-      ? await workspace.outbox!.durable(operation.id)
-      : await result;
-  result.catchError((Object _) => false);
+  final accepted = await submission.accepted;
   if (context.mounted && workspace.ownerId == owner) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(

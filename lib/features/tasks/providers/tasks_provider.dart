@@ -58,16 +58,21 @@ class TasksProvider extends ChangeNotifier {
             workspace.ownerId != null &&
             workspace.hasData &&
             seen != null) {
-          transitions.seed(workspace.ownerId!, current, seen);
+          transitions.seed(
+            workspace.ownerId!,
+            workspace.confirmedSnapshot.tasks,
+            seen,
+          );
           _startupSeeded = true;
         }
       } else {
         _startupReady = true;
         transitions.update(
           workspace.ownerId,
-          current,
+          workspace.confirmedSnapshot.tasks,
           queue.operations,
           syncing: workspace.isLoading || workspace.isSaving,
+          workingTasks: current,
         );
       }
     }
@@ -218,7 +223,6 @@ class TasksProvider extends ChangeNotifier {
   }
 
   Future<bool> updateTask(Task task, {Task? original}) {
-    if (transitions.locked(task.id)) return Future.value(false);
     if (original == null) {
       return workspace.mutate(
         (s) => !s.tasks.any((item) => item.id == task.id)
@@ -237,17 +241,14 @@ class TasksProvider extends ChangeNotifier {
     return workspace.applyDelta(WorkspaceDelta.between(before, after));
   }
 
-  Future<bool> deleteTask(String id) => transitions.locked(id)
-      ? Future.value(false)
-      : workspace.mutate(
-          (s) => s.copyWith(tasks: s.tasks.where((t) => t.id != id).toList()),
-        );
+  Future<bool> deleteTask(String id) => workspace.mutate(
+    (s) => s.copyWith(tasks: s.tasks.where((t) => t.id != id).toList()),
+  );
   Future<bool> clearCompletedTasks({
     required String boardId,
     required Set<String> taskIds,
   }) {
     final intended = Set<String>.of(taskIds);
-    if (intended.any(transitions.locked)) return Future.value(false);
     return workspace.mutate((s) {
       final remaining = s.tasks
           .where(
@@ -262,21 +263,18 @@ class TasksProvider extends ChangeNotifier {
     });
   }
 
-  Future<bool> toggleTaskCompletion(String id) => transitions.locked(id)
-      ? Future.value(false)
-      : workspace.mutate(
-          (s) => !s.tasks.any((t) => t.id == id)
-              ? null
-              : s.copyWith(
-                  tasks: s.tasks
-                      .map(
-                        (t) => t.id == id
-                            ? t.copyWith(isCompleted: !t.isCompleted)
-                            : t,
-                      )
-                      .toList(),
-                ),
-        );
+  Future<bool> toggleTaskCompletion(String id) => workspace.mutate(
+    (s) => !s.tasks.any((t) => t.id == id)
+        ? null
+        : s.copyWith(
+            tasks: s.tasks
+                .map(
+                  (t) =>
+                      t.id == id ? t.copyWith(isCompleted: !t.isCompleted) : t,
+                )
+                .toList(),
+          ),
+  );
   @override
   void dispose() {
     _clock?.cancel();

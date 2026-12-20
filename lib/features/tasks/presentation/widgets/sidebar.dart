@@ -404,7 +404,12 @@ class _BoardCardState extends State<_BoardCard> {
   Widget build(BuildContext context) {
     final touch = usesTouchControls(context);
     final pending = context.select<WorkspaceController, bool>(
-      (workspace) => workspace.pendingBoardIds.contains(widget.board.id),
+      (workspace) =>
+          workspace.isOnline &&
+          workspace.pendingBoardIds.contains(widget.board.id),
+    );
+    final canEdit = context.select<WorkspaceController, bool>(
+      (workspace) => workspace.canWrite,
     );
     final show = touch || _hovered || _focused;
     final color = Color(widget.board.color);
@@ -488,7 +493,7 @@ class _BoardCardState extends State<_BoardCard> {
                                 icon: Icons.edit_outlined,
                                 tooltip: 'Edit board',
                                 color: foreground,
-                                onTap: pending ? null : _edit,
+                                onTap: canEdit ? _edit : null,
                               ),
                               Visibility(
                                 visible: widget.canDelete,
@@ -500,7 +505,7 @@ class _BoardCardState extends State<_BoardCard> {
                                   icon: Icons.delete_outline_rounded,
                                   tooltip: 'Delete board',
                                   color: foreground,
-                                  onTap: pending ? null : _delete,
+                                  onTap: canEdit ? _delete : null,
                                 ),
                               ),
                             ],

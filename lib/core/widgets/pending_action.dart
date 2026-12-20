@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../data/workspace_controller.dart';
+import '../data/workspace_submission.dart';
 
 /// Guards both pointer and keyboard submissions before the first async gap.
 mixin PendingActionState<T extends StatefulWidget> on State<T> {
@@ -40,46 +39,22 @@ mixin PendingActionState<T extends StatefulWidget> on State<T> {
     });
     var saved = false;
     try {
-      final workspace = context.read<WorkspaceController?>();
-      final queue = workspace?.outbox;
-      final before = {
-        for (final item in queue?.operations ?? [])
-          item.id: item.failure != null,
-      };
-      final future = action();
-      final accepted = queue?.operations
-          .where(
-            (item) =>
-                !before.containsKey(item.id) ||
-                (before[item.id] == true && item.failure == null),
-          )
-          .firstOrNull;
-      if (queue != null &&
-          accepted != null &&
-          identical(queue, workspace?.outbox)) {
-        // The cloud notice owns progress; briefly keep input locked while the
-        // encrypted local write completes, before the route can be dismissed.
-        future.catchError((Object _) => false);
-        setState(() {
-          isSubmitting = false;
-          _accepting = true;
-        });
-        final stored = await queue.durable(accepted.id);
-        _accepting = false;
-        if (!stored || !identical(queue, workspace?.outbox)) {
+      final submission = WorkspaceSubmission.capture(
+        action,
+        onQueued: () {
           if (mounted) {
-            submissionError =
-                'The action could not be stored on this device. Your draft is still here.';
+            setState(() {
+              isSubmitting = false;
+              _accepting = true;
+            });
           }
-          return false;
-        }
-        saved = true;
-        return true;
-      }
-      saved = await future;
+        },
+      );
+      saved = await submission.accepted;
       if (!saved && mounted) {
-        submissionError =
-            'The action could not be completed. Please try again.';
+        submissionError = submission.queued
+            ? 'The action could not be stored on this device. Your draft is still here.'
+            : 'The action could not be completed. Please try again.';
       }
       return saved;
     } catch (_) {

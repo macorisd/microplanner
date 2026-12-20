@@ -125,6 +125,94 @@ Future<void> dropWeeklyAction(
 }
 
 void main() {
+  testWidgets(
+    'rapid green-zone drops on the last Coding appearance keep every normal waiting command',
+    (tester) async {
+      final (h, _, _) = await setup(
+        tester,
+        const WeeklyPlanScreen(),
+        durable: true,
+      );
+      final date = PlanDate.key(DateTime.now());
+      await tester.runAsync(
+        () => h.workspace.mutate(
+          (s) => s.copyWith(
+            weeklyItems: const [WeeklyItem(id: 'coding', name: 'Coding')],
+            weeklyPlacements: [
+              for (var n = 0; n < 3; n++)
+                WeeklyPlacement(
+                  id: 'coding-$n',
+                  itemId: 'coding',
+                  date: date,
+                  position: n,
+                ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final baseline = h.server.writes;
+      late Completer<http.Response> firstGate, secondGate;
+      await tester.runAsync(() async {
+        firstGate = Completer<http.Response>();
+        secondGate = Completer<http.Response>();
+      });
+      h.server.nextWrite = firstGate;
+      final row = find.byKey(const ValueKey('weekly-row:coding-2'));
+      Future<void> toggle() async {
+        final gesture = await hoverWeeklyAction(
+          tester,
+          row,
+          WeeklyDropAction.complete,
+        );
+        await gesture.up();
+        await tester.pump();
+        await tester.runAsync(settleAsync);
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+
+      await toggle();
+      expect(h.server.writes, baseline + 1);
+      final firstResponse = h.server.states['A']!;
+      h.server.nextWrite = secondGate;
+      await toggle();
+      await toggle();
+      await tester.runAsync(() async {
+        firstGate.complete(jsonResponse(firstResponse.toJson()));
+        await settleAsync();
+      });
+      await tester.pump();
+      await tester.runAsync(settleAsync);
+      expect(h.server.writes, baseline + 2);
+      final secondResponse = h.server.states['A']!;
+      expect(h.workspace.outbox!.operations.last.blockedBy, isNotNull);
+      for (var n = 0; n < 5; n++) {
+        await toggle();
+      }
+      expect(h.workspace.outbox!.operations, hasLength(7));
+      expect(find.byType(SnackBar), findsNothing);
+      expect(h.workspace.outbox!.hasFailures, isFalse);
+      await tester.runAsync(() async {
+        secondGate.complete(jsonResponse(secondResponse.toJson()));
+        await settleAsync();
+      });
+      await tester.pump();
+      await tester.runAsync(settleAsync);
+      await tester.pumpAndSettle();
+      expect(h.workspace.outbox!.operations, isEmpty);
+      expect(h.server.writes, baseline + 8);
+      expect(
+        h.workspace.confirmedSnapshot.weeklyPlacements.every(
+          (p) => !p.isCompleted,
+        ),
+        isTrue,
+      );
+      expect(find.byType(SnackBar), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
   for (final platform in [TargetPlatform.android, TargetPlatform.windows]) {
     testWidgets(
       '$platform nested task editing saves the draft and keeps daily completion separate',
@@ -226,7 +314,7 @@ void main() {
             await settleAsync();
           });
           await tester.pump();
-          expect(actions.dayLocked(day), isTrue);
+          expect(actions.dayLocked(day), isFalse);
           expect(actions.data.weeklyPlacements.single.isCompleted, isTrue);
           expect(title().completed, isTrue);
           expect(title().strikeProgress, reduced ? 1 : 0);

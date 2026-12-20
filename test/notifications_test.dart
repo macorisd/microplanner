@@ -29,6 +29,7 @@ class FakeNotifications implements NotificationAdapter {
   bool enabled = true, precise = true, fail = false;
   int exactAccessRequests = 0;
   String? activation;
+  Completer<void>? scheduleGate;
   @override
   void Function()? onActivated;
   @override
@@ -38,6 +39,7 @@ class FakeNotifications implements NotificationAdapter {
   };
   @override
   Future<void> schedule(Map<String, dynamic> event) async {
+    await scheduleGate?.future;
     if (fail) throw StateError('failed');
     calls.add(event);
     events[event['id'] as int] = event;
@@ -289,7 +291,37 @@ void main() {
     },
   );
   test(
-    'pending completion suppresses before response and a failed write restores once',
+    'device choices stay usable while OS scheduling waits and latest choice wins',
+    () async {
+      final (h, adapter, controller) = await setup();
+      await controller.updateDevice(controller.device.copyWith(enabled: false));
+      await controller.reconcile();
+      final gate = adapter.scheduleGate = Completer<void>();
+      expect(
+        await controller.updateDevice(
+          controller.device.copyWith(enabled: true),
+        ),
+        isTrue,
+      );
+      await settleAsync();
+      expect(controller.busy, isFalse);
+      expect(
+        await controller.updateDevice(
+          controller.device.copyWith(enabled: false),
+        ),
+        isTrue,
+      );
+      expect(controller.device.enabled, isFalse);
+      expect(controller.busy, isFalse);
+      gate.complete();
+      await controller.reconcile();
+      expect(adapter.events, isEmpty);
+      controller.dispose();
+      h.dispose();
+    },
+  );
+  test(
+    'pending and failed completion suppress reminders until the draft is discarded',
     () async {
       final (h, adapter, controller) = await setup();
       final initial = h.server.states['A']!;
@@ -309,6 +341,12 @@ void main() {
       await write;
       await h.workspace.outbox!.idle;
       await controller.reconcile();
+      expect(adapter.events, isEmpty);
+      expect(adapter.calls.length, 1);
+      await h.workspace.outbox!.discardFailure(
+        h.workspace.outbox!.operations.single.id,
+      );
+      await controller.reconcile();
       expect(adapter.events.length, 1);
       expect(adapter.calls.length, 2);
       controller.dispose();
@@ -320,8 +358,10 @@ void main() {
     () async {
       final (h, adapter, controller) = await setup();
       await controller.updateDevice(controller.device.copyWith(enabled: false));
+      await controller.reconcile();
       expect(adapter.events, isEmpty);
       await controller.updateDevice(controller.device.copyWith(enabled: true));
+      await controller.reconcile();
       expect(adapter.events.length, 1);
       await h.auth.signOut();
       await settleAsync();
@@ -358,8 +398,10 @@ void main() {
       expect(adapter.events.length, 200);
       expect(controller.eligible, 201);
       await controller.updateDevice(controller.device.copyWith(enabled: false));
+      await controller.reconcile();
       adapter.fail = true;
       await controller.updateDevice(controller.device.copyWith(enabled: true));
+      await controller.reconcile();
       expect(controller.error, isNotNull);
       adapter.fail = false;
       await controller.reconcile();

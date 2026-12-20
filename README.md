@@ -8,14 +8,19 @@ Sign in with Google to keep your work in sync between your computer and phone.
 
 Plan what you want to do each day in Weekly Plan, with linked board tasks or
 simple independent items. Drag items to reorder them or move them between days
-and weeks. Linked appearances share their content and completion; duplicate
-without linking to make an independent copy. Planning never changes a deadline.
+and weeks. Linked appearances share their content, while completion records each
+day's work independently. Duplicate without linking to make an independent copy.
+Planning never changes a deadline.
 Settings > Weekly Planner controls the first weekday, completed
-items, ISO week numbers, initial priority and which week opens.
+items, ISO week numbers, completion from board tasks and which week opens.
 
 The interface stays simple, with soft colors and small animations. Each Google
-account has its own workspace. When you are offline, you can still read the last
-saved copy; editing resumes when you reconnect.
+account has its own workspace. Keep creating, editing, planning and organizing
+while earlier changes synchronize, including further changes to the same item.
+With a saved account copy and a valid session, you can work offline too. Changes
+are stored on the device and sent when the connection returns while microplanner
+is open, or when you next open it. Actions needing attention keep your latest
+local work for review; unrelated changes can continue syncing.
 
 ## Install
 
@@ -103,6 +108,7 @@ Android downloads appear in Releases after publication.
 <!-- release-history:start -->
 | Version | Changes |
 | --- | --- |
+| 0.17.0 (unreleased) | <ul><li>Keep working across tasks, boards, categories, default lists, weekly plans and settings while earlier changes synchronize.</li><li>Create and edit offline on a saved account copy, then synchronize automatically while the app is open or when reopened.</li><li>Keep the latest local work after a failed save, with dependency-aware review, repair, retry and discard.</li><li>Interact throughout task animations, preserving their style and smoothly carrying progress into subsequent actions.</li><li>Prevent false failures when rapidly completing and reopening a planned appearance while earlier saves wait.</li></ul> |
 | [0.16.0](https://github.com/macorisd/microplanner/releases/tag/v0.16.0) | <ul><li>Allow independent planned items to have no priority, with new items starting unselected and selected priorities toggling off.</li><li>Keep board-task priorities required and synchronized; retain their priority when unlinking.</li><li>Remove the default planned-item priority setting and use Low when adding an unprioritized item to a board.</li><li>Remove the Windows New Task navigation animation.</li><li>Place Board icon before Board color and Default color beside the planned-item palette on Windows, with matching swatch sizes.</li><li>Let subject chips use all available card width until the delete action appears on hover.</li><li>Remove the linked-appearance explanation below the planned date.</li></ul> |
 | [0.15.2](https://github.com/macorisd/microplanner/releases/tag/v0.15.2) | <ul><li>Open New planned item from a day's + or blank space and add existing board tasks from the form.</li><li>Match planned-item fields, completion and priority controls to task forms, with a compact inline palette and Default color always visible.</li><li>Offer black text for linked items without repeating the board's default color in the grid.</li><li>Edit a linked item's priority in the plan and keep its board task synchronized; open the full task editor from a button using the board's colors.</li><li>Use consistent white action strips, balanced margins and dark, bold section headings across forms and pickers.</li><li>Keep expanded planned-item descriptions the same size as their source form, including after closing the keyboard.</li><li>Use consistent leading title icons and red-label validation across forms without separate warning rows.</li></ul> |
 | [0.15.1](https://github.com/macorisd/microplanner/releases/tag/v0.15.1) | <ul><li>Prefill Add to board with the planned day at 23:55.</li><li>Unlink a whole planned group while keeping its board task, and open Edit task from the planned-item editor.</li><li>Order drag actions as complete, delete, copy and add/unlink board.</li></ul> |

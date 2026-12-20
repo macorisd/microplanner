@@ -30,16 +30,7 @@ class _WeeklySettingsPageState extends State<WeeklySettingsPage>
     final workspace = context.watch<WorkspaceController>();
     final preferences =
         (workspace.outbox?.projected ?? workspace.snapshot).weeklyPreferences;
-    final pending =
-        workspace.outbox?.operations.any(
-          (operation) =>
-              operation.failure == null &&
-              operation.delta.items.any(
-                (item) => item.kind == 'weeklyPreferences',
-              ),
-        ) ??
-        workspace.isSaving;
-    final enabled = workspace.canWrite && !actionBlocked && !pending;
+    final enabled = workspace.canWrite && !actionBlocked;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

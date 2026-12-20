@@ -5,6 +5,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_motion.dart';
 import '../../../../core/widgets/animated_app_logo.dart';
 import 'failed_actions_dialog.dart';
+import 'form_dialog.dart';
 
 /// A single cloud notice layered over the workspace instead of taking its space.
 class CloudStatusCard extends StatefulWidget {
@@ -88,7 +89,7 @@ class _CloudStatusCardState extends State<CloudStatusCard> {
         : workspace.error ??
               (hasFailures
                   ? 'Review your saved actions.'
-                  : 'Read-only local copy. Connect to edit.');
+                  : 'Working offline. Changes will sync when connected.');
     return IgnorePointer(
       // Progress is informational; let gestures reach the workspace beneath it.
       ignoring: !visible || (busy && !hasFailures),
@@ -177,6 +178,45 @@ class _CloudStatusCardState extends State<CloudStatusCard> {
                                   : workspace.refresh,
                               child: const Text('Retry'),
                             ),
+                          ),
+                        if (workspace.outbox?.canRecoverPrevious ?? false)
+                          TextButton(
+                            onPressed: () async {
+                              final queue = workspace.outbox!;
+                              final owner = workspace.ownerId;
+                              final recover = await showMotionDialog<bool>(
+                                context: context,
+                                builder: (context) => FormDialog(
+                                  icon: Icons.restore_rounded,
+                                  title: const Text(
+                                    'Recover previous local copy?',
+                                  ),
+                                  content: const Text(
+                                    'The latest local copy is unreadable. Its original bytes will be kept. The previous copy may not contain your newest changes; cloud data will be checked again after recovery.',
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () =>
+                                          Navigator.pop(context, false),
+                                      child: const Text('Cancel'),
+                                    ),
+                                    FilledButton(
+                                      onPressed: () =>
+                                          Navigator.pop(context, true),
+                                      child: const Text('Recover'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (recover == true &&
+                                  workspace.ownerId == owner &&
+                                  identical(workspace.outbox, queue)) {
+                                if (await queue.recoverPrevious()) {
+                                  await workspace.refresh();
+                                }
+                              }
+                            },
+                            child: const Text('Recover'),
                           ),
                       ],
                     ),

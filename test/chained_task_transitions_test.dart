@@ -43,6 +43,123 @@ void main() {
     carry: value.carry,
   );
 
+  test(
+    'repeated source interruptions preserve the exact tint and strike progress',
+    () {
+      var now = start;
+      final tracker = TaskTransitions(now: () => now, changed: () {});
+      addTearDown(tracker.dispose);
+      var current = task(TaskColumnKind.upcoming);
+      tracker.update('A', [current], []);
+      var next = current.copyWith(isCompleted: true);
+      tracker.update(
+        'A',
+        [current],
+        [operation('first', current, next)],
+        workingTasks: [next],
+      );
+      current = next;
+      for (var i = 0; i < 200; i++) {
+        now = now.add(const Duration(milliseconds: 5));
+        final previous = tracker['task']!;
+        final tint =
+            taskTransitionStrength(visual(previous), now) +
+            taskTransitionCarryStrength(visual(previous), now);
+        final strike = TaskTransitions.strikeAt(
+          previous.phase,
+          previous.before!.isCompleted,
+          previous.after!.isCompleted,
+          previous.started,
+          previous.phaseAt,
+          now,
+          initialStrike: previous.carry?.strike,
+        );
+        next = current.copyWith(isCompleted: !current.isCompleted);
+        tracker.update(
+          'A',
+          [task(TaskColumnKind.upcoming)],
+          [operation('interrupt-$i', current, next)],
+          workingTasks: [next],
+        );
+        final interrupted = tracker['task']!;
+        expect(taskTransitionStrength(visual(interrupted), now), 0);
+        expect(
+          taskTransitionCarryStrength(visual(interrupted), now),
+          closeTo(tint, .000001),
+        );
+        expect(interrupted.carry!.strike, closeTo(strike, .000001));
+        expect(interrupted.carry!.layers.length, lessThanOrEqualTo(64));
+        expect(tracker.locked('task'), isFalse);
+        current = next;
+      }
+    },
+  );
+
+  test(
+    'stale unchanged deadline and type never become the working animation target',
+    () {
+      final tracker = TaskTransitions(now: () => start, changed: () {});
+      final stale = task(TaskColumnKind.late).copyWith(typeId: 'old-type');
+      final latest = task(TaskColumnKind.upcoming).copyWith(typeId: 'new-type');
+      tracker.update('A', [latest], []);
+      final edit = operation(
+        'name-only',
+        stale,
+        stale.copyWith(name: 'Edited name'),
+      );
+      final working = latest.copyWith(name: 'Edited name');
+      tracker.update(
+        'A',
+        [latest],
+        [edit],
+        workingTasks: [working],
+        syncing: true,
+      );
+      expect(tracker['task']!.phase, TaskTransitionPhase.editing);
+      expect(tracker['task']!.from, TaskColumnKind.upcoming);
+      expect(tracker['task']!.to, TaskColumnKind.upcoming);
+      expect(tracker['task']!.after!.typeId, 'new-type');
+      expect(tracker['task']!.after!.deadline, latest.deadline);
+      tracker.dispose();
+    },
+  );
+
+  testWidgets(
+    'a settled ordering fence does not hold a confirmed task animation',
+    (tester) async {
+      var now = start;
+      final tracker = TaskTransitions(now: () => now, changed: () {});
+      final old = task(TaskColumnKind.upcoming);
+      final done = task(TaskColumnKind.completed);
+      tracker.update('A', [old], []);
+      tracker.update(
+        'A',
+        [old],
+        [operation('done', old, done)],
+        workingTasks: [done],
+        syncing: true,
+      );
+      tracker.update(
+        'A',
+        [done],
+        [
+          WorkspaceOperation(
+            id: 'done',
+            createdAt: start,
+            delta: const WorkspaceDelta([]),
+            settled: true,
+          ),
+        ],
+        workingTasks: [done],
+      );
+      now = now.add(const Duration(milliseconds: 1001));
+      await tester.pump(const Duration(milliseconds: 1001));
+      expect(tracker['task']!.phase, TaskTransitionPhase.destination);
+      expect(tracker['task']!.confirmed, isTrue);
+      tracker.dispose();
+    },
+  );
+
   for (final from in TaskColumnKind.values) {
     for (final to in TaskColumnKind.values.where((value) => value != from)) {
       for (final next in <TaskColumnKind?>[
@@ -80,7 +197,7 @@ void main() {
           expect(chained.before!.isCompleted, arrived.isCompleted);
           expect(chained.carry!.target, to);
           expect(chained.carry!.capturedAt, captured);
-          expect(tracker.locked('task'), isTrue);
+          expect(tracker.locked('task'), isFalse);
           expect(taskTransitionStrength(visual(chained), now), 0);
           expect(
             taskTransitionCarryStrength(visual(chained), now),
@@ -100,13 +217,14 @@ void main() {
           await tester.pump(const Duration(milliseconds: 3500));
           expect(tracker['task'], same(chained));
           expect(chained.phase, TaskTransitionPhase.source);
-          expect(
-            tracker.displayedColumn(
-              tracker.present(target == null ? [] : [target]).single,
-              now,
-            ),
-            to,
-          );
+          if (target != null) {
+            expect(
+              tracker.displayedColumn(tracker.present([target]).single, now),
+              to,
+            );
+          } else {
+            expect(tracker.present([]), isEmpty);
+          }
           tracker.update(
             'A',
             target == null ? [] : [target],
@@ -128,7 +246,7 @@ void main() {
     }
   }
 
-  testWidgets('a failed chained move restores the latest confirmed task', (
+  testWidgets('a failed chained move keeps the latest local task editable', (
     tester,
   ) async {
     var now = start;
@@ -152,9 +270,9 @@ void main() {
     tracker.update('A', [arrived], [second]);
     now = now.add(const Duration(milliseconds: 1001));
     await tester.pump(const Duration(milliseconds: 1001));
-    expect(tracker['task']!.phase, TaskTransitionPhase.rollback);
+    expect(tracker['task'], isNull);
     expect(tracker.present([arrived]).single.isCompleted, isTrue);
-    expect(tracker.locked('task'), isTrue);
+    expect(tracker.locked('task'), isFalse);
     now = now.add(const Duration(milliseconds: 1001));
     await tester.pump(const Duration(milliseconds: 1001));
     expect(tracker['task'], isNull);

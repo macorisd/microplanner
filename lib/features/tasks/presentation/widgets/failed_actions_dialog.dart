@@ -8,12 +8,13 @@ import '../../../../core/data/workspace_controller.dart';
 import '../../../../core/data/workspace_delta.dart';
 import '../../../../core/data/workspace_operation.dart';
 import '../../../../core/data/workspace_snapshot.dart';
+import '../../../../core/data/workspace_intent.dart';
 import '../../data/models/task.dart';
-import '../../providers/tasks_provider.dart';
 import 'add_task_dialog.dart';
 import 'edit_task_dialog.dart';
 import 'new_board_dialog.dart';
 import 'subject_dialog.dart';
+import 'workspace_recovery_dialog.dart';
 
 /// The journal is the source of truth, so independent failures remain visible
 /// until the user reviews or explicitly discards each one.
@@ -131,18 +132,6 @@ class FailedActionsDialog extends StatelessWidget {
         .firstOrNull;
   }
 
-  Map<String, dynamic> _mergeDraft(
-    WorkspaceDeltaItem item,
-    Map<String, dynamic>? current,
-  ) {
-    if (current == null || item.before == null) return Map.of(item.after!);
-    final result = Map<String, dynamic>.of(current);
-    for (final key in item.after!.keys) {
-      if (item.before![key] != item.after![key]) result[key] = item.after![key];
-    }
-    return result;
-  }
-
   void _editDraft(
     BuildContext context,
     WorkspaceController workspace,
@@ -154,57 +143,31 @@ class FailedActionsDialog extends StatelessWidget {
     final current = queue.projected.tasks
         .where((item) => item.id == draft.id)
         .firstOrNull;
+    if (current == null) return;
+    final reviewedDraft = current;
     final original = operation.delta.items.firstWhere(
       (item) => item.kind == 'tasks' && item.id == draft.id,
     );
-    if (original.before != null && current == null) return;
-    final reviewedDraft = current == null
-        ? draft
-        : WorkspaceSnapshot.fromJson({
-            'boards': [],
-            'subjects': [],
-            'tasks': [
-              _mergeDraft(original, _row(queue.projected, 'tasks', draft.id)),
-            ],
-          }, upgradeLegacy: false).tasks.single;
-
     Future<bool> save(Task updated) {
       if (workspace.ownerId != owner ||
           !workspace.canWrite ||
           !identical(workspace.outbox, queue)) {
         return Future.value(false);
       }
-      final before = queue.projected;
-      final existing = before.tasks
-          .where((task) => task.id == reviewedDraft.id)
-          .firstOrNull;
-      if ((original.before != null && existing == null) ||
-          (original.before == null && existing != null)) {
-        return Future.value(false);
-      }
-      final base = current == null
-          ? before
-          : before.copyWith(
-              tasks: [
-                ...before.tasks.where((task) => task.id != reviewedDraft.id),
-                current,
-              ],
-            );
-      final after = base.copyWith(
-        tasks: [
-          ...base.tasks.where((task) => task.id != reviewedDraft.id),
-          updated,
-        ],
-      );
-      return queue.replaceFailure(
+      final row =
+          (WorkspaceSnapshot(schemaVersion: 5, tasks: [updated]).data['tasks']
+                      as List)
+                  .single
+              as Map<String, dynamic>;
+      return queue.resolveFailure(
         operation.id,
-        WorkspaceDelta.between(base, after),
+        edits: {'tasks:${draft.id}': row},
       );
     }
 
     showDialog<void>(
       context: context,
-      builder: (_) => current == null
+      builder: (_) => original.before == null
           ? AddTaskDialog(
               draft: reviewedDraft,
               onSaveWithType:
@@ -267,24 +230,19 @@ class FailedActionsDialog extends StatelessWidget {
       return;
     }
     final current = _row(queue.projected, item.kind, item.id);
-    if ((item.before == null && current != null) ||
-        (item.before != null && current == null)) {
-      return;
-    }
-    final draft = _mergeDraft(item, current);
+    if (current == null) return;
+    final draft = current;
     Future<bool> save(String? name, [int? color]) {
       if (!workspace.canWrite ||
           workspace.ownerId != owner ||
           !identical(queue, workspace.outbox)) {
         return Future.value(false);
       }
-      final updated = Map<String, dynamic>.of(draft)..['name'] = name;
-      if (color != null) updated['color'] = color;
-      return queue.replaceFailure(
+      return queue.resolveFailure(
         operation.id,
-        WorkspaceDelta([
-          WorkspaceDeltaItem(item.kind, item.id, current, updated),
-        ]),
+        edits: {
+          item.key: {'name': name, if (color != null) 'color': color},
+        },
       );
     }
 
@@ -320,13 +278,15 @@ class FailedActionsDialog extends StatelessWidget {
     WorkspaceController workspace,
     WorkspaceOperation operation,
   ) async {
+    final dependentCount =
+        (workspace.outbox?.recoveryGroup(operation.id).length ?? 1) - 1;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => FormDialog(
         icon: Icons.delete_outline_rounded,
         title: const Text('Discard saved draft?'),
-        content: const Text(
-          'This removes the saved action and its draft from this device.',
+        content: Text(
+          'This removes the saved action and its draft from this device.${dependentCount > 0 ? ' $dependentCount dependent ${dependentCount == 1 ? 'action will' : 'actions will'} stay saved for review and will not be sent automatically.' : ''}',
         ),
         actions: [
           TextButton(
@@ -353,7 +313,6 @@ class FailedActionsDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final workspace = context.watch<WorkspaceController>();
-    final taskTransitions = context.watch<TasksProvider?>()?.transitions;
     final queue = workspace.ownerId == owner ? workspace.outbox : null;
     final failed =
         queue?.operations.where((item) => item.failure != null).toList() ?? [];
@@ -364,122 +323,134 @@ class FailedActionsDialog extends StatelessWidget {
         width: 520,
         child: failed.isEmpty
             ? const Text('No actions need attention.')
-            : ListView.separated(
-                shrinkWrap: true,
-                itemCount: failed.length,
-                separatorBuilder: (_, _) => const Divider(),
-                itemBuilder: (context, index) {
-                  final operation = failed[index];
-                  final taskBusy = operation.delta.items.any(
-                    (item) =>
-                        item.kind == 'tasks' &&
-                        ((taskTransitions?.locked(item.id) ?? false) ||
-                            (queue?.pendingTaskIds.contains(item.id) ?? false)),
-                  );
-                  final item = operation.delta.items.firstOrNull;
-                  final name =
-                      (item?.after?['name'] ?? item?.before?['name'])
-                          as String?;
-                  final draft = _draft(operation);
-                  final namedItem =
-                      operation.delta.items.length == 1 &&
-                          item?.after != null &&
-                          (item?.kind == 'boards' || item?.kind == 'subjects')
-                      ? item
-                      : null;
-                  final namedCurrent = namedItem == null
-                      ? null
-                      : _row(queue!.projected, namedItem.kind, namedItem.id);
-                  final editableName =
-                      namedItem != null &&
-                      ((namedItem.before == null && namedCurrent == null) ||
-                          (namedItem.before != null && namedCurrent != null));
-                  final current = draft == null
-                      ? null
-                      : queue!.projected.tasks
-                            .where((task) => task.id == draft.id)
-                            .firstOrNull;
-                  final taskItem = draft == null
-                      ? null
-                      : operation.delta.items.firstWhere(
-                          (item) => item.kind == 'tasks' && item.id == draft.id,
-                        );
-                  final editable =
-                      draft != null &&
-                      ((taskItem!.before == null && current == null) ||
-                          (taskItem.before != null && current != null));
-                  final canRetry =
-                      workspace.canWrite &&
-                      !taskBusy &&
-                      (operation.sourceId != null ||
-                          operation.delta.apply(queue!.projected) != null);
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name ??
-                            (operation.sourceId != null
-                                ? 'Import local data'
-                                : 'Workspace action'),
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                      Text(operation.failure!),
-                      if (draft != null && (!editable || !workspace.canWrite))
-                        SelectableText(
-                          'Saved draft: ${draft.name}\n${draft.description ?? ''}',
+            : SizedBox(
+                height: failed.length > 4
+                    ? MediaQuery.sizeOf(context).height * .5
+                    : null,
+                child: ListView.separated(
+                  shrinkWrap: failed.length <= 4,
+                  itemCount: failed.length,
+                  separatorBuilder: (_, _) => const Divider(),
+                  itemBuilder: (context, index) {
+                    final operation = failed[index];
+                    final taskBusy = operation.uncertain;
+                    final item = operation.delta.items.firstOrNull;
+                    final latestRow = item == null || queue == null
+                        ? null
+                        : WorkspaceIntent.rows(queue.projected)[item.key];
+                    final name =
+                        (latestRow?['name'] ??
+                                item?.after?['name'] ??
+                                item?.before?['name'])
+                            as String?;
+                    final draft = _draft(operation);
+                    final namedItem =
+                        operation.delta.items.length == 1 &&
+                            item?.after != null &&
+                            (item?.kind == 'boards' || item?.kind == 'subjects')
+                        ? item
+                        : null;
+                    final namedCurrent = namedItem == null
+                        ? null
+                        : _row(queue!.projected, namedItem.kind, namedItem.id);
+                    final editableName =
+                        namedItem != null && namedCurrent != null;
+                    final current = draft == null
+                        ? null
+                        : queue!.projected.tasks
+                              .where((task) => task.id == draft.id)
+                              .firstOrNull;
+                    final editable = draft != null && current != null;
+                    final canRetry =
+                        workspace.canWrite &&
+                        !taskBusy &&
+                        operation.failure != null;
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name ??
+                              (operation.sourceId != null
+                                  ? 'Import local data'
+                                  : 'Workspace action'),
+                          style: Theme.of(context).textTheme.titleSmall,
                         ),
-                      FormActions(
-                        alignment: MainAxisAlignment.start,
-                        children: [
-                          if (operation.delta.items.any(
-                            (item) => item.kind.startsWith('weekly'),
-                          ))
+                        Text(
+                          operation.failure ??
+                              'Waiting for a required saved action to be resolved.',
+                        ),
+                        if (draft != null && (!editable || !workspace.canWrite))
+                          SelectableText(
+                            'Saved draft: ${draft.name}\n${draft.description ?? ''}',
+                          ),
+                        FormActions(
+                          alignment: MainAxisAlignment.start,
+                          children: [
+                            TextButton(
+                              onPressed:
+                                  workspace.canWrite &&
+                                      !taskBusy &&
+                                      operation.failure != null
+                                  ? () => showDialog<void>(
+                                      context: context,
+                                      builder: (_) => WorkspaceRecoveryDialog(
+                                        owner: owner,
+                                        operationId: operation.id,
+                                      ),
+                                    )
+                                  : null,
+                              child: const Text('Resolve group'),
+                            ),
+                            if (operation.delta.items.any(
+                              (item) => item.kind.startsWith('weekly'),
+                            ))
+                              TextButton(
+                                onPressed: () =>
+                                    _reviewWeekly(context, operation),
+                                child: const Text('Review draft'),
+                              ),
+                            if (editable)
+                              TextButton(
+                                onPressed: workspace.canWrite && !taskBusy
+                                    ? () => _editDraft(
+                                        context,
+                                        workspace,
+                                        operation,
+                                      )
+                                    : null,
+                                child: const Text('Review draft'),
+                              ),
+                            if (editableName)
+                              TextButton(
+                                onPressed: workspace.canWrite
+                                    ? () => _editNamedDraft(
+                                        context,
+                                        workspace,
+                                        operation,
+                                        namedItem,
+                                      )
+                                    : null,
+                                child: const Text('Review draft'),
+                              ),
+                            TextButton(
+                              onPressed: canRetry
+                                  ? () {
+                                      unawaited(queue!.retry(operation.id));
+                                    }
+                                  : null,
+                              child: const Text('Retry'),
+                            ),
                             TextButton(
                               onPressed: () =>
-                                  _reviewWeekly(context, operation),
-                              child: const Text('Review draft'),
+                                  _discard(context, workspace, operation),
+                              child: const Text('Discard'),
                             ),
-                          if (editable)
-                            TextButton(
-                              onPressed: workspace.canWrite && !taskBusy
-                                  ? () => _editDraft(
-                                      context,
-                                      workspace,
-                                      operation,
-                                    )
-                                  : null,
-                              child: const Text('Review draft'),
-                            ),
-                          if (editableName)
-                            TextButton(
-                              onPressed: workspace.canWrite
-                                  ? () => _editNamedDraft(
-                                      context,
-                                      workspace,
-                                      operation,
-                                      namedItem,
-                                    )
-                                  : null,
-                              child: const Text('Review draft'),
-                            ),
-                          TextButton(
-                            onPressed: canRetry
-                                ? () {
-                                    unawaited(queue!.retry(operation.id));
-                                  }
-                                : null,
-                            child: const Text('Retry'),
-                          ),
-                          TextButton(
-                            onPressed: () =>
-                                _discard(context, workspace, operation),
-                            child: const Text('Discard'),
-                          ),
-                        ],
-                      ),
-                    ],
-                  );
-                },
+                          ],
+                        ),
+                      ],
+                    );
+                  },
+                ),
               ),
       ),
       actions: [

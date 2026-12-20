@@ -104,19 +104,26 @@ void main() {
         }
         final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
         await mouse.addPointer(
-          location: tester.getCenter(find.text('A private')),
+          location: tester.getCenter(find.text('Pending')),
         );
         await tester.pump(const Duration(milliseconds: 100));
         for (final label in ['Edit board', 'Delete board']) {
+          await mouse.moveTo(Offset.zero);
+          await mouse.moveTo(tester.getCenter(find.text('Pending')));
+          await tester.pump(const Duration(milliseconds: 100));
           await tester.tap(
             find.descendant(of: row, matching: find.byTooltip(label)),
           );
           await tester.pump(const Duration(milliseconds: 100));
           expect(boards.currentBoardId, 'other');
-          expect(find.text('Edit Board'), findsNothing);
-          expect(find.text('Delete Board'), findsNothing);
+          expect(
+            find.text(label.startsWith('Edit') ? 'Edit Board' : 'Delete Board'),
+            findsOneWidget,
+          );
+          await tester.tap(find.text('Cancel'));
+          await tester.pump(const Duration(milliseconds: 400));
         }
-        await tester.tap(find.text('A private'));
+        await tester.tap(find.text('Pending'));
         await tester.pump(const Duration(milliseconds: 100));
         expect(boards.currentBoardId, 'default-board');
         await tester.runAsync(() async {
@@ -182,7 +189,7 @@ void main() {
   );
 
   testWidgets(
-    'only the syncing board locks editing and deletion until confirmed',
+    'syncing boards remain editable and deletable without changing selection',
     (tester) async {
       final harness = Harness(cache: _JournalCache());
       harness.server.states['A'] = harness.server.states['A']!.copyWith(
@@ -216,7 +223,7 @@ void main() {
         );
         await settleAsync();
       });
-      expect(harness.workspace.snapshot.boards.first.name, 'A private');
+      expect(harness.workspace.snapshot.boards.first.name, 'Queued board name');
       tester.view.physicalSize = const Size(1200, 850);
       tester.view.devicePixelRatio = 1;
       addTearDown(() {
@@ -242,7 +249,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       final row = find.descendant(
         of: find.byType(Sidebar),
-        matching: find.text('A private'),
+        matching: find.text('Queued board name'),
       );
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: tester.getCenter(row));
@@ -267,7 +274,7 @@ void main() {
               ),
             )
             .onPressed,
-        isNull,
+        isNotNull,
       );
       expect(
         tester
@@ -281,7 +288,7 @@ void main() {
               ),
             )
             .onPressed,
-        isNull,
+        isNotNull,
       );
       boards.selectBoard('other-board');
       await tester.pump();
@@ -292,8 +299,13 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('Edit Board'), findsNothing);
+      expect(find.text('Edit Board'), findsOneWidget);
       expect(boards.currentBoardId, 'other-board');
+      await tester.tap(find.text('Cancel'));
+      await tester.pump(const Duration(milliseconds: 400));
+      await mouse.moveTo(Offset.zero);
+      await mouse.moveTo(tester.getCenter(row));
+      await tester.pump(const Duration(milliseconds: 100));
       await tester.tap(
         find.descendant(
           of: find.byType(Sidebar),
@@ -301,8 +313,10 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.text('Delete Board'), findsNothing);
+      expect(find.text('Delete Board'), findsOneWidget);
       expect(boards.currentBoardId, 'other-board');
+      await tester.tap(find.text('Cancel'));
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(row);
       await tester.pump(const Duration(milliseconds: 400));
       expect(boards.currentBoardId, 'default-board');
@@ -587,10 +601,11 @@ void main() {
         of: find.byType(FormDialog),
         matching: find.text('Save changes'),
       );
-      await tester.runAsync(() async {
-        await tester.tap(confirm);
-        await settleAsync();
-      });
+      await tester.tap(confirm);
+      await tester.pump();
+      await tester.runAsync(settleAsync);
+      await tester.pump();
+      await tester.runAsync(settleAsync);
       await tester.pumpAndSettle();
       expect(harness.workspace.snapshot.tasks.single.typeId, isNull);
       expect(

@@ -78,7 +78,7 @@ Future<void> performWeeklyDropAction(
   BuildContext context,
   String placementId,
   WeeklyDropAction action, {
-  required ValueChanged<Future<bool>> onWrite,
+  required ValueChanged<Future<bool> Function()> onWrite,
 }) async {
   final actions = WeeklyActions(context.read<WorkspaceController>());
   final original = actions.data.clone();
@@ -97,7 +97,7 @@ Future<void> performWeeklyDropAction(
   final item = WeeklyData.resolve(original, stored);
   switch (action) {
     case WeeklyDropAction.complete:
-      onWrite(actions.toggleCompletion(placementId));
+      onWrite(() => actions.toggleCompletion(placementId));
     case WeeklyDropAction.remove:
       await showMotionDialog<void>(
         context: context,
@@ -114,14 +114,14 @@ Future<void> performWeeklyDropAction(
     case WeeklyDropAction.duplicate:
       final linked = await chooseWeeklyDuplicate(context);
       if (linked != null && context.mounted && actions.active) {
-        onWrite(actions.duplicate(placementId, linked));
+        onWrite(() => actions.duplicate(placementId, linked));
       }
     case WeeklyDropAction.board:
       final source = original.tasks
           .where((t) => t.id == item.taskId)
           .firstOrNull;
       if (source != null) {
-        onWrite(actions.unlink(placementId));
+        onWrite(() => actions.unlink(placementId));
         return;
       }
       final boardId = await chooseWeeklyBoard(

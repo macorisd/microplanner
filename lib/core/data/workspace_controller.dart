@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:uuid/uuid.dart';
 import '../../features/auth/data/auth_service.dart';
 import 'api_client.dart';
@@ -8,8 +8,9 @@ import 'workspace_limits.dart';
 import 'workspace_storage.dart';
 import 'workspace_delta.dart';
 import 'workspace_outbox.dart';
+import 'workspace_submission.dart';
 
-class WorkspaceController extends ChangeNotifier {
+class WorkspaceController extends ChangeNotifier with WidgetsBindingObserver {
   final AuthService auth;
   final ApiClient api;
   final WorkspaceCache cache;
@@ -31,6 +32,10 @@ class WorkspaceController extends ChangeNotifier {
   Completer<void>? _refreshBarrier;
   Future<void> _mutationTail = Future<void>.value();
   WorkspaceOutbox? _outbox;
+  Timer? _reconnect;
+  bool _foreground = true;
+  int _reconnectAttempt = 0;
+  WidgetsBinding? _binding;
   DateTime? _cachedSeenAt;
   WorkspaceSnapshot? _legacyDraft;
   String? _legacySource;
@@ -46,81 +51,35 @@ class WorkspaceController extends ChangeNotifier {
     required this.cache,
     required this.legacy,
   }) {
+    // Domain tests can construct the controller without a UI binding. The
+    // production application installs it before building the provider tree.
+    try {
+      _binding = WidgetsBinding.instance;
+    } catch (_) {
+      // No lifecycle observer is needed in a headless domain test.
+    }
+    _binding?.addObserver(this);
     auth.addListener(_authChanged);
     _authChanged();
   }
   WorkspaceSnapshot get snapshot {
-    final queue = _outbox;
-    if (queue == null || !queue.hasPending) return _snapshot;
-    final existing = _snapshot.tasks.map((task) => task.id).toSet();
-    final pendingNew = {
-      for (final operation in queue.operations)
-        if (operation.failure == null)
-          for (final item in operation.delta.items)
-            if (item.kind == 'tasks' &&
-                item.before == null &&
-                item.after != null)
-              item.id,
-    };
-    final projected = queue.projected;
-    final existingBoards = _snapshot.boards.map((board) => board.id).toSet();
-    final newBoards = projected.boards
-        .where((board) => !existingBoards.contains(board.id))
-        .toList();
-    final boardOrder = {
-      for (final board in projected.boards) board.id: board.sortOrder,
-    };
-    final orderChanged = _snapshot.boards.any(
-      (board) =>
-          boardOrder[board.id] != null &&
-          boardOrder[board.id] != board.sortOrder,
-    );
-    if (pendingNew.isEmpty && newBoards.isEmpty && !orderChanged) {
-      return _snapshot;
-    }
-    final newBoardIds = newBoards.map((board) => board.id).toSet();
-    final additions = projected.tasks.where(
-      (task) => pendingNew.contains(task.id) && !existing.contains(task.id),
-    );
-    return _snapshot.copyWith(
-      tasks: [..._snapshot.tasks, ...additions],
-      // Project ordering without exposing unrelated pending board edits/deletions.
-      boards:
-          [
-            for (final board in _snapshot.boards)
-              board.copyWith(
-                sortOrder: boardOrder[board.id] ?? board.sortOrder,
-              ),
-            ...newBoards,
-          ]..sort((a, b) {
-            final order = a.sortOrder.compareTo(b.sortOrder);
-            return order != 0 ? order : a.createdAt.compareTo(b.createdAt);
-          }),
-      subjects: [
-        ..._snapshot.subjects,
-        ...projected.subjects.where(
-          (subject) => newBoardIds.contains(subject.boardId),
-        ),
-      ],
-      boardTypes: [
-        ..._snapshot.boardTypes,
-        ...projected.boardTypes.where(
-          (type) => newBoardIds.contains(type.boardId),
-        ),
-      ],
-    );
+    return _outbox?.projected ?? _snapshot;
   }
 
   bool get isLoading => _loading;
   bool get isSaving => _saving || (_online && (_outbox?.hasPending ?? false));
   bool get isOnline => _online;
   bool get hasData => _hasCache;
-  bool get canImport => _canImport && canWrite && !_dismissingImport;
+  bool get canImport =>
+      _canImport &&
+      canWrite &&
+      !_dismissingImport &&
+      !(_outbox?.operations.any((o) => o.sourceId != null) ?? false);
   bool get isDismissingImport => _dismissingImport;
   bool get hasLegacyData => _canImport;
-  // Online actions stay available during synchronization; writes wait their turn.
+  // Offline edits require an available owner-scoped durable working copy.
   bool get canWrite =>
-      _online &&
+      (_online || (_hasCache && (_outbox?.ready ?? false))) &&
       auth.sessionValid &&
       !auth.submittingDeletion &&
       !auth.recoveringDeletion &&
@@ -143,6 +102,7 @@ class WorkspaceController extends ChangeNotifier {
     final owner = auth.currentUser?.id;
     if (owner == _ownerId) return;
     ++_generation;
+    _reconnect?.cancel();
     _outbox?.removeListener(_outboxChanged);
     _outbox?.dispose();
     _outbox = null;
@@ -211,6 +171,11 @@ class WorkspaceController extends ChangeNotifier {
         journal: journal as WorkspaceJournal,
         initial: _snapshot,
         active: () => _current(generation, owner),
+        canSend: () =>
+            _foreground &&
+            auth.sessionValid &&
+            !auth.submittingDeletion &&
+            !auth.recoveringDeletion,
         readCloud: () async {
           final token = auth.token;
           if (!_current(generation, owner) || token == null) {
@@ -226,7 +191,11 @@ class WorkspaceController extends ChangeNotifier {
         },
         send: (body, sourceId) async {
           final token = auth.token;
-          if (!_current(generation, owner) || token == null) {
+          if (!_current(generation, owner) ||
+              token == null ||
+              !auth.sessionValid ||
+              auth.submittingDeletion ||
+              auth.recoveringDeletion) {
             throw const ApiException(
               401,
               'unauthorized',
@@ -247,10 +216,12 @@ class WorkspaceController extends ChangeNotifier {
             _online = false;
             _error = message;
             notifyListeners();
+            _scheduleReconnect();
           }
         },
         onConfirmed: (data, operation) async {
           if (!_current(generation, owner)) return;
+          if (data.revision < _snapshot.revision) return;
           _snapshot = data;
           _online = true;
           _hasCache = true;
@@ -270,6 +241,10 @@ class WorkspaceController extends ChangeNotifier {
       _outbox = queue;
       queue.addListener(_outboxChanged);
       await queue.restore();
+      if (_current(generation, owner) && queue.ready) {
+        _snapshot = queue.confirmed;
+        _hasCache = _hasCache || queue.hasCheckpoint;
+      }
     }
     if (!_current(generation, owner)) return;
     await refresh();
@@ -295,6 +270,7 @@ class WorkspaceController extends ChangeNotifier {
     final queue = _outbox;
     if (queue == null) return;
     if (queue.storageError != null) _error = queue.storageError;
+    if (queue.rejection != null) _error = queue.rejection;
     notifyListeners();
   }
 
@@ -302,26 +278,20 @@ class WorkspaceController extends ChangeNotifier {
     final owner = _ownerId;
     if (owner == null || auth.token == null || _saving) return;
     final generation = _generation;
-    // A refresh requested just as a save finishes must not be silently lost.
-    // Wait for the serial writer before pausing it and reading the server.
-    final queue = _outbox;
-    while (_current(generation, owner) && (queue?.working ?? false)) {
-      await queue!.idle;
-    }
     if (!_current(generation, owner)) return;
     final token = auth.token;
     if (token == null) return;
     final refreshVersion = ++_refreshVersion;
     _refreshBarrier ??= Completer<void>();
     _loading = !silent;
-    _outbox?.updateConfirmed(_snapshot, online: false);
     notifyListeners();
     try {
       final response = await api.request('GET', '/workspace', token: token);
       if (!_current(generation, owner) || refreshVersion != _refreshVersion) {
         return;
       }
-      _snapshot = WorkspaceSnapshot.fromJson(response);
+      final received = WorkspaceSnapshot.fromJson(response);
+      if (received.revision >= _snapshot.revision) _snapshot = received;
       _online = true;
       _hasCache = true;
       _error = null;
@@ -342,6 +312,12 @@ class WorkspaceController extends ChangeNotifier {
       if (_current(generation, owner) && refreshVersion == _refreshVersion) {
         _loading = false;
         _outbox?.updateConfirmed(_snapshot, online: _online);
+        if (_online) {
+          _reconnectAttempt = 0;
+          _reconnect?.cancel();
+        } else {
+          _scheduleReconnect();
+        }
         _refreshBarrier?.complete();
         _refreshBarrier = null;
         notifyListeners();
@@ -353,14 +329,14 @@ class WorkspaceController extends ChangeNotifier {
   }
 
   Future<void> _replaceRetiredColors(int generation, String owner) async {
-    if (!_current(generation, owner) || !canWrite) return;
+    if (!_current(generation, owner) || !_online || !canWrite) return;
     final current = _outbox?.projected ?? _snapshot;
     if (!current.hasRetiredCategoryColors) return;
     // Serialize with user edits using revision checks and the encrypted journal.
     // Never rewrite a parsed base snapshot: delta preconditions need raw values.
-    await mutate((data) => data.withCurrentCategoryColors());
-    if (!_current(generation, owner)) return;
-    await _outbox?.idle;
+    await WorkspaceSubmission.capture(
+      () => mutate((data) => data.withCurrentCategoryColors()),
+    ).accepted;
   }
 
   Future<void> _cache(
@@ -414,7 +390,7 @@ class WorkspaceController extends ChangeNotifier {
   }
 
   bool _rejectWrite() {
-    _error ??= 'Connect to the server and refresh before editing.';
+    _error ??= 'Load this account on this device before editing offline.';
     notifyListeners();
     return false;
   }
@@ -563,7 +539,41 @@ class WorkspaceController extends ChangeNotifier {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      _foreground = false;
+      _reconnect?.cancel();
+    } else if (state == AppLifecycleState.resumed) {
+      final returning = !_foreground;
+      _foreground = true;
+      if (returning && auth.sessionValid) {
+        unawaited(refresh());
+      } else if (!_online) {
+        _scheduleReconnect();
+      }
+    }
+  }
+
+  void _scheduleReconnect() {
+    if (!_foreground ||
+        _ownerId == null ||
+        !auth.sessionValid ||
+        (_reconnect?.isActive ?? false)) {
+      return;
+    }
+    final seconds = [5, 10, 20, 40, 60][_reconnectAttempt.clamp(0, 4)];
+    _reconnectAttempt++;
+    _reconnect = Timer(Duration(seconds: seconds), () {
+      if (_foreground) unawaited(refresh(silent: true));
+    });
+  }
+
+  @override
   void dispose() {
+    _reconnect?.cancel();
+    _binding?.removeObserver(this);
     ++_generation;
     _refreshBarrier?.complete();
     _refreshBarrier = null;

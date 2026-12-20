@@ -40,7 +40,7 @@ class _Journal implements WorkspaceJournal {
 }
 
 void main() {
-  test('pending weekly order locks only its affected day', () async {
+  test('pending weekly order accepts another move in the same day', () async {
     final base = snapshot('Board').copyWith(
       weeklyItems: const [WeeklyItem(id: 'item', name: 'Shared')],
       weeklyPlacements: const [
@@ -95,14 +95,11 @@ void main() {
     );
     await settleAsync();
     final projected = queue.projected;
-    expect(
-      await queue.enqueue(
-        WorkspaceDelta.between(
-          projected,
-          WeeklyData.move(projected, 'one', '2030-01-01', beforeId: 'two')!,
-        ),
+    final sameDay = queue.enqueue(
+      WorkspaceDelta.between(
+        projected,
+        WeeklyData.move(projected, 'one', '2030-01-01', beforeId: 'two')!,
       ),
-      isFalse,
     );
     final independent = queue.enqueue(
       WorkspaceDelta.between(
@@ -113,14 +110,15 @@ void main() {
     await settleAsync();
     expect(
       queue.operations.where((operation) => operation.failure == null).length,
-      2,
+      3,
     );
     gate.complete(_response(sent.first));
     expect(await first, isTrue);
+    expect(await sameDay, isTrue);
     expect(await independent, isTrue);
     expect(WeeklyData.day(queue.projected, '2030-01-01').map((p) => p.id), [
-      'two',
       'one',
+      'two',
     ]);
     expect(WeeklyData.day(queue.projected, '2030-01-02').map((p) => p.id), [
       'four',
@@ -129,7 +127,7 @@ void main() {
     queue.dispose();
   });
   test(
-    'retry cannot overlap a newer pending action on the same task',
+    'a new edit replaces the entire rejected task bundle before sending',
     () async {
       final journal = _Journal();
       final original = _task('same');
@@ -165,7 +163,7 @@ void main() {
       final pending = queue.enqueue(next);
       await settleAsync();
       expect(await queue.retry(failedId), isFalse);
-      expect(queue.operations.where((item) => item.failure != null).length, 1);
+      expect(queue.operations.where((item) => item.failure != null).length, 0);
       expect(calls, 2);
       gate.complete(
         base.copyWith(tasks: [original.copyWith(description: 'Later')]),
@@ -278,11 +276,12 @@ void main() {
         projected,
         projected.copyWith(tasks: [first.copyWith(isCompleted: true)]),
       );
-      expect(await queue.enqueue(sameTask), isFalse);
+      final sameResult = queue.enqueue(sameTask);
       gate.complete(_response(sent.first));
       expect(await firstResult, isTrue);
       expect(await secondResult, isTrue);
-      expect(sent.length, 2);
+      expect(await sameResult, isTrue);
+      expect(sent.length, 3);
       expect(queue.projected.tasks.map((task) => task.id), ['one', 'two']);
       expect(queue.hasPending, isFalse);
       queue.dispose();
@@ -386,7 +385,10 @@ void main() {
         WorkspaceDelta.between(base, base.copyWith(tasks: [second])),
       );
       expect(await next, isTrue);
-      expect(queue.projected.tasks.single.id, 'two');
+      expect(
+        queue.projected.tasks.map((t) => t.id),
+        unorderedEquals(['one', 'two']),
+      );
       expect(queue.hasFailures, isTrue);
       queue.dispose();
     },
@@ -557,7 +559,7 @@ void main() {
   );
 
   test(
-    'an uncertain revision conflict is never replayed with a new body',
+    'receipt-negative revision conflict safely rebases after the exact retry',
     () async {
       final journal = _Journal();
       final base = snapshot('Board');
@@ -589,10 +591,11 @@ void main() {
       await settleAsync();
       queue.updateConfirmed(base, online: true);
       await settleAsync();
-      expect(calls, 2);
-      expect(reads, 0);
-      expect(queue.operations.single.uncertain, isTrue);
-      expect(queue.waitingForConnection, isTrue);
+      expect(calls, 4);
+      expect(reads, 3);
+      expect(queue.operations.single.uncertain, isFalse);
+      expect(queue.operations.single.failure, isNotNull);
+      expect(queue.waitingForConnection, isFalse);
       queue.dispose();
     },
   );

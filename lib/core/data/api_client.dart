@@ -7,8 +7,11 @@ class ApiException implements Exception {
   final int status;
   final String code;
   final String message;
-  const ApiException(this.status, this.code, this.message);
-  bool get isOffline => status == 0 || status >= 500;
+  final Duration? retryAfter;
+  const ApiException(this.status, this.code, this.message, {this.retryAfter});
+  bool get isOffline =>
+      status == 0 || status == 408 || status == 425 || status >= 500;
+  bool get retryable => isOffline || status == 429;
   @override
   String toString() => message;
 }
@@ -58,6 +61,7 @@ class ApiClient {
           decoded['code'] as String? ?? 'request_failed',
           decoded['message'] as String? ??
               'The request failed. Please try again.',
+          retryAfter: _retryAfter(response.headers['retry-after']),
         );
       }
       return decoded;
@@ -87,6 +91,18 @@ class ApiClient {
         'invalid_response',
         'The server returned an invalid response.',
       );
+    }
+  }
+
+  static Duration? _retryAfter(String? value) {
+    if (value == null) return null;
+    final seconds = int.tryParse(value);
+    if (seconds != null) return Duration(seconds: seconds < 0 ? 0 : seconds);
+    try {
+      final duration = HttpDate.parse(value).difference(DateTime.now());
+      return duration.isNegative ? Duration.zero : duration;
+    } catch (_) {
+      return null;
     }
   }
 }

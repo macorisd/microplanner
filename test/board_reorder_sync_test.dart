@@ -76,6 +76,7 @@ Future<void> _dragFirstLast(
   );
   await tester.pump(const Duration(milliseconds: 300));
   await gesture.up();
+  await tester.pump();
   await tester.runAsync(settleAsync);
   await tester.pump(const Duration(milliseconds: 400));
   await tester.runAsync(settleAsync);
@@ -132,6 +133,11 @@ void main() {
           await tester.pumpWidget(_app(h, boards, platform));
           await tester.pumpAndSettle();
           await _dragFirstLast(tester, platform, 'A private');
+          expect(
+            h.server.writes,
+            1,
+            reason: 'Capture the gated response only after dispatch.',
+          );
           expect(boards.boards.map((b) => b.id), [
             'beta',
             'gamma',
@@ -139,19 +145,12 @@ void main() {
           ]);
           expect(h.workspace.pendingBoardIds, isEmpty);
           expect(h.workspace.hasPendingBoardReorder, isTrue);
-          expect(boards.canReorderBoards, isFalse);
+          expect(boards.canReorderBoards, isTrue);
           final dropped = tester.getTopLeft(find.text('A private'));
           expect(
             dropped.dy,
             greaterThan(tester.getTopLeft(find.text('Gamma')).dy),
           );
-          expect(await boards.reorderBoards(0, 3), isFalse);
-          await _dragFirstLast(tester, platform, 'Gamma');
-          expect(boards.boards.map((b) => b.id), [
-            'beta',
-            'gamma',
-            'default-board',
-          ]);
           await tester.pump(const Duration(seconds: 3));
           expect(tester.getTopLeft(find.text('A private')), dropped);
           await tester.runAsync(() async {
@@ -161,15 +160,16 @@ void main() {
                   ? jsonResponse({'code': 'bad', 'message': 'Rejected'}, 400)
                   : jsonResponse(h.server.states['A']!.toJson()),
             );
-            await h.workspace.outbox!.idle;
+            await settleAsync();
           });
+          await tester.pump();
+          await tester.runAsync(settleAsync);
           await tester.pumpAndSettle();
-          expect(
-            boards.boards.map((b) => b.id),
-            reject
-                ? ['default-board', 'beta', 'gamma']
-                : ['beta', 'gamma', 'default-board'],
-          );
+          expect(boards.boards.map((b) => b.id), [
+            'beta',
+            'gamma',
+            'default-board',
+          ]);
           if (!reject) {
             expect(tester.getTopLeft(find.text('A private')), dropped);
           }
@@ -181,7 +181,7 @@ void main() {
       );
 
       testWidgets(
-        '$platform category-only board save blocks every drag and unlocks after ${reject ? 'rejection' : 'confirmation'}',
+        '$platform category-only board save allows dragging before ${reject ? 'rejection' : 'confirmation'}',
         (tester) async {
           final h = Harness(cache: _Journal());
           late BoardsProvider boards;
@@ -212,16 +212,12 @@ void main() {
           await tester.pump(const Duration(milliseconds: 100));
           expect(h.workspace.pendingBoardIds, {'beta'});
           await _dragFirstLast(tester, platform, 'A private');
-          expect(
-            find.byKey(const ValueKey('reorder-drag-surface')),
-            findsNothing,
-          );
+          expect(boards.canReorderBoards, isTrue);
           expect(boards.boards.map((b) => b.id), [
-            'default-board',
             'beta',
             'gamma',
+            'default-board',
           ]);
-          expect(await boards.reorderBoards(0, 3), isFalse);
           expect(h.server.writes, 1);
           await tester.tap(find.text('Gamma'));
           await tester.pump(const Duration(milliseconds: 100));
@@ -233,13 +229,12 @@ void main() {
                   ? jsonResponse({'code': 'bad', 'message': 'Rejected'}, 400)
                   : jsonResponse(h.server.states['A']!.toJson()),
             );
-            await h.workspace.outbox!.idle;
+            await settleAsync();
           });
+          await tester.pump();
+          await tester.runAsync(settleAsync);
           await tester.pumpAndSettle();
           expect(h.workspace.pendingBoardIds, isEmpty);
-          await _dragFirstLast(tester, platform, 'A private');
-          await tester.runAsync(() async => h.workspace.outbox!.idle);
-          await tester.pumpAndSettle();
           expect(boards.boards.map((b) => b.id), [
             'beta',
             'gamma',
@@ -255,7 +250,7 @@ void main() {
   }
 
   test(
-    'a pending reorder blocks another reorder until synchronization resolves',
+    'a pending reorder accepts another reorder before synchronization resolves',
     () async {
       final h = Harness(cache: _Journal());
       final boards = await _initialize(h);
@@ -270,20 +265,21 @@ void main() {
         'default-board',
       ]);
       expect(h.workspace.hasPendingBoardReorder, isTrue);
-      expect(await boards.reorderBoards(0, 3), isFalse);
+      final second = boards.reorderBoards(0, 3);
       expect(boards.boards.map((b) => b.id), [
-        'beta',
         'gamma',
         'default-board',
+        'beta',
       ]);
       firstGate.complete(jsonResponse(firstResponse.toJson()));
       expect(await first, isTrue);
+      expect(await second, isTrue);
       await h.workspace.outbox!.idle;
       expect(h.workspace.hasPendingBoardReorder, isFalse);
       expect(boards.boards.map((b) => b.id), [
-        'beta',
         'gamma',
         'default-board',
+        'beta',
       ]);
       boards.dispose();
       h.dispose();

@@ -53,11 +53,11 @@ void main() {
     );
     final tracker = TaskTransitions(now: () => start, changed: () {});
 
-    tracker.update('A', [], [op], syncing: true);
+    tracker.update('A', [typedTask], [op], syncing: true);
 
     expect(tracker['one']!.phase, TaskTransitionPhase.creating);
     expect(tracker['one']!.after!.typeId, typeId);
-    expect(tracker.present([]).single.typeId, typeId);
+    expect(tracker.present([typedTask]).single.typeId, typeId);
     tracker.dispose();
   });
 

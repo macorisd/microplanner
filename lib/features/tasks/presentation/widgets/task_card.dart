@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/data/workspace_controller.dart';
+import '../../../../core/data/workspace_submission.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_motion.dart';
@@ -14,7 +15,6 @@ import '../../../boards/data/models/board_task_type.dart';
 import '../../../boards/data/board_catalog.dart';
 import '../../data/models/task.dart';
 import '../../providers/tasks_provider.dart';
-import '../../providers/task_transitions.dart';
 import 'task_transition_visual.dart';
 import 'task_completion.dart';
 
@@ -48,18 +48,15 @@ class _TaskCardState extends State<TaskCard> {
   bool _toggling = false;
 
   Future<void> _toggle() async {
-    if (_toggling ||
-        (context.read<TasksProvider?>()?.transitions.locked(widget.task.id) ??
-            false) ||
-        (context.read<WorkspaceController?>()?.outbox?.pendingTaskIds.contains(
-              widget.task.id,
-            ) ??
-            false)) {
+    if (_toggling) {
       return;
     }
     setState(() => _toggling = true);
     try {
-      await widget.onToggleComplete();
+      await WorkspaceSubmission.capture(() async {
+        await widget.onToggleComplete();
+        return true;
+      }).accepted;
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
@@ -95,15 +92,9 @@ class _TaskCardState extends State<TaskCard> {
         carry: transition.carry,
       );
     });
-    final pending =
-        (visual != null &&
-            visual.phase != TaskTransitionPhase.destination &&
-            visual.phase != TaskTransitionPhase.creationFinish) ||
-        context.select<WorkspaceController?, bool>(
-          (workspace) =>
-              workspace?.outbox?.pendingTaskIds.contains(widget.task.id) ??
-              false,
-        );
+    final pending = context.select<WorkspaceController?, bool>(
+      (workspace) => workspace != null && !workspace.canWrite,
+    );
     final task = widget.task;
     final hasActions = widget.onDelete != null;
     final actionWidth = widget.onDelete != null ? 48.0 : 0.0;

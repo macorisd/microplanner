@@ -19,6 +19,11 @@ abstract interface class WorkspaceJournal {
   Future<void> writeJournal(String ownerId, String value);
 }
 
+abstract interface class WorkspaceJournalRecovery {
+  Future<String?> readPreviousJournal(String ownerId);
+  Future<bool> restorePreviousJournal(String ownerId);
+}
+
 /// Last observation time of the cached workspace, stored per account.
 abstract interface class WorkspaceHistory {
   Future<DateTime?> readSeenAt(String ownerId);
@@ -26,7 +31,11 @@ abstract interface class WorkspaceHistory {
 }
 
 class EncryptedWorkspaceCache
-    implements WorkspaceCache, WorkspaceJournal, WorkspaceHistory {
+    implements
+        WorkspaceCache,
+        WorkspaceJournal,
+        WorkspaceHistory,
+        WorkspaceJournalRecovery {
   final PrivateStorage storage;
   final Map<String, Future<Box<String>>> _boxes = {};
   final Map<String, Future<void>> _journalWrites = {};
@@ -100,6 +109,34 @@ class EncryptedWorkspaceCache
   }
 
   @override
+  Future<String?> readPreviousJournal(String ownerId) async {
+    await _journalWrites[ownerId]?.catchError((Object _) {});
+    return (await _box(ownerId)).get('journal-previous');
+  }
+
+  @override
+  Future<bool> restorePreviousJournal(String ownerId) async {
+    await _journalWrites[ownerId]?.catchError((Object _) {});
+    if (_erased.contains(ownerId)) return false;
+    final box = await _box(ownerId);
+    final backup = box.get('journal-previous');
+    if (backup == null) return false;
+    final current = box.get('journal');
+    if (current != null) {
+      await box.put(
+        'journal-unreadable-${DateTime.now().microsecondsSinceEpoch}',
+        current,
+      );
+      await box.flush();
+    }
+    await storage.write('reminders-pending:$ownerId', 'true');
+    if (_erased.contains(ownerId)) return false;
+    await box.put('journal', backup);
+    await box.flush();
+    return true;
+  }
+
+  @override
   Future<void> writeJournal(String ownerId, String value) {
     if (_erased.contains(ownerId)) {
       return Future.error(StateError('Account workspace was deleted.'));
@@ -112,13 +149,21 @@ class EncryptedWorkspaceCache
       var hasPending = true;
       try {
         final pending = (jsonDecode(value) as Map)['operations'] as List;
-        hasPending = pending.any((op) => (op as Map)['failure'] == null);
+        hasPending = pending.isNotEmpty;
       } catch (_) {
         /* Unreadable journals keep reminder sync suspended. */
       }
       await storage.write('reminders-pending:$ownerId', 'true');
       if (_erased.contains(ownerId)) return;
-      await (await _box(ownerId)).put('journal', value);
+      final box = await _box(ownerId);
+      final previous = box.get('journal');
+      if (previous != null) {
+        await box.put('journal-previous', previous);
+        await box.flush();
+      }
+      if (_erased.contains(ownerId)) return;
+      await box.put('journal', value);
+      await box.flush();
       await storage.write('reminders-pending:$ownerId', '$hasPending');
     });
     _journalWrites[ownerId] = next;
