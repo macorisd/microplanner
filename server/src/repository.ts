@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { MongoClient, type ClientSession, type Collection } from 'mongodb';
 import { ApiError, assertBoardNames, assertCustomizationChanges, assertUniqueNames, assertWorkspaceSize, dataSchema, type Profile, type Workspace, type WorkspaceData } from './domain.js';
 import { upgradeWorkspace } from './customization-migration.js';
-import { defaultWeeklyPreferences, upgradeWeekly, upgradeDailyCompletion, upgradeOptionalPriority, propagateTaskCompletion } from './weekly-plan.js';
+import { defaultWeeklyPreferences, upgradeWeekly, upgradeDailyCompletion, upgradeOptionalPriority, propagateTaskCompletion, mergeWeeklyDisplayPreferences } from './weekly-plan.js';
 
 type User = Profile & { _id: string; googleSub: string; revision: number; operations: string[]; workspaceSchemaVersion?: number; notificationPreferences?: WorkspaceData['notificationPreferences']; weeklyPreferences?: WorkspaceData['weeklyPreferences']; sessionWrite?: string };
 type Session = { _id: string; ownerId: string; expiresAt: Date };
@@ -371,6 +371,7 @@ export class Repository {
       }
       dataSchema.parse(next);
       const previous = await this.read(ownerId, session);
+      next = mergeWeeklyDisplayPreferences(previous, next);
       if (!sourceId || preparedImport) next = propagateTaskCompletion(previous, next, !preparedImport);
       const savedTasks = new Map(previous.tasks.map(task => [task.id, task]));
       // Omission by an older client preserves new data; null explicitly inherits.
