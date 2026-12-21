@@ -70,7 +70,7 @@ class WeeklyDayHeader extends StatelessWidget {
     );
     heading = headerBuilder?.call(heading) ?? heading;
     return Material(
-      color: deadlines ? AppColors.deadlineLight : AppColors.surfaceVariant,
+      color: deadlines ? AppColors.deadlineLight : AppColors.primaryLight,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 32),
         child: Row(

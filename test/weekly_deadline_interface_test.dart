@@ -157,7 +157,7 @@ void main() {
         final material = tester.widget<Material>(
           find.descendant(of: plan, matching: find.byType(Material)).first,
         );
-        expect(material.color, AppColors.surfaceVariant);
+        expect(material.color, AppColors.primaryLight);
         if (platform == TargetPlatform.android) {
           boards.weeklyDisplay.select(WeeklyDisplay.deadlines);
           await tester.pumpAndSettle();

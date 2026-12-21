@@ -1972,7 +1972,7 @@ void main() {
                       .first,
                 )
                 .color,
-            AppColors.surfaceVariant,
+            AppColors.primaryLight,
           );
           if (scale == 1) {
             expect(

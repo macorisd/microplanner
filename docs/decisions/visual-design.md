@@ -306,10 +306,10 @@ user's eight survey answers and full-plan implementation approval that day.
 
 - Android shows days in a two-column portrait grid. Wide Windows uses seven
   day columns and adapts to a grid when narrow. Both support expanding a day.
-- Plan day headers use a fixed gray surface; Deadline headers use pastel purple.
+- Plan day headers use pastel green; Deadline headers use pastel purple.
   This also applies to today and expanded days. Do not offer highlighted-day
   customization. Keep today's weekday/icon/border marker. Source: PR #27,
-  2026-12-11, refined explicitly during PR #35 review on 2026-12-21.
+  2026-12-11, superseded by explicit PR #35 header-color refinements on 2026-12-21.
 - Keep weekly day headers compact to leave more room for their items. Reduce
   their normal height while allowing labels to grow with enlarged text; retain
   the day, date, today marker and Add action. Source: PR #27 follow-up, 2026-12-11.
@@ -394,7 +394,7 @@ user's eight survey answers and full-plan implementation approval that day.
   Hide the zones while the held item is over either week-navigation edge arrow,
   including repeated navigation, and show them again as soon as it leaves the
   arrow. This supersedes displaying a stationary grid during edge navigation.
-  Today's rounded perimeter must paint continuously above its gray header,
+  Today's rounded perimeter must paint continuously above its header,
   including both upper corners, on Windows and Android.
   Copy item and Choose a board use a compact content-to-Cancel gap while retaining
   normal footer bottom/right padding. Source: PR #27 follow-up, Q09 and the user's
@@ -466,8 +466,9 @@ navigable targets, hover/dwell and pressed states, not only the main control.
 - Both faces share the compact Deadline header's height and typography: a
   32-pixel normal header, 13-pixel semibold text, growing with enlarged text.
   Day/month text is always secondary gray; the weekday retains its ordinary or
-  today accent. Plan headers stay light gray; only Deadline headers use the
-  pastel-purple surface. Apply the same structure in overview, dual and expanded
+  today accent. Plan headers use the shared pastel-green primaryLight surface
+  (#E4EFED); Deadline headers use pastel purple (#EFEAF5). Apply the same
+  structure in overview, dual and expanded
   layouts, preserving + only in Plan and the header's tap/hold behavior.
   Source: explicit installed-review refinement, 2026-12-21.
 - Purple replaces the usual green accents within Deadline presentation,
