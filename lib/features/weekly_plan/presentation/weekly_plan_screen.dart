@@ -27,6 +27,7 @@ import '../../tasks/presentation/widgets/edit_task_dialog.dart';
 import 'weekly_deadline_panel.dart';
 import 'weekly_day_flip.dart';
 import 'weekly_view_control.dart';
+import 'weekly_day_header.dart';
 
 class WeeklyPlanScreen extends StatefulWidget {
   const WeeklyPlanScreen({super.key});
@@ -2450,8 +2451,6 @@ class _DayPanelState extends State<_DayPanel> {
     super.dispose();
   }
 
-  Widget _header(Widget child) => widget.headerBuilder?.call(child) ?? child;
-
   @override
   Widget build(BuildContext context) {
     final date = PlanDate.parse(widget.date, checkBounds: false);
@@ -2496,68 +2495,14 @@ class _DayPanelState extends State<_DayPanel> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Material(
+            WeeklyDayHeader(
               key: ValueKey('weekly-day-header:${widget.date}'),
-              color: AppColors.surfaceVariant,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _header(
-                      InkWell(
-                        onTap: widget.focused || !validDay
-                            ? null
-                            : widget.onFocus,
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(8, 4, 0, 4),
-                          child: Wrap(
-                            spacing: 4,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Text(
-                                DateFormat(
-                                  widget.focused ? 'EEEE' : 'EEE',
-                                ).format(date),
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  color: today
-                                      ? AppColors.primaryDark
-                                      : AppColors.textPrimary,
-                                ),
-                              ),
-                              Text(
-                                DateFormat('d MMM').format(date),
-                                style: const TextStyle(
-                                  fontSize: 11,
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                              if (today)
-                                const Icon(
-                                  Icons.today_rounded,
-                                  size: 14,
-                                  color: AppColors.primaryDark,
-                                ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Add to ${DateFormat.MMMEd().format(date)}',
-                    onPressed: dayLocked ? null : widget.onNew,
-                    padding: EdgeInsets.zero,
-                    style: IconButton.styleFrom(
-                      minimumSize: const Size(36, 36),
-                      maximumSize: const Size(36, 36),
-                      padding: EdgeInsets.zero,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      visualDensity: VisualDensity.standard,
-                    ),
-                    icon: const Icon(Icons.add_rounded, size: 18),
-                  ),
-                ],
-              ),
+              date: date,
+              expanded: widget.focused,
+              deadlines: false,
+              onFocus: widget.focused || !validDay ? null : widget.onFocus,
+              onAdd: dayLocked ? null : widget.onNew,
+              headerBuilder: widget.headerBuilder,
             ),
             Expanded(
               child: LayoutBuilder(

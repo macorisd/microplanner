@@ -19,7 +19,7 @@
 <path d="M150 827h90" fill="none" stroke="#3D4156" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="12" y="116" width="179" height="164" rx="16" fill="#FFFFFF" stroke="#E8E8EB"/>
 <path d="M28 116H175Q191 116 191 132V148H12V132Q12 116 28 116Z" fill="#F0F0F2"/>
-<text x="22" y="137" font-size="13" style="fill:#3D4156" font-weight="600" text-anchor="start">Mon 14 Dec</text>
+<text x="22" y="137" font-size="13" style="fill:#3D4156" font-weight="600">Mon <tspan style="fill:#9094A6">14 Dec</tspan></text>
 <text x="175" y="138" font-size="22" style="fill:#3D4156" font-weight="400" text-anchor="middle">+</text>
 <rect x="12" y="116" width="179" height="164" rx="16" fill="none" stroke="#DDE0E5"/>
 <text x="22" y="173" font-size="13" style="fill:#687F9C" font-weight="400" text-anchor="start">Reading</text>
@@ -29,8 +29,8 @@
 <text x="22" y="229" font-size="13" style="fill:#A86178" font-weight="400" text-anchor="start">Review notes</text>
 <path d="M22 224h75.6" fill="none" stroke="#9094A6" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="199" y="116" width="179" height="164" rx="16" fill="#FFFFFF" stroke="#E8E8EB"/>
-<path d="M215 116H362Q378 116 378 132V148H199V132Q199 116 215 116Z" fill="#F0F0F2"/>
-<text x="209" y="137" font-size="13" style="fill:#756095" font-weight="600" text-anchor="start">Tue 15 Dec</text>
+<path d="M215 116H362Q378 116 378 132V148H199V132Q199 116 215 116Z" fill="#EFEAF5"/>
+<text x="209" y="137" font-size="13" style="fill:#756095" font-weight="600">Tue <tspan style="fill:#9094A6">15 Dec</tspan></text>
 <rect x="199" y="116" width="179" height="164" rx="16" fill="none" stroke="#756095"/>
 <rect x="207" y="156" width="131" height="24" rx="8" fill="#EDF0F3" stroke="none"/>
 <path d="M214 163h9v10h-9z M218.5 163v10" fill="none" stroke="#687F9C" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
@@ -43,7 +43,7 @@
 <rect x="207" y="212" width="163" height="24" rx="8" fill="none" stroke="#B8BCC8" stroke-dasharray="3 4"/>
 <rect x="12" y="288" width="179" height="164" rx="16" fill="#FFFFFF" stroke="#E8E8EB"/>
 <path d="M28 288H175Q191 288 191 304V320H12V304Q12 288 28 288Z" fill="#F0F0F2"/>
-<text x="22" y="309" font-size="13" style="fill:#3D4156" font-weight="600" text-anchor="start">Wed 16 Dec</text>
+<text x="22" y="309" font-size="13" style="fill:#3D4156" font-weight="600">Wed <tspan style="fill:#9094A6">16 Dec</tspan></text>
 <text x="175" y="310" font-size="22" style="fill:#3D4156" font-weight="400" text-anchor="middle">+</text>
 <rect x="12" y="288" width="179" height="164" rx="16" fill="none" stroke="#DDE0E5"/>
 <text x="22" y="345" font-size="13" style="fill:#687F9C" font-weight="400" text-anchor="start">Reading</text>
@@ -52,7 +52,7 @@
 <text x="179" y="373" font-size="13" style="fill:#9094A6" font-weight="600" text-anchor="end">!</text>
 <rect x="199" y="288" width="179" height="164" rx="16" fill="#FFFFFF" stroke="#E8E8EB"/>
 <path d="M215 288H362Q378 288 378 304V320H199V304Q199 288 215 288Z" fill="#F0F0F2"/>
-<text x="209" y="309" font-size="13" style="fill:#3D4156" font-weight="600" text-anchor="start">Thu 17 Dec</text>
+<text x="209" y="309" font-size="13" style="fill:#3D4156" font-weight="600">Thu <tspan style="fill:#9094A6">17 Dec</tspan></text>
 <text x="362" y="310" font-size="22" style="fill:#3D4156" font-weight="400" text-anchor="middle">+</text>
 <rect x="199" y="288" width="179" height="164" rx="16" fill="none" stroke="#DDE0E5"/>
 <text x="209" y="345" font-size="13" style="fill:#687F9C" font-weight="400" text-anchor="start">Reading</text>
@@ -60,8 +60,8 @@
 <text x="209" y="373" font-size="13" style="fill:#568578" font-weight="400" text-anchor="start">Coding</text>
 <text x="366" y="373" font-size="13" style="fill:#9094A6" font-weight="600" text-anchor="end">!</text>
 <rect x="12" y="460" width="179" height="164" rx="16" fill="#FFFFFF" stroke="#E8E8EB"/>
-<path d="M28 460H175Q191 460 191 476V492H12V476Q12 460 28 460Z" fill="#F0F0F2"/>
-<text x="22" y="481" font-size="13" style="fill:#756095" font-weight="600" text-anchor="start">Fri 18 Dec</text>
+<path d="M28 460H175Q191 460 191 476V492H12V476Q12 460 28 460Z" fill="#EFEAF5"/>
+<text x="22" y="481" font-size="13" style="fill:#756095" font-weight="600">Fri <tspan style="fill:#9094A6">18 Dec</tspan></text>
 <rect x="12" y="460" width="179" height="164" rx="16" fill="none" stroke="#756095"/>
 <rect x="20" y="500" width="131" height="24" rx="8" fill="#EDF0F3" stroke="none"/>
 <path d="M27 507h9v10h-9z M31.5 507v10" fill="none" stroke="#687F9C" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
@@ -73,7 +73,7 @@
 <text x="179" y="545" font-size="13" style="fill:#9094A6" font-weight="600" text-anchor="end">!</text>
 <rect x="199" y="460" width="179" height="164" rx="16" fill="#FFFFFF" stroke="#E8E8EB"/>
 <path d="M215 460H362Q378 460 378 476V492H199V476Q199 460 215 460Z" fill="#F0F0F2"/>
-<text x="209" y="481" font-size="13" style="fill:#3D4156" font-weight="600" text-anchor="start">Sat 19 Dec</text>
+<text x="209" y="481" font-size="13" style="fill:#3D4156" font-weight="600">Sat <tspan style="fill:#9094A6">19 Dec</tspan></text>
 <text x="362" y="482" font-size="22" style="fill:#3D4156" font-weight="400" text-anchor="middle">+</text>
 <rect x="199" y="460" width="179" height="164" rx="16" fill="none" stroke="#DDE0E5"/>
 <text x="209" y="517" font-size="13" style="fill:#687F9C" font-weight="400" text-anchor="start">Reading</text>
@@ -82,7 +82,7 @@
 <text x="366" y="545" font-size="13" style="fill:#9094A6" font-weight="600" text-anchor="end">!</text>
 <rect x="12" y="632" width="179" height="164" rx="16" fill="#FFFFFF" stroke="#E8E8EB"/>
 <path d="M28 632H175Q191 632 191 648V664H12V648Q12 632 28 632Z" fill="#F0F0F2"/>
-<text x="22" y="653" font-size="13" style="fill:#5A8D84" font-weight="600" text-anchor="start">Sun 20 Dec</text>
+<text x="22" y="653" font-size="13" style="fill:#5A8D84" font-weight="600">Sun <tspan style="fill:#9094A6">20 Dec</tspan></text>
 <text x="175" y="654" font-size="22" style="fill:#3D4156" font-weight="400" text-anchor="middle">+</text>
 <rect x="12" y="632" width="179" height="164" rx="16" fill="none" stroke="#6FA89F"/>
 <text x="22" y="689" font-size="13" style="fill:#687F9C" font-weight="400" text-anchor="start">Reading</text>
@@ -104,12 +104,12 @@
 <path d="M150 827h90" fill="none" stroke="#3D4156" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="12" y="116" width="366" height="336" rx="16" fill="#FFFFFF" stroke="#E8E8EB"/>
 <path d="M28 116H362Q378 116 378 132V148H12V132Q12 116 28 116Z" fill="#F0F0F2"/>
-<text x="22" y="137" font-size="13" style="fill:#3D4156" font-weight="600" text-anchor="start">Monday 14 Dec · Plan</text>
+<text x="22" y="137" font-size="13" style="fill:#3D4156" font-weight="600">Monday <tspan style="fill:#9094A6">14 Dec</tspan> · Plan</text>
 <text x="362" y="138" font-size="22" style="fill:#3D4156" font-weight="400" text-anchor="middle">+</text>
 <rect x="12" y="116" width="366" height="336" rx="16" fill="none" stroke="#DDE0E5"/>
 <rect x="12" y="460" width="366" height="336" rx="16" fill="#FFFFFF" stroke="#E8E8EB"/>
-<path d="M28 460H362Q378 460 378 476V492H12V476Q12 460 28 460Z" fill="#F0F0F2"/>
-<text x="22" y="481" font-size="13" style="fill:#756095" font-weight="600" text-anchor="start">Monday 14 Dec · Deadlines</text>
+<path d="M28 460H362Q378 460 378 476V492H12V476Q12 460 28 460Z" fill="#EFEAF5"/>
+<text x="22" y="481" font-size="13" style="fill:#756095" font-weight="600">Monday <tspan style="fill:#9094A6">14 Dec</tspan> · Deadlines</text>
 <rect x="12" y="460" width="366" height="336" rx="16" fill="none" stroke="#756095"/>
 <text x="22" y="173" font-size="13" style="fill:#687F9C" font-weight="400" text-anchor="start">Reading</text>
 <text x="366" y="173" font-size="13" style="fill:#9094A6" font-weight="600" text-anchor="end">!!</text>
@@ -147,12 +147,12 @@
 <path d="M150 827h90" fill="none" stroke="#3D4156" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
 <rect x="12" y="116" width="366" height="296" rx="16" fill="#FFFFFF" stroke="#E8E8EB"/>
 <path d="M28 116H362Q378 116 378 132V148H12V132Q12 116 28 116Z" fill="#F0F0F2"/>
-<text x="22" y="137" font-size="13" style="fill:#3D4156" font-weight="600" text-anchor="start">Monday 14 Dec · Plan</text>
+<text x="22" y="137" font-size="13" style="fill:#3D4156" font-weight="600">Monday <tspan style="fill:#9094A6">14 Dec</tspan> · Plan</text>
 <text x="362" y="138" font-size="22" style="fill:#3D4156" font-weight="400" text-anchor="middle">+</text>
 <rect x="12" y="116" width="366" height="296" rx="16" fill="none" stroke="#DDE0E5"/>
 <rect x="12" y="420" width="366" height="296" rx="16" fill="#FFFFFF" stroke="#E8E8EB"/>
-<path d="M28 420H362Q378 420 378 436V452H12V436Q12 420 28 420Z" fill="#F0F0F2"/>
-<text x="22" y="441" font-size="13" style="fill:#756095" font-weight="600" text-anchor="start">Monday 14 Dec · Deadlines</text>
+<path d="M28 420H362Q378 420 378 436V452H12V436Q12 420 28 420Z" fill="#EFEAF5"/>
+<text x="22" y="441" font-size="13" style="fill:#756095" font-weight="600">Monday <tspan style="fill:#9094A6">14 Dec</tspan> · Deadlines</text>
 <rect x="12" y="420" width="366" height="296" rx="16" fill="none" stroke="#756095"/>
 <text x="22" y="173" font-size="13" style="fill:#687F9C" font-weight="400" text-anchor="start">Reading</text>
 <text x="366" y="173" font-size="13" style="fill:#9094A6" font-weight="600" text-anchor="end">!!</text>
@@ -188,5 +188,5 @@
 </g>
 <text x="24" y="978" font-size="13" style="fill:#697080" font-weight="400" text-anchor="start">The dashed source gaps are explanatory guides; the app keeps them invisible.</text>
 <text x="24" y="1000" font-size="13" style="fill:#697080" font-weight="400" text-anchor="start">Expanded day: 336 + 8 + 336 = 680 px. While held: 296 + 8 + 296 + 8 + 72 = 680 px. Equal halves, no covered rows.</text>
-<text x="24" y="1022" font-size="13" style="fill:#697080" font-weight="400" text-anchor="start">Deadline pickup uses one centered 85.5 × 72 action in the same expanded tray. Board colors and gray headers stay unchanged.</text>
+<text x="24" y="1022" font-size="13" style="fill:#697080" font-weight="400" text-anchor="start">Deadline pickup uses one centered 85.5 × 72 action. Board colors stay unchanged; Plan headers are gray and Deadline headers pastel purple.</text>
 </svg>

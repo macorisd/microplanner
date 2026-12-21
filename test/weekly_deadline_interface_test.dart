@@ -18,6 +18,7 @@ import 'package:microplanner/features/weekly_plan/data/weekly_drag.dart';
 import 'package:microplanner/features/weekly_plan/data/weekly_plan.dart';
 import 'package:microplanner/features/weekly_plan/data/weekly_view_storage.dart';
 import 'package:microplanner/features/weekly_plan/presentation/weekly_day_flip.dart';
+import 'package:microplanner/features/weekly_plan/presentation/weekly_day_header.dart';
 import 'package:microplanner/features/weekly_plan/presentation/weekly_plan_screen.dart';
 import 'package:microplanner/features/weekly_plan/presentation/weekly_view_control.dart';
 import 'support/fakes.dart';
@@ -145,6 +146,71 @@ Future<void> releaseOn(
 }
 
 void main() {
+  for (final platform in [TargetPlatform.android, TargetPlatform.windows]) {
+    testWidgets(
+      '$platform shares compact headers with gray dates and distinct surfaces',
+      (tester) async {
+        final (_, boards, date) = await showWeek(tester, platform: platform);
+        final plan = find.byKey(ValueKey('weekly-day-header:$date'));
+        final initial = tester.getSize(plan).height;
+        expect(initial, closeTo(32, .01));
+        final material = tester.widget<Material>(
+          find.descendant(of: plan, matching: find.byType(Material)).first,
+        );
+        expect(material.color, AppColors.surfaceVariant);
+        if (platform == TargetPlatform.android) {
+          boards.weeklyDisplay.select(WeeklyDisplay.deadlines);
+          await tester.pumpAndSettle();
+        }
+        final deadline = find.byKey(ValueKey('deadline-day-header:$date'));
+        expect(tester.getSize(deadline).height, closeTo(initial, .01));
+        expect(
+          tester
+              .widget<Material>(
+                find
+                    .descendant(of: deadline, matching: find.byType(Material))
+                    .first,
+              )
+              .color,
+          AppColors.deadlineLight,
+        );
+        final dayMonth = tester.widget<Text>(
+          find.descendant(
+            of: deadline,
+            matching: find.text(
+              DateFormat('d MMM').format(PlanDate.parse(date)),
+            ),
+          ),
+        );
+        expect(dayMonth.style?.color, AppColors.textSecondary);
+        expect(dayMonth.style?.fontSize, 13);
+        expect(dayMonth.style?.fontWeight, FontWeight.w600);
+        await tester.tap(deadline);
+        await tester.pumpAndSettle();
+        final headings = find
+            .byType(WeeklyDayHeader)
+            .evaluate()
+            .map((e) => e.widget as WeeklyDayHeader)
+            .where((w) => PlanDate.key(w.date) == date)
+            .toList();
+        expect(headings.where((w) => w.expanded).length, 2);
+        expect(
+          tester
+              .getSize(find.byKey(ValueKey('weekly-day-header:$date')))
+              .height,
+          closeTo(
+            tester
+                .getSize(find.byKey(ValueKey('deadline-day-header:$date')))
+                .height,
+            .01,
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+  }
+
   testWidgets(
     'rapid canonical deadline toggles remain usable behind a gated save',
     (tester) async {
@@ -417,9 +483,10 @@ void main() {
       // The visible date text must not let its tooltip consume the reverse hold.
       final reverse = await hold(
         tester,
-        find
-            .text('Mon ${DateFormat('d MMM').format(PlanDate.parse(date))}')
-            .first,
+        find.descendant(
+          of: find.byKey(ValueKey('deadline-day-header:$date')),
+          matching: find.text(DateFormat('d MMM').format(PlanDate.parse(date))),
+        ),
       );
       expect(boards.weeklyDisplay.drag, isA<DayDrag>());
       expect(find.text("Day's Plan"), findsOneWidget);
@@ -494,11 +561,7 @@ void main() {
       final (_, boards, date) = await showWeek(tester);
       boards.weeklyDisplay.select(WeeklyDisplay.deadlines);
       await tester.pumpAndSettle();
-      await tester.tap(
-        find
-            .text('Mon ${DateFormat('d MMM').format(PlanDate.parse(date))}')
-            .first,
-      );
+      await tester.tap(find.byKey(ValueKey('deadline-day-header:$date')));
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('weekly-view-control')), findsNothing);
       final range = tester.widget<TextButton>(
@@ -621,11 +684,7 @@ void main() {
         expect(find.text('Move to date'), findsNothing);
         expect(h.server.writes, 0);
       }
-      await tester.tap(
-        find
-            .text('Mon ${DateFormat('d MMM').format(PlanDate.parse(date))}')
-            .first,
-      );
+      await tester.tap(find.byKey(ValueKey('deadline-day-header:$date')));
       await tester.pumpAndSettle();
       for (final target in [
         find.byKey(ValueKey('panel:$date')),

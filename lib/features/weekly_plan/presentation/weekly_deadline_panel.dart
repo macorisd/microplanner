@@ -10,6 +10,7 @@ import '../../tasks/providers/task_transitions.dart';
 import '../../tasks/presentation/widgets/task_transition_visual.dart';
 import '../data/weekly_drag.dart';
 import '../data/weekly_plan.dart';
+import 'weekly_day_header.dart';
 
 class WeeklyDeadlinePanel extends StatefulWidget {
   const WeeklyDeadlinePanel({
@@ -91,55 +92,6 @@ class _WeeklyDeadlinePanelState extends State<WeeklyDeadlinePanel> {
     final date = PlanDate.parse(widget.date, checkBounds: false);
     final today = widget.date == PlanDate.key(DateTime.now());
     final valid = date.year >= 1900 && date.year <= 2999;
-    final dateLabel =
-        '${DateFormat(widget.expanded ? 'EEEE' : 'EEE').format(date)} ${DateFormat('d MMM').format(date)}';
-    Widget heading = InkWell(
-      onTap: !widget.expanded && valid ? widget.onFocus : null,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        child: Row(
-          children: [
-            Expanded(
-              child: Tooltip(
-                message: dateLabel,
-                triggerMode: TooltipTriggerMode.manual,
-                child: Text(
-                  dateLabel,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: today ? AppColors.deadline : AppColors.textPrimary,
-                  ),
-                ),
-              ),
-            ),
-            if (today) ...[
-              const SizedBox(width: 4),
-              const Icon(
-                Icons.today_rounded,
-                size: 15,
-                color: AppColors.deadline,
-              ),
-            ],
-            if (widget.expanded) ...[
-              const SizedBox(width: 8),
-              const Text(
-                'Deadlines',
-                maxLines: 1,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: AppColors.deadline,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-    heading = widget.headerBuilder?.call(heading) ?? heading;
     final visible = widget.tasks
         .where(
           (t) =>
@@ -168,7 +120,14 @@ class _WeeklyDeadlinePanelState extends State<WeeklyDeadlinePanel> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Material(color: AppColors.surfaceVariant, child: heading),
+          WeeklyDayHeader(
+            key: ValueKey('deadline-day-header:${widget.date}'),
+            date: date,
+            expanded: widget.expanded,
+            deadlines: true,
+            onFocus: !widget.expanded && valid ? widget.onFocus : null,
+            headerBuilder: widget.headerBuilder,
+          ),
           Expanded(
             child: Scrollbar(
               controller: _scroll,

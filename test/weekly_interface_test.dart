@@ -1965,7 +1965,13 @@ void main() {
             );
           }
           expect(
-            tester.widget<Material>(header).color,
+            tester
+                .widget<Material>(
+                  find
+                      .descendant(of: header, matching: find.byType(Material))
+                      .first,
+                )
+                .color,
             AppColors.surfaceVariant,
           );
           if (scale == 1) {
