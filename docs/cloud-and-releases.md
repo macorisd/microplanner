@@ -23,6 +23,15 @@ an app to work around a signing mismatch.
 
 ## Vercel deployment
 
+For 0.18.0, deploy the additive weekly-display preference extension before
+updating clients. Workspace schema remains 5; deadline rows are derived from
+existing board tasks and create no new stored entities. Older exact payloads
+that omit the new flags preserve their saved values. Disabling remembered views
+also disables remembered flipped dates. Actual views, exceptions and last content
+destination remain account/device-local. Keep the project's Vercel bot comments
+disabled; deployments, status checks and other GitHub email preferences stay as
+configured. Preserve existing receipts, import behavior and daily completion.
+
 For 0.17.0, deploy the compatible import extension before updating clients.
 Workspace schema remains 5. New imports preallocate destination IDs and persist
 them with their dependent local commands. The client sends a validated full

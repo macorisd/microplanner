@@ -1,0 +1,148 @@
+import 'package:flutter/material.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/widgets/disclosure_icon.dart';
+import '../data/weekly_display.dart';
+import '../data/weekly_drag.dart';
+
+class WeeklyViewControl extends StatelessWidget {
+  const WeeklyViewControl({super.key, required this.controller});
+  final WeeklyDisplayController controller;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: controller,
+    builder: (context, _) {
+      if (controller.focused != null) return const SizedBox.shrink();
+      final held = controller.drag;
+      final day = held is DayDrag ? held : null;
+      final destination = day?.face == WeeklyDisplay.plan
+          ? WeeklyDisplay.deadlines
+          : WeeklyDisplay.plan;
+      final purple = day != null
+          ? destination == WeeklyDisplay.deadlines
+          : controller.display == WeeklyDisplay.deadlines;
+      final base = purple ? AppColors.deadline : AppColors.primary;
+      final pale = purple ? AppColors.deadlineLight : AppColors.primaryLight;
+      final label = day == null
+          ? controller.display.label
+          : destination == WeeklyDisplay.deadlines
+          ? "Day's Deadlines"
+          : "Day's Plan";
+      ButtonStyle style({bool hovered = false}) =>
+          TextButton.styleFrom(
+            backgroundColor: day == null
+                ? pale
+                : hovered
+                ? base
+                : purple
+                ? AppColors.deadlineNavigable
+                : base.withValues(alpha: .6),
+            foregroundColor: day == null
+                ? purple
+                      ? base
+                      : AppColors.primaryDark
+                : hovered || !purple
+                ? Colors.white
+                : AppColors.deadlineOnNavigable,
+            overlayColor: day == null ? base : Colors.transparent,
+            animationDuration: day == null ? null : Duration.zero,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+              side: BorderSide(
+                color: base.withValues(alpha: day == null ? .35 : 1),
+              ),
+            ),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          ).copyWith(
+            backgroundColor: WidgetStateProperty.resolveWith((states) {
+              if (day == null &&
+                  states.contains(WidgetState.pressed) &&
+                  purple) {
+                return AppColors.deadlinePressed;
+              }
+              return day == null
+                  ? pale
+                  : hovered
+                  ? base
+                  : purple
+                  ? AppColors.deadlineNavigable
+                  : base.withValues(alpha: .6);
+            }),
+            foregroundColor: WidgetStateProperty.resolveWith((states) {
+              if (day == null && states.contains(WidgetState.pressed) && purple) {
+                return Colors.white;
+              }
+              return day == null
+                  ? purple
+                        ? base
+                        : AppColors.primaryDark
+                  : hovered || !purple
+                  ? Colors.white
+                  : AppColors.deadlineOnNavigable;
+            }),
+          );
+      if (!controller.android) {
+        return PopupMenuButton<WeeklyDisplay>(
+          tooltip: 'Select weekly view',
+          enabled: held == null,
+          onSelected: controller.select,
+          itemBuilder: (_) => [
+            for (final mode in WeeklyDisplay.values)
+              CheckedPopupMenuItem(
+                value: mode,
+                checked: mode == controller.display,
+                child: Text(mode.label),
+              ),
+          ],
+          child: Container(
+            key: const ValueKey('weekly-view-control'),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: pale,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: base.withValues(alpha: .35)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      color: purple ? base : AppColors.primaryDark,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                DisclosureIcon(color: purple ? base : AppColors.primaryDark),
+              ],
+            ),
+          ),
+        );
+      }
+      return DragTarget<WeeklyDrag>(
+        onWillAcceptWithDetails: (details) =>
+            day != null && identical(held, details.data),
+        onAcceptWithDetails: (_) {
+          controller.showDate(day!.date, destination);
+          controller.endDrag();
+        },
+        builder: (_, candidates, _) => TextButton(
+          key: const ValueKey('weekly-view-control'),
+          onPressed: held != null
+              ? null
+              : () => controller.select(
+                  controller.display == WeeklyDisplay.plan
+                      ? WeeklyDisplay.deadlines
+                      : WeeklyDisplay.plan,
+                ),
+          style: style(hovered: candidates.isNotEmpty),
+          child: Text(label, maxLines: 2, textAlign: TextAlign.center),
+        ),
+      );
+    },
+  );
+}

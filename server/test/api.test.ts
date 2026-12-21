@@ -43,6 +43,47 @@ before(async () => {
 });
 after(async () => { await app?.close(); await client?.close(); await mongo?.stop(); });
 
+test('calendar view settings survive legacy writes and exact receipt replay', async () => {
+  const account = await repo.login({ sub: randomUUID(), email: 'views@example.com' });
+  const headers = { authorization: `Bearer ${account.token}`, 'x-workspace-schema': '5' };
+  const initial = await repo.workspace(account.user.id);
+  let current: Workspace = { ...upgradeOptionalPriority(initial), revision: initial.revision };
+  const save = async (data: Workspace, operationId = randomUUID()) => {
+    const { revision, ...content } = data;
+    const body = { revision, operationId, data: content };
+    return { body, response: await app.inject({ method: 'PUT', url: '/workspace', headers, payload: body }) };
+  };
+  current.weeklyPreferences = { ...current.weeklyPreferences!,
+    showCompletedDeadlines: false, rememberLastView: true, rememberFlippedDays: true };
+  let result = await save(current);
+  assert.equal(result.response.statusCode, 200, result.response.body);
+  current = result.response.json<Workspace>();
+  delete current.weeklyPreferences!.showCompletedDeadlines;
+  delete current.weeklyPreferences!.rememberLastView;
+  delete current.weeklyPreferences!.rememberFlippedDays;
+  current.boards[0]!.name = 'Legacy edit preserves calendar settings';
+  result = await save(current);
+  assert.equal(result.response.statusCode, 200);
+  current = result.response.json<Workspace>();
+  assert.equal(current.weeklyPreferences!.showCompletedDeadlines, false);
+  assert.equal(current.weeklyPreferences!.rememberLastView, true);
+  assert.equal(current.weeklyPreferences!.rememberFlippedDays, true);
+  const replay = await app.inject({ method: 'PUT', url: '/workspace', headers, payload: result.body });
+  assert.equal(replay.statusCode, 200);
+  assert.equal(replay.json<Workspace>().revision, current.revision);
+  current.weeklyPreferences!.rememberLastView = false;
+  current.weeklyPreferences!.rememberFlippedDays = true;
+  result = await save(current);
+  assert.equal(result.response.statusCode, 200);
+  current = result.response.json<Workspace>();
+  assert.equal(current.weeklyPreferences!.rememberFlippedDays, false);
+  const invalid = structuredClone(current);
+  (invalid.weeklyPreferences as unknown as Record<string, unknown>).showCompletedDeadlines = 'yes';
+  const rejected = await save(invalid);
+  assert.equal(rejected.response.statusCode, 400);
+  assert.equal((await repo.workspace(account.user.id)).revision, current.revision);
+});
+
 test('preallocated import IDs survive receipt replay and permit dependent edits', async () => {
   const account = await repo.login({ sub: randomUUID(), email: 'import-map@example.com' });
   const initial = await repo.workspace(account.user.id);

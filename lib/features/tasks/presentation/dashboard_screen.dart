@@ -26,6 +26,7 @@ import 'widgets/task_column.dart';
 import '../../weekly_plan/presentation/weekly_plan_screen.dart';
 import '../../weekly_plan/presentation/weekly_dialogs.dart';
 import '../../weekly_plan/data/weekly_actions.dart';
+import '../../weekly_plan/presentation/weekly_view_control.dart';
 import 'package:flutter/services.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -183,6 +184,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ),
                 ),
                 actions: [
+                  if (android && page == DashboardPage.weeklyPlan)
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: MediaQuery.sizeOf(context).width * .43,
+                      ),
+                      child: WeeklyViewControl(
+                        controller: context
+                            .read<BoardsProvider>()
+                            .weeklyDisplay,
+                      ),
+                    ),
                   if (page == DashboardPage.board ||
                       (android && page == DashboardPage.weeklyPlan))
                     refresh,

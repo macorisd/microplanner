@@ -754,7 +754,9 @@ void main() {
           find.byKey(const ValueKey('weekly-drop:complete')),
         );
         expect(complete.center.dx, lessThan(remove.center.dx));
-        if (size.width < 1050 && scale == 1) {
+        if (platform == TargetPlatform.android &&
+            size.width < 1050 &&
+            scale == 1) {
           expect(duplicate.top, greaterThan(complete.bottom));
           expect(duplicate.left, complete.left);
           expect(board.top, duplicate.top);
@@ -1650,7 +1652,12 @@ void main() {
     await tester.scrollUntilVisible(
       find.text(label(39)),
       250,
-      scrollable: find.byType(Scrollable).last,
+      scrollable: find
+          .descendant(
+            of: find.byKey(ValueKey('panel:$monday')),
+            matching: find.byType(Scrollable),
+          )
+          .last,
       maxScrolls: 100,
     );
     await tester.pumpAndSettle();
@@ -1958,8 +1965,14 @@ void main() {
             );
           }
           expect(
-            tester.widget<Material>(header).color,
-            AppColors.surfaceVariant,
+            tester
+                .widget<Material>(
+                  find
+                      .descendant(of: header, matching: find.byType(Material))
+                      .first,
+                )
+                .color,
+            AppColors.primaryLight,
           );
           if (scale == 1) {
             expect(

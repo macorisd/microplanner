@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="470" viewBox="0 0 1040 470">
+  <title>Deadline View purple controls and navigable states</title>
+  <desc>Design proposal showing muted purple, a pale ordinary control, a lighter available drop target, solid hovered target and darker pressed control. Board colors, Plan green and semantic action colors are unchanged.</desc>
+  <style>text{font-family:Segoe UI,Arial,sans-serif}.title{font-size:22px;font-weight:600;fill:#3D4156}.label{font-size:14px;font-weight:600;fill:#3D4156}.note{font-size:13px;fill:#697080}.control{font-size:15px;font-weight:600}</style>
+  <rect width="1040" height="470" fill="#FFFFFF"/>
+  <text x="24" y="34" class="title">Deadline View — purple states</text>
+  <text x="24" y="58" class="note">Scoped visual proposal. Examples show separate valid interactions, not targets available for every kind of drag.</text>
+
+  <text x="24" y="100" class="label">Ordinary view control</text>
+  <rect x="24" y="116" width="230" height="52" rx="12" fill="#EFEAF5" stroke="#756095"/>
+  <text x="139" y="148" text-anchor="middle" class="control" fill="#756095">Deadline View</text>
+  <text x="24" y="191" class="note">Pale #EFEAF5 · text #756095</text>
+
+  <text x="278" y="100" class="label">Available drop target</text>
+  <rect x="278" y="116" width="230" height="52" rx="12" fill="#ACA0BF" stroke="#756095"/>
+  <text x="393" y="148" text-anchor="middle" class="control" fill="#362947">Day's Deadlines</text>
+  <text x="278" y="191" class="note">Light #ACA0BF · text #362947</text>
+
+  <text x="532" y="100" class="label">Hovered / active target</text>
+  <rect x="532" y="116" width="230" height="52" rx="12" fill="#756095" stroke="#756095"/>
+  <text x="647" y="148" text-anchor="middle" class="control" fill="#FFFFFF">Day's Deadlines</text>
+  <text x="532" y="191" class="note">Base #756095 · white content</text>
+
+  <text x="786" y="100" class="label">Pressed ordinary control</text>
+  <rect x="786" y="116" width="230" height="52" rx="12" fill="#5F4B7A" stroke="#5F4B7A"/>
+  <text x="901" y="148" text-anchor="middle" class="control" fill="#FFFFFF">Deadline View</text>
+  <text x="786" y="191" class="note">Deep #5F4B7A · white content</text>
+
+  <rect x="24" y="222" width="992" height="132" rx="16" fill="#F5F5F7" stroke="#E8E8EB"/>
+  <text x="40" y="248" class="label">Deadline-only toolbar · ordinary navigation</text>
+  <text x="59" y="301" font-size="25" fill="#756095">‹</text>
+  <text x="234" y="299" text-anchor="middle" font-size="15" font-weight="600" fill="#756095">7 Dec – 13 Dec 2026</text>
+  <text x="407" y="301" font-size="25" fill="#756095">›</text>
+  <rect x="475" y="267" width="112" height="48" rx="12" fill="#EFEAF5" stroke="#756095"/>
+  <text x="531" y="297" text-anchor="middle" class="control" fill="#756095">Today</text>
+  <rect x="756" y="267" width="236" height="48" rx="12" fill="#EFEAF5" stroke="#756095"/>
+  <text x="874" y="297" text-anchor="middle" class="control" fill="#756095">Deadline View</text>
+  <text x="40" y="339" class="note">Same week-selector arrow slots and geometry. Today appears only outside the current week, on its existing directional side.</text>
+
+  <text x="24" y="389" class="note">Available navigation targets use the lighter purple; entering a valid target immediately applies the solid active treatment.</text>
+  <text x="24" y="412" class="note">Keep the existing 450 ms navigation dwell. Day's Deadlines flips only on release; it does not gain a navigation timer.</text>
+  <text x="24" y="435" class="note">Deadline task dragging has no navigable targets. Dual-view shared controls remain green; board capsules keep their own colors.</text>
+  <text x="24" y="458" class="note">Calculated text contrast: pale 4.60 · available 5.45 · active 5.44 · pressed 7.57. Actual app verification follows implementation approval.</text>
+</svg>

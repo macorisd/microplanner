@@ -25,13 +25,30 @@ export const weeklyPreferencesSchema = z.object({
   showCompleted: z.boolean(), showWeekNumbers: z.boolean(),
   defaultPriorityIndex: z.number().int().min(0).max(2), openLastWeek: z.boolean(),
   completeLinkedItems: z.boolean().optional(),
+  showCompletedDeadlines: z.boolean().optional(),
+  rememberLastView: z.boolean().optional(),
+  rememberFlippedDays: z.boolean().optional(),
   // Accepted only for earlier clients' exact queued payloads; never honored.
   reopenLinkedItems: z.boolean().optional(),
 }).strict();
 export const defaultWeeklyPreferences = {
   firstWeekday: 1, highlightDays: [6, 7], showCompleted: true,
   showWeekNumbers: false, defaultPriorityIndex: 1, openLastWeek: false,
+  showCompletedDeadlines: true, rememberLastView: true, rememberFlippedDays: false,
 };
+
+/** Old exact payloads omit display flags; omission must preserve newer choices. */
+export function mergeWeeklyDisplayPreferences(previous: WorkspaceData, next: WorkspaceData): WorkspaceData {
+  if (!next.weeklyPreferences) return next;
+  const saved = previous.weeklyPreferences;
+  const preferences = next.weeklyPreferences;
+  const remember = preferences.rememberLastView ?? saved?.rememberLastView ?? true;
+  return { ...next, weeklyPreferences: { ...preferences,
+    showCompletedDeadlines: preferences.showCompletedDeadlines ?? saved?.showCompletedDeadlines ?? true,
+    rememberLastView: remember,
+    rememberFlippedDays: remember && (preferences.rememberFlippedDays ?? saved?.rememberFlippedDays ?? false),
+  } };
+}
 
 export function upgradeWeekly(data: WorkspaceData): WorkspaceData {
   const upgraded = upgradeWorkspace(data);

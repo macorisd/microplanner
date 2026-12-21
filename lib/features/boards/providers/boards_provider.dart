@@ -11,6 +11,8 @@ import '../data/models/board_task_type.dart';
 import '../data/models/subject.dart';
 import '../data/board_selection_storage.dart';
 import '../data/board_column_storage.dart';
+import '../../weekly_plan/data/weekly_display.dart';
+import '../../weekly_plan/data/weekly_view_storage.dart';
 
 enum DashboardPage { board, weeklyPlan, profile, settings }
 
@@ -18,6 +20,8 @@ class BoardsProvider extends ChangeNotifier {
   final WorkspaceController workspace;
   final BoardSelectionStorage? selectionStorage;
   final BoardColumnStorage? columnStorage;
+  final WeeklyViewStorage? weeklyViewStorage;
+  late final WeeklyDisplayController weeklyDisplay;
   String? _currentBoardId;
   String? _subjectsBoardId;
   String? _owner;
@@ -41,7 +45,16 @@ class BoardsProvider extends ChangeNotifier {
   int _columnGeneration = 0;
   bool _columnsLoaded = true;
   bool _columnsAvailable = true;
-  BoardsProvider(this.workspace, {this.selectionStorage, this.columnStorage}) {
+  BoardsProvider(
+    this.workspace, {
+    this.selectionStorage,
+    this.columnStorage,
+    this.weeklyViewStorage,
+  }) {
+    weeklyDisplay = WeeklyDisplayController(
+      workspace,
+      storage: weeklyViewStorage,
+    );
     workspace.addListener(_changed);
     _changed();
   }
@@ -60,7 +73,12 @@ class BoardsProvider extends ChangeNotifier {
   DashboardPage get page => _page;
   void navigate(DashboardPage value) {
     if (_page == value) return;
+    if (_page == DashboardPage.weeklyPlan) weeklyDisplay.leave();
+    ++_selectionVersion;
     _page = value;
+    if (value == DashboardPage.board || value == DashboardPage.weeklyPlan) {
+      _rememberDestination(value);
+    }
     _showSubjectsView = false;
     notifyListeners();
   }
@@ -138,7 +156,9 @@ class BoardsProvider extends ChangeNotifier {
       ++_selectionGeneration;
       _selectionVersion = 0;
       _preferenceAvailable = true;
-      _selectionLoaded = selectionStorage == null || _owner == null;
+      _selectionLoaded =
+          (selectionStorage == null && weeklyViewStorage == null) ||
+          _owner == null;
       if (!_selectionLoaded) {
         unawaited(_restoreSelection(_owner!, _selectionGeneration));
       }
@@ -235,23 +255,43 @@ class BoardsProvider extends ChangeNotifier {
     final version = _selectionVersion;
     String? saved;
     var available = true;
+    String? destination;
+    Map<String, dynamic>? weeklyRecord;
     try {
       await _selectionWrites[owner]?.timeout(const Duration(seconds: 2));
-      saved = await selectionStorage!
-          .read(owner)
+      saved = await selectionStorage
+          ?.read(owner)
           .timeout(const Duration(seconds: 2));
+      final view = await weeklyViewStorage
+          ?.read(owner)
+          .timeout(const Duration(seconds: 2));
+      weeklyRecord = view;
+      destination = view?['destination'] as String?;
     } catch (_) {
       available = false;
       // A preference failure must not block access to workspace data.
     }
     if (generation != _selectionGeneration || owner != _owner) return;
     if (version == _selectionVersion) {
+      if (weeklyViewStorage != null) weeklyDisplay.prepare(owner, weeklyRecord);
       _preferredBoardId = saved;
       _preferenceAvailable = available;
+      if (destination == 'weeklyPlan') _page = DashboardPage.weeklyPlan;
     }
     _selectionLoaded = true;
     _resolveSelection();
     notifyListeners();
+  }
+
+  void _rememberDestination(DashboardPage value) {
+    final owner = _owner;
+    final storage = weeklyDisplay.storage;
+    if (owner == null || storage == null) return;
+    unawaited(
+      storage
+          .write(owner, {'destination': value.name})
+          .catchError((Object _) {}),
+    );
   }
 
   void _resolveSelection() {
@@ -284,6 +324,7 @@ class BoardsProvider extends ChangeNotifier {
   Future<void> drainPreferences(String owner) async {
     await _selectionWrites.remove(owner);
     await _columnWrites.remove(owner);
+    await weeklyViewStorage?.drain(owner);
   }
 
   void selectBoard(String id) {
@@ -293,6 +334,7 @@ class BoardsProvider extends ChangeNotifier {
             _page == DashboardPage.board)) {
       return;
     }
+    if (_page == DashboardPage.weeklyPlan) weeklyDisplay.leave();
     _currentBoardId = id;
     _selectionLoaded = true;
     _preferenceAvailable = true;
@@ -300,6 +342,7 @@ class BoardsProvider extends ChangeNotifier {
     _remember(id);
     _showSubjectsView = false;
     _page = DashboardPage.board;
+    _rememberDestination(DashboardPage.board);
     notifyListeners();
   }
 
@@ -497,6 +540,7 @@ class BoardsProvider extends ChangeNotifier {
     ++_selectionGeneration;
     ++_columnGeneration;
     workspace.removeListener(_changed);
+    weeklyDisplay.dispose();
     super.dispose();
   }
 }

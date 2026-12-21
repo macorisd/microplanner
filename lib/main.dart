@@ -77,6 +77,7 @@ Future<Widget> _initializeApplication() async {
   boards = BoardsProvider(
     workspace,
     selectionStorage: selection,
+    weeklyViewStorage: weeklyView,
     columnStorage: defaultTargetPlatform == TargetPlatform.android
         ? columns
         : null,
