@@ -166,6 +166,9 @@ class WeeklyPreferences {
     this.defaultPriorityIndex = 1,
     this.openLastWeek = false,
     this.completeLinkedItems = true,
+    this.showCompletedDeadlines = true,
+    this.rememberLastView = true,
+    this.rememberFlippedDays = false,
   });
   final int firstWeekday;
   final bool showCompleted;
@@ -174,6 +177,9 @@ class WeeklyPreferences {
   final int defaultPriorityIndex;
   final bool openLastWeek;
   final bool completeLinkedItems;
+  final bool showCompletedDeadlines;
+  final bool rememberLastView;
+  final bool rememberFlippedDays;
 
   factory WeeklyPreferences.fromJson(Map<String, dynamic> json) =>
       WeeklyPreferences(
@@ -183,6 +189,11 @@ class WeeklyPreferences {
         defaultPriorityIndex: json['defaultPriorityIndex'] as int,
         openLastWeek: json['openLastWeek'] as bool,
         completeLinkedItems: json['completeLinkedItems'] as bool? ?? true,
+        showCompletedDeadlines: json['showCompletedDeadlines'] as bool? ?? true,
+        rememberLastView: json['rememberLastView'] as bool? ?? true,
+        rememberFlippedDays:
+            (json['rememberLastView'] as bool? ?? true) &&
+            (json['rememberFlippedDays'] as bool? ?? false),
       );
   Map<String, dynamic> toJson({bool includeDailyCompletion = true}) => {
     'firstWeekday': firstWeekday,
@@ -193,6 +204,9 @@ class WeeklyPreferences {
     'defaultPriorityIndex': defaultPriorityIndex,
     'openLastWeek': openLastWeek,
     if (includeDailyCompletion) 'completeLinkedItems': completeLinkedItems,
+    'showCompletedDeadlines': showCompletedDeadlines,
+    'rememberLastView': rememberLastView,
+    'rememberFlippedDays': rememberLastView && rememberFlippedDays,
   };
   WeeklyPreferences copyWith({
     int? firstWeekday,
@@ -201,6 +215,9 @@ class WeeklyPreferences {
     int? defaultPriorityIndex,
     bool? openLastWeek,
     bool? completeLinkedItems,
+    bool? showCompletedDeadlines,
+    bool? rememberLastView,
+    bool? rememberFlippedDays,
   }) => WeeklyPreferences(
     firstWeekday: firstWeekday ?? this.firstWeekday,
     showCompleted: showCompleted ?? this.showCompleted,
@@ -208,5 +225,11 @@ class WeeklyPreferences {
     defaultPriorityIndex: defaultPriorityIndex ?? this.defaultPriorityIndex,
     openLastWeek: openLastWeek ?? this.openLastWeek,
     completeLinkedItems: completeLinkedItems ?? this.completeLinkedItems,
+    showCompletedDeadlines:
+        showCompletedDeadlines ?? this.showCompletedDeadlines,
+    rememberLastView: rememberLastView ?? this.rememberLastView,
+    rememberFlippedDays:
+        (rememberLastView ?? this.rememberLastView) &&
+        (rememberFlippedDays ?? this.rememberFlippedDays),
   );
 }

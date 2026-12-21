@@ -18,6 +18,15 @@ import '../data/weekly_plan.dart';
 import '../data/weekly_view_storage.dart';
 import 'weekly_dialogs.dart';
 import 'weekly_action_dialogs.dart';
+import '../data/weekly_display.dart';
+import '../data/weekly_deadlines.dart';
+import '../data/weekly_drag.dart';
+import '../../boards/providers/boards_provider.dart';
+import '../../../core/data/workspace_delta.dart';
+import '../../tasks/presentation/widgets/edit_task_dialog.dart';
+import 'weekly_deadline_panel.dart';
+import 'weekly_day_flip.dart';
+import 'weekly_view_control.dart';
 
 class WeeklyPlanScreen extends StatefulWidget {
   const WeeklyPlanScreen({super.key});
@@ -25,10 +34,17 @@ class WeeklyPlanScreen extends StatefulWidget {
   State<WeeklyPlanScreen> createState() => _WeeklyPlanScreenState();
 }
 
-class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
+class _WeeklyPlanScreenState extends State<WeeklyPlanScreen>
+    with WidgetsBindingObserver {
   DateTime _anchor = DateTime.now();
   String? _focused;
-  String? _dragged;
+  late WeeklyDisplayController _display;
+  String? get _dragged => _display.drag?.placementId;
+  bool get _holding => _display.drag != null;
+  WeeklyDeadlines? _deadlineIndex;
+  List<Object>? _indexedTasks;
+  List<Object>? _indexedBoards;
+  final _planPanels = <String, GlobalKey<_DayPanelState>>{};
   bool _overWeekEdge = false;
   WeeklyDropAction? _hoveredAction;
   final _dragPosition = ValueNotifier<Offset?>(null);
@@ -40,18 +56,65 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
   final _dayOffsets = <String, double>{};
   int _firstWeekday = 1;
   int _restoration = 0;
+  int _faceRestoration = 0;
+  WeeklyDisplay? _offsetDisplay;
   LocalHistoryEntry? _focusHistory;
   Timer? _persistTimer;
   bool _loaded = false;
   bool _modal = false;
   bool _disposing = false;
   int _navigation = 0;
+  Timer? _calendarBoundary;
+  String? _shownViewError;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _scheduleCalendarBoundary();
+  }
+
+  void _scheduleCalendarBoundary() {
+    _calendarBoundary?.cancel();
+    final now = DateTime.now();
+    _calendarBoundary = Timer(
+      DateTime(now.year, now.month, now.day + 1).difference(now),
+      () {
+        if (mounted) {
+          setState(() => _indexedTasks = null);
+          _scheduleCalendarBoundary();
+        }
+      },
+    );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!_loaded || _disposing) return;
+    if (state == AppLifecycleState.resumed) {
+      setState(() => _indexedTasks = null);
+      _scheduleCalendarBoundary();
+    } else if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached ||
+        state == AppLifecycleState.inactive) {
+      _finishDrag();
+      _persist();
+    }
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_loaded) return;
     _loaded = true;
+    _display = context.read<BoardsProvider>().weeklyDisplay;
+    _display.enter(
+      android: Theme.of(context).platform == TargetPlatform.android,
+      viewStorage: context.read<WeeklyViewStorage?>(),
+    );
+    _display.addListener(_displayChanged);
+    _offsetDisplay = _display.display;
     final workspace = context.read<WorkspaceController>();
     _owner = workspace.ownerId;
     _storage = context.read<WeeklyViewStorage?>();
@@ -84,10 +147,27 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
                         offset;
                   }
                   _restoration++;
+                  final weeks = value['weekOffsets'];
+                  if (weeks is Map) {
+                    for (final entry in weeks.entries.take(32)) {
+                      try {
+                        final key = entry.key as String;
+                        PlanDate.parse(key.replaceFirst('deadline:', ''));
+                        final offset = (entry.value as num).toDouble();
+                        if (offset.isFinite && offset >= 0) {
+                          _weekOffsets[key] = offset;
+                        }
+                      } catch (_) {
+                        /* Keep other valid scroll entries. */
+                      }
+                    }
+                  }
                   final offsets = value['days'];
                   if (offsets is Map) {
                     for (final entry in offsets.entries.take(32)) {
-                      PlanDate.parse(entry.key as String);
+                      PlanDate.parse(
+                        (entry.key as String).replaceFirst('deadline:', ''),
+                      );
                       final offset = (entry.value as num).toDouble();
                       if (offset.isFinite && offset >= 0) {
                         _dayOffsets[entry.key as String] = offset;
@@ -118,12 +198,32 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     }
   }
 
+  void _displayChanged() {
+    if (_offsetDisplay != _display.display) {
+      _offsetDisplay = _display.display;
+      _faceRestoration++;
+    }
+    if (mounted && !_disposing) setState(() {});
+    final error = _display.persistenceError;
+    if (error != null && error != _shownViewError && mounted && !_disposing) {
+      _shownViewError = error;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_disposing) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(error)));
+        }
+      });
+    }
+  }
+
   void _persistSoon() {
     _persistTimer?.cancel();
     _persistTimer = Timer(const Duration(milliseconds: 250), _persist);
   }
 
   void _persist() {
+    _planPanels.removeWhere((_, key) => key.currentState == null);
     final owner = _owner;
     if (owner == null || _storage == null) return;
     while (_dayOffsets.length > 32) {
@@ -142,11 +242,13 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
               )] ??
               0,
           'days': _dayOffsets,
+          'weekOffsets': _weekOffsets,
         })
         .catchError((Object _) {});
   }
 
   bool _week(int delta) {
+    if (_holding && _display.drag is! PlannedDrag) return false;
     final next = PlanDate.add(_anchor, delta * 7);
     if (next.year < 1900 || next.year > 2999) return false;
     _navigation++;
@@ -184,12 +286,14 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
       _focused = date;
       _anchor = PlanDate.parse(date);
     });
+    _display.focus(date);
     _focusHistory ??= LocalHistoryEntry(
       onRemove: () {
         _focusHistory = null;
         _focusRegistered = false;
         if (!_disposing && mounted) {
           setState(() => _focused = null);
+          _display.focus(null);
           _persistSoon();
         }
       },
@@ -211,10 +315,11 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     _focusRegistered = false;
     _focusHistory?.remove();
     if (_focused != null && mounted) setState(() => _focused = null);
+    _display.focus(null);
   }
 
   Future<void> _jump() async {
-    if (_modal || _dragged != null) return;
+    if (_modal || _holding) return;
     _modal = true;
     try {
       final date = await chooseWeeklyDate(context, _anchor);
@@ -229,6 +334,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
   }
 
   void _today() {
+    if (_holding && _display.drag is! PlannedDrag) return;
     final date = DateTime.now();
     _navigation++;
     _unfocusDay();
@@ -236,7 +342,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     _persistSoon();
   }
 
-  Future<void> _run(Future<bool> Function() action) async {
+  Future<bool> _run(Future<bool> Function() action) async {
     final workspace = context.read<WorkspaceController>();
     final result = await WorkspaceSubmission.capture(action).accepted;
     if (!result && mounted && workspace.ownerId == _owner) {
@@ -249,6 +355,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
         ),
       );
     }
+    return result;
   }
 
   Future<void> _edit(String date, [String? placementId]) async {
@@ -275,22 +382,101 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     }
   }
 
+  Future<void> _editDeadline(String id) async {
+    if (_modal || _holding) return;
+    final workspace = context.read<WorkspaceController>();
+    final original = workspace.snapshot;
+    final task = original.tasks.where((t) => t.id == id).firstOrNull;
+    if (task == null) return;
+    _modal = true;
+    try {
+      await showMotionDialog<void>(
+        context: context,
+        builder: (_) => EditTaskDialog(
+          task: task,
+          onSave: (updated) => workspace.applyDelta(
+            WorkspaceDelta.between(
+              original,
+              original.copyWith(
+                tasks: [
+                  for (final t in original.tasks) t.id == id ? updated : t,
+                ],
+              ),
+            ),
+          ),
+          onPlanTask: (draft) => planTaskFromEditor(context, draft),
+        ),
+      );
+    } finally {
+      _modal = false;
+    }
+  }
+
+  Future<void> _movePlanned(String id, String date, {String? beforeId}) async {
+    _finishDrag();
+    final workspace = context.read<WorkspaceController>();
+    final actions = WeeklyActions(workspace);
+    final source = actions.data.weeklyPlacements
+        .where((p) => p.id == id)
+        .firstOrNull;
+    if (source == null || actions.dayLocked(date)) return;
+    final candidate = beforeId == id && source.date == date
+        ? actions.data
+        : WeeklyData.move(actions.data, id, date, beforeId: beforeId);
+    if (candidate == null) return;
+    final unchanged = WorkspaceDelta.between(
+      actions.data,
+      candidate,
+    ).items.isEmpty;
+    final accepted =
+        unchanged ||
+        await _run(() => actions.move(id, date, beforeId: beforeId));
+    if (accepted && mounted && workspace.ownerId == _owner) {
+      _display.showDate(date, WeeklyDisplay.plan);
+    }
+  }
+
+  void _completeDeadline(String id) {
+    _finishDrag();
+    final workspace = context.read<WorkspaceController>();
+    unawaited(
+      _run(
+        () => workspace.mutate(
+          (s) => !s.tasks.any((t) => t.id == id)
+              ? null
+              : s.copyWith(
+                  tasks: [
+                    for (final t in s.tasks)
+                      t.id == id ? t.copyWith(isCompleted: !t.isCompleted) : t,
+                  ],
+                ),
+        ),
+      ),
+    );
+  }
+
+  void _dropPlanAtPosition(String id, Offset global) {
+    for (final panel in _planPanels.values.toList()) {
+      if (panel.currentState?.acceptDropAt(id, global) == true) return;
+    }
+  }
+
   void _finishDrag() {
     if (!mounted || _disposing) return;
     _dragPosition.value = null;
     _dragWeekOffset.value = null;
     _hoveredAction = null;
-    if (_dragged != null) {
+    if (_holding) {
+      _display.endDrag();
       setState(() {
-        _dragged = null;
         _overWeekEdge = false;
       });
     }
   }
 
   void _updateDrag(DragUpdateDetails details) {
-    if (!mounted || _disposing || _dragged == null) return;
-    _dragPosition.value = _hoveredAction == null
+    if (!mounted || _disposing || !_holding) return;
+    _dragPosition.value = _dragged != null && _hoveredAction == null
         ? details.globalPosition
         : null;
   }
@@ -355,8 +541,8 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
         if (date != null &&
             mounted &&
             actions.active &&
-            PlanDate.key(date) != placement.date) {
-          unawaited(_run(() => actions.move(id, PlanDate.key(date))));
+            actions.data.weeklyPlacements.any((p) => p.id == id)) {
+          unawaited(_movePlanned(id, PlanDate.key(date)));
         }
       } finally {
         _modal = false;
@@ -367,6 +553,9 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
   @override
   void dispose() {
     _disposing = true;
+    WidgetsBinding.instance.removeObserver(this);
+    _calendarBoundary?.cancel();
+    _display.removeListener(_displayChanged);
     _persistTimer?.cancel();
     _persist();
     _dragPosition.dispose();
@@ -381,6 +570,9 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
     final actions = WeeklyActions(workspace);
     final data = actions.data;
     final preferences = data.weeklyPreferences;
+    final purple =
+        _focused == null && _display.display == WeeklyDisplay.deadlines;
+    final accent = purple ? AppColors.deadline : AppColors.primaryDark;
     _firstWeekday = preferences.firstWeekday;
     final start = PlanDate.start(
       _focused == null ? _anchor : PlanDate.parse(_focused!),
@@ -405,40 +597,155 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
       }
     }
     final android = Theme.of(context).platform == TargetPlatform.android;
-    Widget panel(String date) => _DayPanel(
-      key: ValueKey('panel:$date'),
-      date: date,
-      data: data,
-      items: items,
-      colors: colors,
-      icons: icons,
-      iconColors: iconColors,
-      actions: actions,
-      focused: _focused != null,
-      initialOffset: _dayOffsets[date] ?? 0,
-      reveal: _reveal,
-      dragged: _dragged,
-      onScroll: (offset) {
-        _dayOffsets[date] = offset;
-        _persistSoon();
+    if (!identical(_indexedTasks, data.tasks) ||
+        !identical(_indexedBoards, data.boards)) {
+      _indexedTasks = data.tasks;
+      _indexedBoards = data.boards;
+      _deadlineIndex = WeeklyDeadlines(data);
+    }
+    final heldTask = _display.drag is DeadlineDrag
+        ? (_display.drag as DeadlineDrag).taskId
+        : null;
+    Widget panel(String date, {WeeklyDisplay? face}) => LayoutBuilder(
+      builder: (context, constraints) {
+        final chosen = face ?? _display.face(date);
+        final calendarDay = PlanDate.parse(date, checkBounds: false);
+        final canFlip =
+            android &&
+            face == null &&
+            _focused == null &&
+            calendarDay.year >= 1900 &&
+            calendarDay.year <= 2999;
+        Widget content(WeeklyDisplay mode, {bool feedback = false}) {
+          Widget header(Widget child) {
+            if (!canFlip || feedback) return child;
+            final payload = DayDrag(date, mode);
+            return LongPressDraggable<WeeklyDrag>(
+              data: payload,
+              rootOverlay: true,
+              feedback: SizedBox(
+                width: constraints.maxWidth,
+                height: constraints.maxHeight,
+                child: IgnorePointer(child: content(mode, feedback: true)),
+              ),
+              onDragStarted: () => _display.beginDrag(payload),
+              onDragUpdate: _updateDrag,
+              onDragEnd: (_) => _finishDrag(),
+              child: child,
+            );
+          }
+
+          if (mode == WeeklyDisplay.deadlines) {
+            return WeeklyDeadlinePanel(
+              key: ValueKey('deadline:$date'),
+              date: date,
+              tasks: _deadlineIndex!.day(date),
+              boards: boards,
+              expanded: _focused != null,
+              showCompleted: preferences.showCompletedDeadlines,
+              canWrite: workspace.canWrite && !feedback,
+              dragged: feedback ? null : heldTask,
+              onEdit: (task) => _editDeadline(task.id),
+              onDrag: (payload) {
+                final offsetKey =
+                    face == WeeklyDisplay.deadlines ||
+                        face == null &&
+                            _display.display == WeeklyDisplay.deadlines
+                    ? 'deadline:${PlanDate.key(start)}'
+                    : PlanDate.key(start);
+                _dragWeekOffset.value = _weekOffsets[offsetKey] ?? 0;
+                _display.beginDrag(payload);
+              },
+              onDragEnd: _finishDrag,
+              onDragUpdate: _updateDrag,
+              onFocus: () => _focus(date),
+              headerBuilder: canFlip ? header : null,
+              initialOffset: _dayOffsets['deadline:$date'] ?? 0,
+              onScroll: (offset) {
+                if (!feedback) {
+                  _dayOffsets['deadline:$date'] = offset;
+                  _persistSoon();
+                }
+              },
+            );
+          }
+          return KeyedSubtree(
+            key: ValueKey('panel:$date'),
+            child: _DayPanel(
+              key: feedback
+                  ? null
+                  : _planPanels.putIfAbsent(
+                      date,
+                      GlobalKey<_DayPanelState>.new,
+                    ),
+              date: date,
+              data: data,
+              items: items,
+              colors: colors,
+              icons: icons,
+              iconColors: iconColors,
+              actions: actions,
+              focused: _focused != null,
+              initialOffset: _dayOffsets[date] ?? 0,
+              reveal: _reveal,
+              dragged: feedback ? null : _dragged,
+              headerBuilder: canFlip ? header : null,
+              onScroll: (offset) {
+                if (!feedback) {
+                  _dayOffsets[date] = offset;
+                  _persistSoon();
+                }
+              },
+              onFocus: () => _focus(date),
+              onNew: () => _edit(date),
+              onEdit: (id) => _edit(date, id),
+              onMove: (id, beforeId) =>
+                  unawaited(_movePlanned(id, date, beforeId: beforeId)),
+              onDrag: (id) {
+                _dragWeekOffset.value =
+                    _weekOffsets[face == WeeklyDisplay.deadlines ||
+                            face == null &&
+                                _display.display == WeeklyDisplay.deadlines
+                        ? 'deadline:${PlanDate.key(PlanDate.start(PlanDate.parse(date), _firstWeekday))}'
+                        : PlanDate.key(
+                            PlanDate.start(PlanDate.parse(date), _firstWeekday),
+                          )] ??
+                    0;
+                _display.beginDrag(PlannedDrag(id));
+              },
+              onDragUpdate: _updateDrag,
+              onDragEnd: _finishDrag,
+            ),
+          );
+        }
+
+        final held = _display.drag;
+        final hidden = held is DayDrag && held.date == date;
+        return IgnorePointer(
+          ignoring: hidden,
+          child: ExcludeSemantics(
+            excluding: hidden,
+            child: Opacity(
+              opacity: hidden ? 0 : 1,
+              child: canFlip
+                  ? WeeklyDayFlip(
+                      key: ValueKey('flip:$date'),
+                      deadlines: chosen == WeeklyDisplay.deadlines,
+                      animate:
+                          _display.animateChanges &&
+                          PlanDate.start(
+                                PlanDate.parse(date, checkBounds: false),
+                                _firstWeekday,
+                              ) ==
+                              start,
+                      plan: content(WeeklyDisplay.plan),
+                      deadline: content(WeeklyDisplay.deadlines),
+                    )
+                  : content(chosen),
+            ),
+          ),
+        );
       },
-      onFocus: () => _focus(date),
-      onNew: () => _edit(date),
-      onEdit: (id) => _edit(date, id),
-      onMove: (id, beforeId) {
-        _finishDrag();
-        _run(() => actions.move(id, date, beforeId: beforeId));
-      },
-      onDrag: (id) {
-        _dragWeekOffset.value =
-            _weekOffsets[PlanDate.key(
-              PlanDate.start(PlanDate.parse(date), _firstWeekday),
-            )] ??
-            0;
-        setState(() => _dragged = id);
-      },
-      onDragUpdate: _updateDrag,
-      onDragEnd: _finishDrag,
     );
     Widget weekPage(DateTime pageStart) {
       final days = [
@@ -478,16 +785,17 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
                         spacing: 4,
                         children: [
                           for (final date in days)
-                            DragTarget<String>(
+                            DragTarget<WeeklyDrag>(
                               onWillAcceptWithDetails: (details) =>
                                   valid(date) &&
                                   !actions.dayLocked(date) &&
                                   data.weeklyPlacements.any(
-                                    (p) => p.id == details.data,
+                                    (p) => p.id == details.data.placementId,
                                   ),
                               onAcceptWithDetails: (details) {
-                                _finishDrag();
-                                _run(() => actions.move(details.data, date));
+                                unawaited(
+                                  _movePlanned(details.data.placementId!, date),
+                                );
                               },
                               builder: (context, candidates, rejected) =>
                                   ChoiceChip(
@@ -513,24 +821,73 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
                 ),
               ),
             Expanded(
-              child: focus != null
-                  ? Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-                      child: panel(focus),
-                    )
-                  : _WeekGrid(
-                      days: days,
-                      android: android,
-                      restoration: _restoration,
-                      initialOffset: _weekOffsets[PlanDate.key(pageStart)] ?? 0,
-                      onScroll: (offset) {
-                        _weekOffsets[PlanDate.key(pageStart)] = offset;
-                        _persistSoon();
-                      },
-                      panel: panel,
-                      dragPosition: _dragPosition,
-                      dragOffset: _dragWeekOffset,
-                    ),
+              child: Builder(
+                builder: (context) {
+                  Widget section(WeeklyDisplay? mode) {
+                    final scrollKey =
+                        (mode ?? _display.display) == WeeklyDisplay.deadlines
+                        ? 'deadline:${PlanDate.key(pageStart)}'
+                        : PlanDate.key(pageStart);
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (focus == null && mode != null)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 12, top: 4),
+                            child: Text(
+                              mode.label,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                color: mode == WeeklyDisplay.deadlines
+                                    ? AppColors.deadline
+                                    : AppColors.primaryDark,
+                              ),
+                            ),
+                          ),
+                        Expanded(
+                          child: focus != null
+                              ? Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    12,
+                                    8,
+                                    12,
+                                    8,
+                                  ),
+                                  child: panel(focus, face: mode),
+                                )
+                              : _WeekGrid(
+                                  key: ValueKey(
+                                    'grid:${mode?.name ?? 'mixed'}:${PlanDate.key(pageStart)}',
+                                  ),
+                                  days: days,
+                                  android: android,
+                                  restoration: _restoration + _faceRestoration,
+                                  initialOffset: _weekOffsets[scrollKey] ?? 0,
+                                  onScroll: (offset) {
+                                    _weekOffsets[scrollKey] = offset;
+                                    _persistSoon();
+                                  },
+                                  panel: (date) => panel(date, face: mode),
+                                  dragPosition: _dragPosition,
+                                  dragOffset: _dragWeekOffset,
+                                ),
+                        ),
+                      ],
+                    );
+                  }
+
+                  if (focus != null || _display.display == WeeklyDisplay.both) {
+                    return Column(
+                      children: [
+                        Expanded(child: section(WeeklyDisplay.plan)),
+                        const SizedBox(height: 8),
+                        Expanded(child: section(WeeklyDisplay.deadlines)),
+                      ],
+                    );
+                  }
+                  return section(null);
+                },
+              ),
             ),
           ],
         ),
@@ -550,30 +907,37 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
           tooltip: _focused == null
               ? 'Previous week'
               : 'Previous week, same day',
-          onPressed: () => _week(-1),
+          onPressed: _holding ? null : () => _week(-1),
+          color: accent,
           icon: const Icon(Icons.chevron_left_rounded),
         ),
         Expanded(
-          child: DragTarget<String>(
+          child: DragTarget<WeeklyDrag>(
             onWillAcceptWithDetails: (details) =>
-                details.data == _dragged &&
+                details.data.placementId == _dragged &&
                 draggedPlacement != null &&
                 !actions.itemLocked(draggedPlacement.itemId) &&
                 !actions.dayLocked(draggedPlacement.date),
-            onAcceptWithDetails: (details) => _moveToDate(details.data),
+            onAcceptWithDetails: (details) =>
+                _moveToDate(details.data.placementId!),
             builder: (context, candidates, rejected) => DecoratedBox(
               decoration: _dragged != null
-                  ? _weekNavigationDecoration(candidates.isNotEmpty)
+                  ? _weekNavigationDecoration(
+                      candidates.isNotEmpty,
+                      purple: purple,
+                    )
                   : const BoxDecoration(),
               child: TextButton(
                 key: const ValueKey('weekly-week-selector'),
                 onPressed: _jump,
                 style: _dragged == null
-                    ? null
+                    ? TextButton.styleFrom(foregroundColor: accent)
                     : TextButton.styleFrom(
                         animationDuration: Duration.zero,
                         backgroundColor: Colors.transparent,
-                        foregroundColor: Colors.white,
+                        foregroundColor: purple && candidates.isEmpty
+                            ? AppColors.deadlineOnNavigable
+                            : Colors.white,
                         overlayColor: Colors.transparent,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -601,13 +965,16 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
         ),
         IconButton(
           tooltip: 'Next week',
-          onPressed: () => _week(1),
+          onPressed: _holding ? null : () => _week(1),
+          color: accent,
           icon: const Icon(Icons.chevron_right_rounded),
         ),
       ],
     );
     final todayAction = _TodayDragTarget(
       dragging: _dragged != null,
+      purple: purple,
+      enabled: !_holding || _dragged != null,
       accepts: (id) =>
           id == _dragged && data.weeklyPlacements.any((p) => p.id == id),
       onToday: _today,
@@ -701,12 +1068,29 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
                         final sides =
                             math.max(
                               textWidth('Weekly Plan', titleStyle),
-                              48.0,
+                              _focused != null
+                                  ? 48.0
+                                  : textWidth(
+                                          _display.display.label,
+                                          Theme.of(
+                                            context,
+                                          ).textTheme.labelLarge!,
+                                        ) +
+                                        100,
                             ) +
                             8;
                         final titleRow = Row(
                           children: [
                             Expanded(child: title),
+                            if (_focused == null) ...[
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth: math.max(0, width - 56),
+                                ),
+                                child: WeeklyViewControl(controller: _display),
+                              ),
+                              const SizedBox(width: 8),
+                            ],
                             refresh,
                           ],
                         );
@@ -734,27 +1118,40 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
                     child: _WeeklyDragActions(
                       hidden: _overWeekEdge,
                       placementId: draggedPlacement?.id,
-                      completed: draggedPlacement?.isCompleted ?? false,
+                      taskId: heldTask,
+                      completed: heldTask != null
+                          ? tasks[heldTask]?.isCompleted ?? false
+                          : draggedPlacement?.isCompleted ?? false,
                       linked:
                           draggedItem?.taskId != null &&
                           tasks.containsKey(draggedItem!.taskId),
-                      enabled:
-                          draggedPlacement != null &&
-                          !actions.itemLocked(draggedPlacement.itemId) &&
-                          !actions.dayLocked(draggedPlacement.date),
+                      enabled: heldTask != null
+                          ? workspace.canWrite && tasks.containsKey(heldTask)
+                          : draggedPlacement != null &&
+                                !actions.itemLocked(draggedPlacement.itemId) &&
+                                !actions.dayLocked(draggedPlacement.date),
                       android: android,
-                      focused: _focused != null,
+                      focused:
+                          _focused != null ||
+                          _display.display == WeeklyDisplay.both,
                       dragOffset: _dragWeekOffset,
                       onHover: (action) {
                         _hoveredAction = action;
                         if (action != null) _dragPosition.value = null;
                       },
-                      onAction: (action) => _dropAction(_dragged!, action),
+                      onAction: (action) {
+                        if (heldTask != null) {
+                          _completeDeadline(heldTask);
+                        } else if (_dragged != null) {
+                          _dropAction(_dragged!, action);
+                        }
+                      },
+                      onPlanDrop: _dropPlanAtPosition,
                       child: _WeekPager(
                         key: ValueKey(preferences.firstWeekday),
                         week: start,
                         android: android,
-                        draggingItem: _dragged != null,
+                        draggingItem: _holding,
                         restoration: _restoration,
                         onWeek: _selectWeek,
                         builder: weekPage,
@@ -768,6 +1165,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
                   alignment: Alignment.centerLeft,
                   child: _WeekEdge(
                     direction: -1,
+                    purple: purple,
                     onWeek: _week,
                     onHover: _edgeHover,
                   ),
@@ -776,6 +1174,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen> {
                   alignment: Alignment.centerRight,
                   child: _WeekEdge(
                     direction: 1,
+                    purple: purple,
                     onWeek: _week,
                     onHover: _edgeHover,
                   ),
@@ -804,9 +1203,11 @@ class _TodayDragTarget extends StatefulWidget {
     required this.accepts,
     required this.onToday,
     required this.dragging,
+    required this.purple,
+    required this.enabled,
   });
-  final bool dragging;
-  final bool Function(String) accepts;
+  final bool dragging, purple, enabled;
+  final bool Function(String?) accepts;
   final VoidCallback onToday;
 
   @override
@@ -828,12 +1229,14 @@ class _TodayDragTargetState extends State<_TodayDragTarget> {
   }
 
   @override
-  Widget build(BuildContext context) => DragTarget<String>(
+  Widget build(BuildContext context) => DragTarget<WeeklyDrag>(
     onWillAcceptWithDetails: (details) {
-      if (!widget.accepts(details.data)) return false;
+      if (!widget.accepts(details.data.placementId)) return false;
       _cancel();
       _timer = Timer(_weekNavigationDwell, () {
-        if (mounted && widget.accepts(details.data)) widget.onToday();
+        if (mounted && widget.accepts(details.data.placementId)) {
+          widget.onToday();
+        }
       });
       return true;
     },
@@ -845,16 +1248,25 @@ class _TodayDragTargetState extends State<_TodayDragTarget> {
     builder: (_, candidates, _) => Container(
       key: const ValueKey('weekly-today-surface'),
       decoration: widget.dragging
-          ? _weekNavigationDecoration(candidates.isNotEmpty)
+          ? _weekNavigationDecoration(
+              candidates.isNotEmpty,
+              purple: widget.purple,
+            )
           : null,
       child: TextButton(
         key: const ValueKey('weekly-today'),
-        onPressed: widget.onToday,
+        onPressed: widget.enabled ? widget.onToday : null,
         style: !widget.dragging
-            ? null
+            ? TextButton.styleFrom(
+                foregroundColor: widget.purple
+                    ? AppColors.deadline
+                    : AppColors.primaryDark,
+              )
             : TextButton.styleFrom(
                 backgroundColor: Colors.transparent,
-                foregroundColor: Colors.white,
+                foregroundColor: widget.purple && candidates.isEmpty
+                    ? AppColors.deadlineOnNavigable
+                    : Colors.white,
                 overlayColor: Colors.transparent,
                 animationDuration: Duration.zero,
                 shape: RoundedRectangleBorder(
@@ -1126,6 +1538,7 @@ class _WeekSettle extends Simulation {
 
 class _WeekGrid extends StatefulWidget {
   const _WeekGrid({
+    super.key,
     required this.days,
     required this.android,
     required this.initialOffset,
@@ -1290,6 +1703,7 @@ double _weekDayHeight(double available, int rows) =>
 class _WeeklyDragActions extends StatefulWidget {
   const _WeeklyDragActions({
     required this.placementId,
+    this.taskId,
     required this.hidden,
     required this.linked,
     required this.completed,
@@ -1299,16 +1713,16 @@ class _WeeklyDragActions extends StatefulWidget {
     required this.dragOffset,
     required this.onHover,
     required this.onAction,
+    required this.onPlanDrop,
     required this.child,
   });
-  final String? placementId;
-  final bool hidden;
-  final bool linked, completed, enabled, android, focused;
+  final String? placementId, taskId;
+  final bool hidden, linked, completed, enabled, android, focused;
   final ValueNotifier<double?> dragOffset;
   final ValueChanged<WeeklyDropAction?> onHover;
   final ValueChanged<WeeklyDropAction> onAction;
+  final void Function(String, Offset) onPlanDrop;
   final Widget child;
-
   @override
   State<_WeeklyDragActions> createState() => _WeeklyDragActionsState();
 }
@@ -1321,6 +1735,8 @@ class _WeeklyDragActionsState extends State<_WeeklyDragActions> {
   Size? _slotSize;
   double _slotBottom = 0;
   double? _slotViewportWidth;
+  bool get _single => widget.taskId != null;
+  bool get _holding => widget.placementId != null || widget.taskId != null;
 
   void _hover(WeeklyDropAction? action) {
     if (_hovered == action) return;
@@ -1336,6 +1752,14 @@ class _WeeklyDragActionsState extends State<_WeeklyDragActions> {
     final width = (_rect.width - (_columns - 1) * 8) / _columns;
     final height =
         (_rect.height - (_columns == 2 ? 8 : 0)) / (_columns == 2 ? 2 : 1);
+    if (_single) {
+      final zone = Rect.fromCenter(
+        center: _rect.center,
+        width: width,
+        height: height,
+      );
+      return zone.contains(point) ? WeeklyDropAction.complete : null;
+    }
     for (final action in WeeklyDropAction.values) {
       final zone = Rect.fromLTWH(
         _rect.left + (action.index % _columns) * (width + 8),
@@ -1351,7 +1775,8 @@ class _WeeklyDragActionsState extends State<_WeeklyDragActions> {
   @override
   void didUpdateWidget(covariant _WeeklyDragActions oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.placementId != widget.placementId) {
+    if (oldWidget.placementId != widget.placementId ||
+        oldWidget.taskId != widget.taskId) {
       _hovered = null;
       _slotSize = null;
     }
@@ -1369,8 +1794,12 @@ class _WeeklyDragActionsState extends State<_WeeklyDragActions> {
         final height = _weekDayHeight(constraints.maxHeight, 4);
         final width = (constraints.maxWidth - 32) / 2;
         final stripWidth = math.min(480.0, constraints.maxWidth - 24);
+        final stripHeight = math.max(
+          72.0,
+          MediaQuery.textScalerOf(context).scale(11) * 1.15 * 2 + 44,
+        );
         if (inGrid &&
-            widget.placementId != null &&
+            _holding &&
             (_slotSize == null || _slotViewportWidth != constraints.maxWidth)) {
           _slotSize = Size(width, height);
           _slotViewportWidth = constraints.maxWidth;
@@ -1388,31 +1817,40 @@ class _WeeklyDragActionsState extends State<_WeeklyDragActions> {
               )
             : Rect.fromLTWH(
                 (constraints.maxWidth - stripWidth) / 2,
-                constraints.maxHeight - 84,
+                constraints.maxHeight - stripHeight - 12,
                 stripWidth,
-                72,
+                stripHeight,
               );
-        final zones = Positioned.fromRect(
-          key: const ValueKey('weekly-actions-backdrop'),
-          rect: _rect,
-          child: AbsorbPointer(
-            child: _WeekActionZones(
-              linked: widget.linked,
-              completed: widget.completed,
-              columns: _columns,
-              enabled: widget.enabled,
-              hovered: _hovered,
-            ),
+        Widget zones() => AbsorbPointer(
+          child: _WeekActionZones(
+            linked: widget.linked,
+            completed: widget.completed,
+            columns: _columns,
+            enabled: widget.enabled,
+            hovered: _hovered,
+            single: _single,
+            inlineLabel: !inGrid,
           ),
         );
         return Listener(
           onPointerDown: (event) => _pointer = event.position,
           onPointerMove: (event) => _pointer = event.position,
-          child: DragTarget<String>(
+          child: DragTarget<WeeklyDrag>(
             onWillAcceptWithDetails: (details) {
-              if (!widget.enabled || details.data != widget.placementId) {
-                return false;
-              }
+              final payload = details.data;
+              // The avatar can enter before the pickup notification rebuilds
+              // this host. Validate its real source instead of rejecting it on
+              // that older visual frame; rejected targets are not re-entered
+              // merely because their widget's enabled state later changes.
+              final workspace = context.read<WorkspaceController>();
+              final current = workspace.snapshot;
+              final valid = payload is PlannedDrag
+                  ? current.weeklyPlacements.any(
+                      (p) => p.id == payload.placementId,
+                    )
+                  : payload is DeadlineDrag &&
+                        current.tasks.any((t) => t.id == payload.taskId);
+              if (!workspace.canWrite || !valid || widget.hidden) return false;
               _hover(_actionAt(_pointer ?? details.offset));
               return true;
             },
@@ -1421,21 +1859,57 @@ class _WeeklyDragActionsState extends State<_WeeklyDragActions> {
             onAcceptWithDetails: (details) {
               final action = _actionAt(_pointer ?? details.offset);
               _hover(null);
-              if (action != null && widget.enabled) widget.onAction(action);
+              if (!widget.enabled || widget.hidden) return;
+              if (action != null) {
+                widget.onAction(action);
+              } else if (details.data case PlannedDrag payload) {
+                widget.onPlanDrop(
+                  payload.placementId!,
+                  _pointer ?? details.offset,
+                );
+              }
             },
-            builder: (_, _, _) => Stack(
-              clipBehavior: Clip.hardEdge,
-              children: [
-                if (widget.placementId != null && !widget.hidden && inGrid)
-                  zones,
-                Positioned.fill(
-                  key: const ValueKey('weekly-day-pages'),
-                  child: widget.child,
-                ),
-                if (widget.placementId != null && !widget.hidden && !inGrid)
-                  zones,
-              ],
-            ),
+            builder: (_, _, _) => inGrid
+                ? Stack(
+                    clipBehavior: Clip.hardEdge,
+                    children: [
+                      if (_holding && !widget.hidden)
+                        Positioned.fromRect(
+                          key: const ValueKey('weekly-actions-backdrop'),
+                          rect: _rect,
+                          child: zones(),
+                        ),
+                      Positioned.fill(
+                        key: const ValueKey('weekly-day-pages'),
+                        child: widget.child,
+                      ),
+                    ],
+                  )
+                : Column(
+                    children: [
+                      Expanded(
+                        key: const ValueKey('weekly-day-pages'),
+                        child: widget.child,
+                      ),
+                      if (_holding)
+                        SizedBox(
+                          key: const ValueKey('weekly-action-tray'),
+                          height: stripHeight + 12,
+                          child: Padding(
+                            padding: const EdgeInsets.only(bottom: 12),
+                            child: Center(
+                              child: SizedBox(
+                                width: stripWidth,
+                                height: stripHeight,
+                                child: widget.hidden
+                                    ? const SizedBox.shrink()
+                                    : zones(),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
           ),
         );
       },
@@ -1450,37 +1924,52 @@ class _WeekActionZones extends StatelessWidget {
     required this.columns,
     required this.enabled,
     required this.hovered,
+    required this.single,
+    required this.inlineLabel,
   });
-  final bool linked, completed, enabled;
+  final bool linked, completed, enabled, single, inlineLabel;
   final int columns;
   final WeeklyDropAction? hovered;
-
   @override
   Widget build(BuildContext context) => LayoutBuilder(
-    builder: (context, constraints) => GridView(
-      key: const ValueKey('weekly-action-zones'),
-      padding: EdgeInsets.zero,
-      physics: const NeverScrollableScrollPhysics(),
-      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: columns,
-        crossAxisSpacing: 8,
-        mainAxisSpacing: 8,
-        mainAxisExtent:
-            (constraints.maxHeight - (columns == 2 ? 8 : 0)) /
-            (columns == 2 ? 2 : 1),
-      ),
-      children: [
-        for (final action in WeeklyDropAction.values)
-          _WeekActionTarget(
-            key: ValueKey('weekly-drop:${action.name}'),
-            action: action,
-            linked: linked,
-            completed: completed,
-            enabled: enabled,
-            active: hovered == action,
+    builder: (context, constraints) {
+      final height =
+          (constraints.maxHeight - (columns == 2 ? 8 : 0)) /
+          (columns == 2 ? 2 : 1);
+      Widget target(WeeklyDropAction action) => _WeekActionTarget(
+        key: ValueKey('weekly-drop:${action.name}'),
+        action: action,
+        linked: linked,
+        completed: completed,
+        enabled: enabled,
+        active: hovered == action,
+        inlineLabel: inlineLabel,
+      );
+      if (single) {
+        return Center(
+          child: SizedBox(
+            key: const ValueKey('weekly-action-zones'),
+            width: (constraints.maxWidth - (columns - 1) * 8) / columns,
+            height: height,
+            child: target(WeeklyDropAction.complete),
           ),
-      ],
-    ),
+        );
+      }
+      return GridView(
+        key: const ValueKey('weekly-action-zones'),
+        padding: EdgeInsets.zero,
+        physics: const NeverScrollableScrollPhysics(),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: columns,
+          crossAxisSpacing: 8,
+          mainAxisSpacing: 8,
+          mainAxisExtent: height,
+        ),
+        children: [
+          for (final action in WeeklyDropAction.values) target(action),
+        ],
+      );
+    },
   );
 }
 
@@ -1492,9 +1981,10 @@ class _WeekActionTarget extends StatefulWidget {
     required this.completed,
     required this.enabled,
     required this.active,
+    this.inlineLabel = false,
   });
   final WeeklyDropAction action;
-  final bool linked, completed, enabled, active;
+  final bool linked, completed, enabled, active, inlineLabel;
 
   @override
   State<_WeekActionTarget> createState() => _WeekActionTargetState();
@@ -1520,6 +2010,7 @@ class _WeekActionTargetState extends State<_WeekActionTarget> {
   }
 
   void _showLabel() {
+    if (widget.inlineLabel) return;
     if (_label != null) {
       _label!.markNeedsBuild();
       return;
@@ -1614,10 +2105,35 @@ class _WeekActionTargetState extends State<_WeekActionTarget> {
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: _actionColor, width: 2),
           ),
-    child: Icon(
-      widget.action.icon(widget.linked, completed: widget.completed),
-      size: 24,
-      color: !widget.enabled ? AppColors.textSecondary : _actionColor,
+    child: Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            widget.action.icon(widget.linked, completed: widget.completed),
+            size: 24,
+            color: !widget.enabled ? AppColors.textSecondary : _actionColor,
+          ),
+          if (widget.inlineLabel && widget.active) ...[
+            const SizedBox(height: 4),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Text(
+                widget.action.label(widget.linked, completed: widget.completed),
+                key: const ValueKey('weekly-drop-label'),
+                maxLines: 2,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  height: 1.15,
+                  color: _actionColor,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
     ),
   );
 
@@ -1630,18 +2146,25 @@ class _WeekActionTargetState extends State<_WeekActionTarget> {
 
 const _weekNavigationDwell = Duration(milliseconds: 450);
 
-BoxDecoration _weekNavigationDecoration(bool active) => BoxDecoration(
-  color: AppColors.primary.withValues(alpha: active ? 1 : 0.6),
-  borderRadius: BorderRadius.circular(12),
-);
+BoxDecoration _weekNavigationDecoration(bool active, {bool purple = false}) =>
+    BoxDecoration(
+      color: purple
+          ? active
+                ? AppColors.deadline
+                : AppColors.deadlineNavigable
+          : AppColors.primary.withValues(alpha: active ? 1 : 0.6),
+      borderRadius: BorderRadius.circular(12),
+    );
 
 class _WeekEdge extends StatefulWidget {
   const _WeekEdge({
     required this.direction,
     required this.onWeek,
     required this.onHover,
+    required this.purple,
   });
   final int direction;
+  final bool purple;
   final bool Function(int) onWeek;
   final ValueChanged<bool> onHover;
   @override
@@ -1669,8 +2192,9 @@ class _WeekEdgeState extends State<_WeekEdge> {
   }
 
   @override
-  Widget build(BuildContext context) => DragTarget<String>(
-    onWillAcceptWithDetails: (_) {
+  Widget build(BuildContext context) => DragTarget<WeeklyDrag>(
+    onWillAcceptWithDetails: (details) {
+      if (details.data is! PlannedDrag) return false;
       if (!_hovering) {
         _hovering = true;
         widget.onHover(true);
@@ -1687,12 +2211,17 @@ class _WeekEdgeState extends State<_WeekEdge> {
       key: ValueKey('weekly-edge:${widget.direction}'),
       width: 32,
       height: 112,
-      decoration: _weekNavigationDecoration(candidates.isNotEmpty),
+      decoration: _weekNavigationDecoration(
+        candidates.isNotEmpty,
+        purple: widget.purple,
+      ),
       child: Icon(
         widget.direction < 0
             ? Icons.chevron_left_rounded
             : Icons.chevron_right_rounded,
-        color: Colors.white,
+        color: widget.purple && candidates.isEmpty
+            ? AppColors.deadlineOnNavigable
+            : Colors.white,
       ),
     ),
   );
@@ -1720,7 +2249,9 @@ class _DayPanel extends StatefulWidget {
     required this.onDrag,
     required this.onDragEnd,
     required this.onDragUpdate,
+    this.headerBuilder,
   });
+  final Widget Function(Widget)? headerBuilder;
   final String date;
   final WorkspaceSnapshot data;
   final Map<String, WeeklyItem> items;
@@ -1742,6 +2273,34 @@ class _DayPanel extends StatefulWidget {
 
 class _DayPanelState extends State<_DayPanel> {
   final _completionHolds = <String, Timer>{};
+  final _rowTargets = <String, GlobalKey>{};
+
+  /// Resolve a release after a face becomes visible without requiring another
+  /// pointer move to re-enter its newly enabled DragTargets.
+  bool acceptDropAt(String id, Offset global) {
+    if (!mounted || !_accept(id)) return false;
+    final flip = context.findAncestorStateOfType<WeeklyDayFlipState>();
+    if (flip != null && !flip.acceptsPlanDrop) return false;
+    final box = context.findRenderObject() as RenderBox;
+    if (!(box.localToGlobal(Offset.zero) & box.size).contains(global)) {
+      return false;
+    }
+    String? before;
+    for (final row in WeeklyData.day(
+      widget.data,
+      widget.date,
+    ).where(_visible)) {
+      final render = _rowTargets[row.id]?.currentContext?.findRenderObject();
+      if (render is! RenderBox || !render.hasSize) continue;
+      final bounds = render.localToGlobal(Offset.zero) & render.size;
+      if (global.dy < bounds.center.dy) {
+        before = row.id;
+        break;
+      }
+    }
+    widget.onMove(id, before);
+    return true;
+  }
 
   bool _visible(WeeklyPlacement placement) =>
       widget.data.weeklyPreferences.showCompleted ||
@@ -1828,7 +2387,7 @@ class _DayPanelState extends State<_DayPanel> {
     }
   }
 
-  void _dragScroll(DragTargetDetails<String> details) {
+  void _dragScroll(DragTargetDetails<WeeklyDrag> details) {
     final box = context.findRenderObject() as RenderBox;
     final y = box.globalToLocal(details.offset).dy;
     _scrollDirection = y < 72
@@ -1856,7 +2415,7 @@ class _DayPanelState extends State<_DayPanel> {
     _autoScroll = null;
   }
 
-  bool _accept(String id) {
+  bool _accept(String? id) {
     if (widget.date.compareTo('1900-01-01') < 0 ||
         widget.date.compareTo('2999-12-31') > 0) {
       return false;
@@ -1891,6 +2450,8 @@ class _DayPanelState extends State<_DayPanel> {
     super.dispose();
   }
 
+  Widget _header(Widget child) => widget.headerBuilder?.call(child) ?? child;
+
   @override
   Widget build(BuildContext context) {
     final date = PlanDate.parse(widget.date, checkBounds: false);
@@ -1899,13 +2460,13 @@ class _DayPanelState extends State<_DayPanel> {
     final rows = all.where(_visible).toList();
     final validDay = date.year >= 1900 && date.year <= 2999;
     final dayLocked = !validDay || widget.actions.dayLocked(widget.date);
-    return DragTarget<String>(
-      onWillAcceptWithDetails: (details) => _accept(details.data),
+    return DragTarget<WeeklyDrag>(
+      onWillAcceptWithDetails: (details) => _accept(details.data.placementId),
       onMove: _dragScroll,
       onLeave: (_) => _stopScroll(),
       onAcceptWithDetails: (details) {
         _stopScroll();
-        widget.onMove(details.data, null);
+        widget.onMove(details.data.placementId!, null);
       },
       builder: (context, candidates, rejected) => Container(
         clipBehavior: Clip.antiAlias,
@@ -1941,41 +2502,43 @@ class _DayPanelState extends State<_DayPanel> {
               child: Row(
                 children: [
                   Expanded(
-                    child: InkWell(
-                      onTap: widget.focused || !validDay
-                          ? null
-                          : widget.onFocus,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(8, 4, 0, 4),
-                        child: Wrap(
-                          spacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              DateFormat(
-                                widget.focused ? 'EEEE' : 'EEE',
-                              ).format(date),
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                color: today
-                                    ? AppColors.primaryDark
-                                    : AppColors.textPrimary,
+                    child: _header(
+                      InkWell(
+                        onTap: widget.focused || !validDay
+                            ? null
+                            : widget.onFocus,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(8, 4, 0, 4),
+                          child: Wrap(
+                            spacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                DateFormat(
+                                  widget.focused ? 'EEEE' : 'EEE',
+                                ).format(date),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: today
+                                      ? AppColors.primaryDark
+                                      : AppColors.textPrimary,
+                                ),
                               ),
-                            ),
-                            Text(
-                              DateFormat('d MMM').format(date),
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: AppColors.textSecondary,
+                              Text(
+                                DateFormat('d MMM').format(date),
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.textSecondary,
+                                ),
                               ),
-                            ),
-                            if (today)
-                              const Icon(
-                                Icons.today_rounded,
-                                size: 14,
-                                color: AppColors.primaryDark,
-                              ),
-                          ],
+                              if (today)
+                                const Icon(
+                                  Icons.today_rounded,
+                                  size: 14,
+                                  color: AppColors.primaryDark,
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -2179,8 +2742,8 @@ class _DayPanelState extends State<_DayPanel> {
                                       ? Opacity(opacity: 0.65, child: row())
                                       : Theme.of(context).platform ==
                                             TargetPlatform.android
-                                      ? LongPressDraggable<String>(
-                                          data: placement.id,
+                                      ? LongPressDraggable<WeeklyDrag>(
+                                          data: PlannedDrag(placement.id),
                                           rootOverlay: true,
                                           feedback: feedback,
                                           onDragStarted: () =>
@@ -2196,8 +2759,8 @@ class _DayPanelState extends State<_DayPanel> {
                                           ),
                                           child: row(),
                                         )
-                                      : Draggable<String>(
-                                          data: placement.id,
+                                      : Draggable<WeeklyDrag>(
+                                          data: PlannedDrag(placement.id),
                                           rootOverlay: true,
                                           feedback: feedback,
                                           onDragStarted: () =>
@@ -2214,17 +2777,28 @@ class _DayPanelState extends State<_DayPanel> {
                                           child: row(),
                                         ),
                                 );
-                                return DragTarget<String>(
+                                return DragTarget<WeeklyDrag>(
+                                  key: _rowTargets.putIfAbsent(
+                                    placement.id,
+                                    GlobalKey.new,
+                                  ),
                                   onWillAcceptWithDetails: (details) =>
-                                      _accept(details.data),
+                                      _accept(details.data.placementId),
                                   onMove: _dragScroll,
                                   onLeave: (_) => _stopScroll(),
                                   onAcceptWithDetails: (details) {
                                     _stopScroll();
-                                    if (details.data == placement.id) {
-                                      widget.onDragEnd();
+                                    if (details.data.placementId ==
+                                        placement.id) {
+                                      widget.onMove(
+                                        details.data.placementId!,
+                                        placement.id,
+                                      );
                                     } else {
-                                      widget.onMove(details.data, placement.id);
+                                      widget.onMove(
+                                        details.data.placementId!,
+                                        placement.id,
+                                      );
                                     }
                                   },
                                   builder: (context, candidates, rejected) =>

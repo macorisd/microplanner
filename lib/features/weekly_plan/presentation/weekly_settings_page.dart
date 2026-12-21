@@ -69,6 +69,44 @@ class _WeeklySettingsPageState extends State<WeeklySettingsPage>
         ),
         SwitchListTile.adaptive(
           contentPadding: EdgeInsets.zero,
+          title: const Text('Show completed deadlines'),
+          subtitle: const Text(
+            'Keep completed board tasks visible on their deadline day.',
+          ),
+          value: preferences.showCompletedDeadlines,
+          onChanged: enabled
+              ? (value) =>
+                    _change(preferences.copyWith(showCompletedDeadlines: value))
+              : null,
+        ),
+        SwitchListTile.adaptive(
+          contentPadding: EdgeInsets.zero,
+          title: const Text('Remember last selected view'),
+          subtitle: const Text(
+            'Return to your selected Plan or Deadline view on this device.',
+          ),
+          value: preferences.rememberLastView,
+          onChanged: enabled
+              ? (value) =>
+                    _change(preferences.copyWith(rememberLastView: value))
+              : null,
+        ),
+        if (Theme.of(context).platform == TargetPlatform.android)
+          SwitchListTile.adaptive(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Remember flipped days'),
+            subtitle: const Text(
+              'Keep individual dates in their chosen view when you leave Weekly Plan.',
+            ),
+            value:
+                preferences.rememberLastView && preferences.rememberFlippedDays,
+            onChanged: enabled && preferences.rememberLastView
+                ? (value) =>
+                      _change(preferences.copyWith(rememberFlippedDays: value))
+                : null,
+          ),
+        SwitchListTile.adaptive(
+          contentPadding: EdgeInsets.zero,
           title: const Text('Complete linked plan items'),
           subtitle: const Text(
             'When a board task is marked as completed, also complete its linked items in the weekly plan.',

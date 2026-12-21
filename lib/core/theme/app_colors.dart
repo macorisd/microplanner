@@ -18,6 +18,12 @@ class AppColors {
   static const Color primary = Color(0xFF6FA89F);
   static const Color primaryLight = Color(0xFFE4EFED);
   static const Color primaryDark = Color(0xFF5A8D84);
+  // Scoped calendar-deadline accents; semantic action/board colors stay intact.
+  static const Color deadline = Color(0xFF756095);
+  static const Color deadlineLight = Color(0xFFEFEAF5);
+  static const Color deadlineNavigable = Color(0xFFACA0BF);
+  static const Color deadlineOnNavigable = Color(0xFF362947);
+  static const Color deadlinePressed = Color(0xFF5F4B7A);
 
   // ─────────────────────────────────────────────────────────────────────────
   // Task Priority Colors (pastel versions)
