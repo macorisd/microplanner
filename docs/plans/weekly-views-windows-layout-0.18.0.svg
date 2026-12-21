@@ -1,0 +1,217 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="960" viewBox="0 0 1480 960">
+<title>Windows Plan and Deadline View perimeter proposal</title>
+<desc>A 1440 by 768 reference window has a sidebar, a shared week selector and two equal-height sections, Plan above Deadlines. The view selector has the approved Plan and Deadline View label.</desc>
+<style>text{font-family:Segoe UI,Arial,sans-serif;fill:#3D4156}</style>
+<rect width="1480" height="960" fill="#FFFFFF"/>
+<text x="20" y="30" font-size="22" font-weight="600">Windows — Plan and Deadline View perimeter proposal</text>
+<text x="20" y="53" font-size="13" fill="#697080">1440 × 768 logical-pixel reference window. Q01 label applied; final fit, density and minimum size need actual-app verification.</text>
+<g transform="translate(20,70)">
+<rect x="0" y="0" width="1440" height="768" rx="12" fill="#F5F5F7" stroke="#B8BCC8"/>
+<rect x="0" y="0" width="1440" height="28" rx="12" fill="#F0F0F3" stroke="none"/>
+<text x="16" y="19" font-size="12" style="fill:#3D4156" font-weight="400" text-anchor="start">microplanner</text>
+<rect x="0" y="28" width="232" height="740" rx="0" fill="#F0F0F3" stroke="none"/>
+<text x="24" y="78" font-size="21" style="fill:#3D4156" font-weight="600" text-anchor="start">microplanner</text>
+<rect x="12" y="112" width="208" height="42" rx="12" fill="#E1EBE9" stroke="#6FA89F"/>
+<text x="26" y="139" font-size="15" style="fill:#496F68" font-weight="600" text-anchor="start">Weekly Plan</text>
+<text x="26" y="188" font-size="16" style="fill:#3D4156" font-weight="600" text-anchor="start">Boards</text>
+<rect x="12" y="204" width="208" height="42" rx="12" fill="#EDF0F3" stroke="none"/>
+<text x="26" y="231" font-size="14" style="fill:#687F9C" font-weight="600" text-anchor="start">Reading</text>
+<rect x="12" y="254" width="208" height="42" rx="12" fill="#EBF0EF" stroke="none"/>
+<text x="26" y="281" font-size="14" style="fill:#568578" font-weight="600" text-anchor="start">Development</text>
+<rect x="12" y="304" width="208" height="42" rx="12" fill="#F5ECEF" stroke="none"/>
+<text x="26" y="331" font-size="14" style="fill:#A86178" font-weight="600" text-anchor="start">Personal</text>
+<text x="258" y="72" font-size="20" style="fill:#3D4156" font-weight="600" text-anchor="start">Weekly Plan</text>
+<text x="625" y="73" font-size="25" style="fill:#5A8D84" font-weight="400" text-anchor="start">‹</text>
+<text x="810" y="71" font-size="14" style="fill:#5A8D84" font-weight="600" text-anchor="middle">14 Dec – 20 Dec 2026</text>
+<text x="989" y="73" font-size="25" style="fill:#5A8D84" font-weight="400" text-anchor="start">›</text>
+<rect x="1110" y="44" width="258" height="40" rx="12" fill="#E4EFED" stroke="#6FA89F"/>
+<text x="1124" y="69" font-size="14" style="fill:#496F68" font-weight="600" text-anchor="start">Plan and Deadline View</text>
+<path d="M1341 61l6 6 6-6" fill="none" stroke="#496F68" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M1397 56a10 10 0 1 0 5 13 M1402 55v8h-8" fill="none" stroke="#3D4156" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="244" y="127" font-size="14" style="fill:#5A8D84" font-weight="600" text-anchor="start">Plan View</text>
+<text x="244" y="449" font-size="14" style="fill:#756095" font-weight="600" text-anchor="start">Deadline View</text>
+<rect x="244.0" y="140" width="162.28571428571428" height="282" rx="16" fill="#FFFFFF" stroke="#E8E8EB"/>
+<path d="M260.0 140H390.2857142857143Q406.2857142857143 140 406.2857142857143 156V172H244.0V156Q244.0 140 260.0 140Z" fill="#F0F0F2"/>
+<text x="252.0" y="161" font-size="12" style="fill:#3D4156" font-weight="600" text-anchor="start">Mon 14 Dec</text>
+<text x="392.2857142857143" y="162" font-size="21" style="fill:#3D4156" font-weight="400" text-anchor="middle">+</text>
+<text x="254.0" y="197" font-size="12" style="fill:#687F9C" font-weight="400" text-anchor="start">Reading</text>
+<text x="396.2857142857143" y="197" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!!</text>
+<text x="254.0" y="225" font-size="12" style="fill:#568578" font-weight="400" text-anchor="start">Coding</text>
+<text x="396.2857142857143" y="225" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!</text>
+<text x="254.0" y="253" font-size="12" style="fill:#A86178" font-weight="400" text-anchor="start">Review notes</text>
+<text x="396.2857142857143" y="253" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!!!</text>
+<rect x="414.2857142857143" y="140" width="162.28571428571428" height="282" rx="16" fill="#FFFFFF" stroke="#E8E8EB"/>
+<path d="M430.2857142857143 140H560.5714285714286Q576.5714285714286 140 576.5714285714286 156V172H414.2857142857143V156Q414.2857142857143 140 430.2857142857143 140Z" fill="#F0F0F2"/>
+<text x="422.2857142857143" y="161" font-size="12" style="fill:#3D4156" font-weight="600" text-anchor="start">Tue 15 Dec</text>
+<text x="562.5714285714286" y="162" font-size="21" style="fill:#3D4156" font-weight="400" text-anchor="middle">+</text>
+<text x="424.2857142857143" y="197" font-size="12" style="fill:#687F9C" font-weight="400" text-anchor="start">Reading</text>
+<text x="566.5714285714286" y="197" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!!</text>
+<text x="424.2857142857143" y="225" font-size="12" style="fill:#568578" font-weight="400" text-anchor="start">Coding</text>
+<text x="566.5714285714286" y="225" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!</text>
+<text x="424.2857142857143" y="253" font-size="12" style="fill:#A86178" font-weight="400" text-anchor="start">Review notes</text>
+<text x="566.5714285714286" y="253" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!!!</text>
+<rect x="584.5714285714286" y="140" width="162.28571428571428" height="282" rx="16" fill="#FFFFFF" stroke="#E8E8EB"/>
+<path d="M600.5714285714286 140H730.8571428571429Q746.8571428571429 140 746.8571428571429 156V172H584.5714285714286V156Q584.5714285714286 140 600.5714285714286 140Z" fill="#F0F0F2"/>
+<text x="592.5714285714286" y="161" font-size="12" style="fill:#3D4156" font-weight="600" text-anchor="start">Wed 16 Dec</text>
+<text x="732.8571428571429" y="162" font-size="21" style="fill:#3D4156" font-weight="400" text-anchor="middle">+</text>
+<text x="594.5714285714286" y="197" font-size="12" style="fill:#687F9C" font-weight="400" text-anchor="start">Reading</text>
+<text x="736.8571428571429" y="197" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!!</text>
+<text x="594.5714285714286" y="225" font-size="12" style="fill:#568578" font-weight="400" text-anchor="start">Coding</text>
+<text x="736.8571428571429" y="225" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!</text>
+<text x="594.5714285714286" y="253" font-size="12" style="fill:#A86178" font-weight="400" text-anchor="start">Review notes</text>
+<text x="736.8571428571429" y="253" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!!!</text>
+<rect x="754.8571428571429" y="140" width="162.28571428571428" height="282" rx="16" fill="#FFFFFF" stroke="#E8E8EB"/>
+<path d="M770.8571428571429 140H901.1428571428571Q917.1428571428571 140 917.1428571428571 156V172H754.8571428571429V156Q754.8571428571429 140 770.8571428571429 140Z" fill="#F0F0F2"/>
+<text x="762.8571428571429" y="161" font-size="12" style="fill:#3D4156" font-weight="600" text-anchor="start">Thu 17 Dec</text>
+<text x="903.1428571428571" y="162" font-size="21" style="fill:#3D4156" font-weight="400" text-anchor="middle">+</text>
+<text x="764.8571428571429" y="197" font-size="12" style="fill:#687F9C" font-weight="400" text-anchor="start">Reading</text>
+<text x="907.1428571428571" y="197" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!!</text>
+<text x="764.8571428571429" y="225" font-size="12" style="fill:#568578" font-weight="400" text-anchor="start">Coding</text>
+<text x="907.1428571428571" y="225" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!</text>
+<text x="764.8571428571429" y="253" font-size="12" style="fill:#A86178" font-weight="400" text-anchor="start">Review notes</text>
+<text x="907.1428571428571" y="253" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!!!</text>
+<rect x="925.1428571428571" y="140" width="162.28571428571428" height="282" rx="16" fill="#FFFFFF" stroke="#E8E8EB"/>
+<path d="M941.1428571428571 140H1071.4285714285713Q1087.4285714285713 140 1087.4285714285713 156V172H925.1428571428571V156Q925.1428571428571 140 941.1428571428571 140Z" fill="#F0F0F2"/>
+<text x="933.1428571428571" y="161" font-size="12" style="fill:#3D4156" font-weight="600" text-anchor="start">Fri 18 Dec</text>
+<text x="1073.4285714285713" y="162" font-size="21" style="fill:#3D4156" font-weight="400" text-anchor="middle">+</text>
+<text x="935.1428571428571" y="197" font-size="12" style="fill:#687F9C" font-weight="400" text-anchor="start">Reading</text>
+<text x="1077.4285714285713" y="197" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!!</text>
+<text x="935.1428571428571" y="225" font-size="12" style="fill:#568578" font-weight="400" text-anchor="start">Coding</text>
+<text x="1077.4285714285713" y="225" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!</text>
+<text x="935.1428571428571" y="253" font-size="12" style="fill:#A86178" font-weight="400" text-anchor="start">Review notes</text>
+<text x="1077.4285714285713" y="253" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!!!</text>
+<rect x="1095.4285714285713" y="140" width="162.28571428571428" height="282" rx="16" fill="#FFFFFF" stroke="#E8E8EB"/>
+<path d="M1111.4285714285713 140H1241.7142857142856Q1257.7142857142856 140 1257.7142857142856 156V172H1095.4285714285713V156Q1095.4285714285713 140 1111.4285714285713 140Z" fill="#F0F0F2"/>
+<text x="1103.4285714285713" y="161" font-size="12" style="fill:#3D4156" font-weight="600" text-anchor="start">Sat 19 Dec</text>
+<text x="1243.7142857142856" y="162" font-size="21" style="fill:#3D4156" font-weight="400" text-anchor="middle">+</text>
+<text x="1105.4285714285713" y="197" font-size="12" style="fill:#687F9C" font-weight="400" text-anchor="start">Reading</text>
+<text x="1247.7142857142856" y="197" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!!</text>
+<text x="1105.4285714285713" y="225" font-size="12" style="fill:#568578" font-weight="400" text-anchor="start">Coding</text>
+<text x="1247.7142857142856" y="225" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!</text>
+<text x="1105.4285714285713" y="253" font-size="12" style="fill:#A86178" font-weight="400" text-anchor="start">Review notes</text>
+<text x="1247.7142857142856" y="253" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!!!</text>
+<rect x="1265.7142857142858" y="140" width="162.28571428571428" height="282" rx="16" fill="#FFFFFF" stroke="#E8E8EB"/>
+<path d="M1281.7142857142858 140H1412.0Q1428.0 140 1428.0 156V172H1265.7142857142858V156Q1265.7142857142858 140 1281.7142857142858 140Z" fill="#F0F0F2"/>
+<text x="1273.7142857142858" y="161" font-size="12" style="fill:#5A8D84" font-weight="600" text-anchor="start">Sun 20 Dec</text>
+<text x="1414.0" y="162" font-size="21" style="fill:#3D4156" font-weight="400" text-anchor="middle">+</text>
+<rect x="1265.7142857142858" y="140" width="162.28571428571428" height="282" rx="16" fill="none" stroke="#5A8D84"/>
+<text x="1275.7142857142858" y="197" font-size="12" style="fill:#687F9C" font-weight="400" text-anchor="start">Reading</text>
+<text x="1418.0" y="197" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!!</text>
+<text x="1275.7142857142858" y="225" font-size="12" style="fill:#568578" font-weight="400" text-anchor="start">Coding</text>
+<text x="1418.0" y="225" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!</text>
+<text x="1275.7142857142858" y="253" font-size="12" style="fill:#A86178" font-weight="400" text-anchor="start">Review notes</text>
+<text x="1418.0" y="253" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!!!</text>
+<rect x="244.0" y="462" width="162.28571428571428" height="282" rx="16" fill="#FFFFFF" stroke="#E8E8EB"/>
+<path d="M260.0 462H390.2857142857143Q406.2857142857143 462 406.2857142857143 478V494H244.0V478Q244.0 462 260.0 462Z" fill="#F0F0F2"/>
+<text x="252.0" y="483" font-size="12" style="fill:#3D4156" font-weight="600" text-anchor="start">Mon 14 Dec</text>
+<rect x="252.0" y="502" width="126.28571428571428" height="24" rx="8" fill="#EDF0F3" stroke="none"/>
+<path d="M258.0 509h8v10h-8z M262.0 509v10" fill="none" stroke="#687F9C" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="271.0" y="519" font-size="12" style="fill:#687F9C" font-weight="400" text-anchor="start">Reading</text>
+<text x="396.2857142857143" y="519" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!!</text>
+<rect x="252.0" y="530" width="126.28571428571428" height="24" rx="8" fill="#EBF0EF" stroke="none"/>
+<path d="M258.0 537h8v10h-8z M262.0 537v10" fill="none" stroke="#568578" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="271.0" y="547" font-size="12" style="fill:#568578" font-weight="400" text-anchor="start">Coding</text>
+<text x="396.2857142857143" y="547" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!</text>
+<rect x="252.0" y="558" width="126.28571428571428" height="24" rx="8" fill="#F5ECEF" stroke="none"/>
+<path d="M258.0 565h8v10h-8z M262.0 565v10" fill="none" stroke="#A86178" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="271.0" y="575" font-size="12" style="fill:#A86178" font-weight="400" text-anchor="start">Review notes</text>
+<text x="396.2857142857143" y="575" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!!!</text>
+<rect x="414.2857142857143" y="462" width="162.28571428571428" height="282" rx="16" fill="#FFFFFF" stroke="#E8E8EB"/>
+<path d="M430.2857142857143 462H560.5714285714286Q576.5714285714286 462 576.5714285714286 478V494H414.2857142857143V478Q414.2857142857143 462 430.2857142857143 462Z" fill="#F0F0F2"/>
+<text x="422.2857142857143" y="483" font-size="12" style="fill:#3D4156" font-weight="600" text-anchor="start">Tue 15 Dec</text>
+<rect x="422.2857142857143" y="502" width="126.28571428571428" height="24" rx="8" fill="#EDF0F3" stroke="none"/>
+<path d="M428.2857142857143 509h8v10h-8z M432.2857142857143 509v10" fill="none" stroke="#687F9C" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="441.2857142857143" y="519" font-size="12" style="fill:#687F9C" font-weight="400" text-anchor="start">Reading</text>
+<text x="566.5714285714286" y="519" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!!</text>
+<rect x="422.2857142857143" y="530" width="126.28571428571428" height="24" rx="8" fill="#EBF0EF" stroke="none"/>
+<path d="M428.2857142857143 537h8v10h-8z M432.2857142857143 537v10" fill="none" stroke="#568578" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="441.2857142857143" y="547" font-size="12" style="fill:#568578" font-weight="400" text-anchor="start">Coding</text>
+<text x="566.5714285714286" y="547" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!</text>
+<rect x="422.2857142857143" y="558" width="126.28571428571428" height="24" rx="8" fill="#F5ECEF" stroke="none"/>
+<path d="M428.2857142857143 565h8v10h-8z M432.2857142857143 565v10" fill="none" stroke="#A86178" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="441.2857142857143" y="575" font-size="12" style="fill:#A86178" font-weight="400" text-anchor="start">Review notes</text>
+<text x="566.5714285714286" y="575" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!!!</text>
+<rect x="584.5714285714286" y="462" width="162.28571428571428" height="282" rx="16" fill="#FFFFFF" stroke="#E8E8EB"/>
+<path d="M600.5714285714286 462H730.8571428571429Q746.8571428571429 462 746.8571428571429 478V494H584.5714285714286V478Q584.5714285714286 462 600.5714285714286 462Z" fill="#F0F0F2"/>
+<text x="592.5714285714286" y="483" font-size="12" style="fill:#3D4156" font-weight="600" text-anchor="start">Wed 16 Dec</text>
+<rect x="592.5714285714286" y="502" width="126.28571428571428" height="24" rx="8" fill="#EDF0F3" stroke="none"/>
+<path d="M598.5714285714286 509h8v10h-8z M602.5714285714286 509v10" fill="none" stroke="#687F9C" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="611.5714285714286" y="519" font-size="12" style="fill:#687F9C" font-weight="400" text-anchor="start">Reading</text>
+<text x="736.8571428571429" y="519" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!!</text>
+<rect x="592.5714285714286" y="530" width="126.28571428571428" height="24" rx="8" fill="#EBF0EF" stroke="none"/>
+<path d="M598.5714285714286 537h8v10h-8z M602.5714285714286 537v10" fill="none" stroke="#568578" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="611.5714285714286" y="547" font-size="12" style="fill:#568578" font-weight="400" text-anchor="start">Coding</text>
+<text x="736.8571428571429" y="547" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!</text>
+<rect x="592.5714285714286" y="558" width="126.28571428571428" height="24" rx="8" fill="#F5ECEF" stroke="none"/>
+<path d="M598.5714285714286 565h8v10h-8z M602.5714285714286 565v10" fill="none" stroke="#A86178" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="611.5714285714286" y="575" font-size="12" style="fill:#A86178" font-weight="400" text-anchor="start">Review notes</text>
+<text x="736.8571428571429" y="575" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!!!</text>
+<rect x="754.8571428571429" y="462" width="162.28571428571428" height="282" rx="16" fill="#FFFFFF" stroke="#E8E8EB"/>
+<path d="M770.8571428571429 462H901.1428571428571Q917.1428571428571 462 917.1428571428571 478V494H754.8571428571429V478Q754.8571428571429 462 770.8571428571429 462Z" fill="#F0F0F2"/>
+<text x="762.8571428571429" y="483" font-size="12" style="fill:#3D4156" font-weight="600" text-anchor="start">Thu 17 Dec</text>
+<rect x="762.8571428571429" y="502" width="126.28571428571428" height="24" rx="8" fill="#EDF0F3" stroke="none"/>
+<path d="M768.8571428571429 509h8v10h-8z M772.8571428571429 509v10" fill="none" stroke="#687F9C" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="781.8571428571429" y="519" font-size="12" style="fill:#687F9C" font-weight="400" text-anchor="start">Reading</text>
+<text x="907.1428571428571" y="519" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!!</text>
+<rect x="762.8571428571429" y="530" width="126.28571428571428" height="24" rx="8" fill="#EBF0EF" stroke="none"/>
+<path d="M768.8571428571429 537h8v10h-8z M772.8571428571429 537v10" fill="none" stroke="#568578" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="781.8571428571429" y="547" font-size="12" style="fill:#568578" font-weight="400" text-anchor="start">Coding</text>
+<text x="907.1428571428571" y="547" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!</text>
+<rect x="762.8571428571429" y="558" width="126.28571428571428" height="24" rx="8" fill="#F5ECEF" stroke="none"/>
+<path d="M768.8571428571429 565h8v10h-8z M772.8571428571429 565v10" fill="none" stroke="#A86178" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="781.8571428571429" y="575" font-size="12" style="fill:#A86178" font-weight="400" text-anchor="start">Review notes</text>
+<text x="907.1428571428571" y="575" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!!!</text>
+<rect x="925.1428571428571" y="462" width="162.28571428571428" height="282" rx="16" fill="#FFFFFF" stroke="#E8E8EB"/>
+<path d="M941.1428571428571 462H1071.4285714285713Q1087.4285714285713 462 1087.4285714285713 478V494H925.1428571428571V478Q925.1428571428571 462 941.1428571428571 462Z" fill="#F0F0F2"/>
+<text x="933.1428571428571" y="483" font-size="12" style="fill:#3D4156" font-weight="600" text-anchor="start">Fri 18 Dec</text>
+<rect x="933.1428571428571" y="502" width="126.28571428571428" height="24" rx="8" fill="#EDF0F3" stroke="none"/>
+<path d="M939.1428571428571 509h8v10h-8z M943.1428571428571 509v10" fill="none" stroke="#687F9C" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="952.1428571428571" y="519" font-size="12" style="fill:#687F9C" font-weight="400" text-anchor="start">Reading</text>
+<text x="1077.4285714285713" y="519" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!!</text>
+<rect x="933.1428571428571" y="530" width="126.28571428571428" height="24" rx="8" fill="#EBF0EF" stroke="none"/>
+<path d="M939.1428571428571 537h8v10h-8z M943.1428571428571 537v10" fill="none" stroke="#568578" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="952.1428571428571" y="547" font-size="12" style="fill:#568578" font-weight="400" text-anchor="start">Coding</text>
+<text x="1077.4285714285713" y="547" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!</text>
+<rect x="933.1428571428571" y="558" width="126.28571428571428" height="24" rx="8" fill="#F5ECEF" stroke="none"/>
+<path d="M939.1428571428571 565h8v10h-8z M943.1428571428571 565v10" fill="none" stroke="#A86178" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="952.1428571428571" y="575" font-size="12" style="fill:#A86178" font-weight="400" text-anchor="start">Review notes</text>
+<text x="1077.4285714285713" y="575" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!!!</text>
+<rect x="1095.4285714285713" y="462" width="162.28571428571428" height="282" rx="16" fill="#FFFFFF" stroke="#E8E8EB"/>
+<path d="M1111.4285714285713 462H1241.7142857142856Q1257.7142857142856 462 1257.7142857142856 478V494H1095.4285714285713V478Q1095.4285714285713 462 1111.4285714285713 462Z" fill="#F0F0F2"/>
+<text x="1103.4285714285713" y="483" font-size="12" style="fill:#3D4156" font-weight="600" text-anchor="start">Sat 19 Dec</text>
+<rect x="1103.4285714285713" y="502" width="126.28571428571428" height="24" rx="8" fill="#EDF0F3" stroke="none"/>
+<path d="M1109.4285714285713 509h8v10h-8z M1113.4285714285713 509v10" fill="none" stroke="#687F9C" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1122.4285714285713" y="519" font-size="12" style="fill:#687F9C" font-weight="400" text-anchor="start">Reading</text>
+<text x="1247.7142857142856" y="519" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!!</text>
+<rect x="1103.4285714285713" y="530" width="126.28571428571428" height="24" rx="8" fill="#EBF0EF" stroke="none"/>
+<path d="M1109.4285714285713 537h8v10h-8z M1113.4285714285713 537v10" fill="none" stroke="#568578" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1122.4285714285713" y="547" font-size="12" style="fill:#568578" font-weight="400" text-anchor="start">Coding</text>
+<text x="1247.7142857142856" y="547" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!</text>
+<rect x="1103.4285714285713" y="558" width="126.28571428571428" height="24" rx="8" fill="#F5ECEF" stroke="none"/>
+<path d="M1109.4285714285713 565h8v10h-8z M1113.4285714285713 565v10" fill="none" stroke="#A86178" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1122.4285714285713" y="575" font-size="12" style="fill:#A86178" font-weight="400" text-anchor="start">Review notes</text>
+<text x="1247.7142857142856" y="575" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!!!</text>
+<rect x="1265.7142857142858" y="462" width="162.28571428571428" height="282" rx="16" fill="#FFFFFF" stroke="#E8E8EB"/>
+<path d="M1281.7142857142858 462H1412.0Q1428.0 462 1428.0 478V494H1265.7142857142858V478Q1265.7142857142858 462 1281.7142857142858 462Z" fill="#F0F0F2"/>
+<text x="1273.7142857142858" y="483" font-size="12" style="fill:#756095" font-weight="600" text-anchor="start">Sun 20 Dec</text>
+<rect x="1265.7142857142858" y="462" width="162.28571428571428" height="282" rx="16" fill="none" stroke="#756095"/>
+<rect x="1273.7142857142858" y="502" width="126.28571428571428" height="24" rx="8" fill="#EDF0F3" stroke="none"/>
+<path d="M1279.7142857142858 509h8v10h-8z M1283.7142857142858 509v10" fill="none" stroke="#687F9C" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1292.7142857142858" y="519" font-size="12" style="fill:#687F9C" font-weight="400" text-anchor="start">Reading</text>
+<text x="1418.0" y="519" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!!</text>
+<rect x="1273.7142857142858" y="530" width="126.28571428571428" height="24" rx="8" fill="#EBF0EF" stroke="none"/>
+<path d="M1279.7142857142858 537h8v10h-8z M1283.7142857142858 537v10" fill="none" stroke="#568578" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1292.7142857142858" y="547" font-size="12" style="fill:#568578" font-weight="400" text-anchor="start">Coding</text>
+<text x="1418.0" y="547" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!</text>
+<rect x="1273.7142857142858" y="558" width="126.28571428571428" height="24" rx="8" fill="#F5ECEF" stroke="none"/>
+<path d="M1279.7142857142858 565h8v10h-8z M1283.7142857142858 565v10" fill="none" stroke="#A86178" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1292.7142857142858" y="575" font-size="12" style="fill:#A86178" font-weight="400" text-anchor="start">Review notes</text>
+<text x="1418.0" y="575" font-size="12" style="fill:#9094A6" font-weight="600" text-anchor="end">!!!</text>
+<text x="1420" y="402" font-size="11" style="fill:#9094A6" font-weight="400" text-anchor="end">282 px day bodies + 32 px section header = 314 px</text>
+<text x="1420" y="724" font-size="11" style="fill:#9094A6" font-weight="400" text-anchor="end">282 px day bodies + 32 px section header = 314 px</text>
+</g>
+<text x="20" y="870" font-size="14" style="fill:#3D4156" font-weight="400" text-anchor="start">Plan and Deadline View: one week, two equal sections with independent scroll. Tapping either day opens the same two-part expanded day.</text>
+<text x="20" y="895" font-size="14" style="fill:#3D4156" font-weight="400" text-anchor="start">Drag tray proposal: reserve 84 px below both sections; each section changes from 314 to 272 px. No actions cover Deadline content.</text>
+<text x="20" y="920" font-size="14" style="fill:#3D4156" font-weight="400" text-anchor="start">Shared navigation stays green in this Both proposal; Deadline section accents are purple. Board capsules always retain their own colors.</text>
+<text x="20" y="945" font-size="13" style="fill:#697080" font-weight="400" text-anchor="start">Windows never flips cards or drags day headers. Android alone supports global flips, individual date exceptions and temporary Plan reveals.</text>
+</svg>

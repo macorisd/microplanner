@@ -387,7 +387,9 @@ user's eight survey answers and full-plan implementation approval that day.
   layout in the eighth slot of the two-column week grid; use a bottom strip when
   no usable eighth slot exists, including seven-column Windows and expanded days.
   Reveal the relevant action name while hovering and act only on a valid release.
-  Showing targets must not resize days or shift the retained source gap.
+  Showing targets must not resize overview-grid days or shift the retained source
+  gap. The accepted 0.18.0 dual/expanded layout instead reserves a bottom tray,
+  reducing both sections equally rather than covering lower content.
   Hide the zones while the held item is over either week-navigation edge arrow,
   including repeated navigation, and show them again as soon as it leaves the
   arrow. This supersedes displaying a stationary grid during edge navigation.
@@ -446,6 +448,59 @@ user's eight survey answers and full-plan implementation approval that day.
   while retaining microplanner's shared colors, components and form conventions.
   Do not treat Weeklo's other settings, rich text or visual effects as approved
   additions. The plan retains question history and remaining proposals.
+
+## Plan and Deadline views
+
+Accepted requirements from the user's 2026-12-20 request and Q01-Q12 in the
+[0.18.0 plan](../plans/plan-20261220T172035333Z-version0.18.0.md).
+The user approved that complete plan on 2026-12-21, after the purple refinement.
+The user's review refinement replaces the earlier reddish Deadline
+accent with purple to avoid suggesting an error; this also applies to lighter
+navigable targets, hover/dwell and pressed states, not only the main control.
+
+- Android's overview has a green Plan View / purple Deadline View button
+  immediately left of Refresh. Switching the global view flips the displayed
+  day's cards; individual dates already showing the destination stay there.
+  Global selection clears individual exceptions. Gray header surfaces remain.
+- Purple replaces the usual green accents within Deadline presentation,
+  including range, Today and relevant current-day markers. Keep board colors,
+  completion green, deletion red and priority colors. Mixed Android weeks use
+  the global view's shared toolbar accent. Dual presentations use green shared
+  controls and green/purple accents within the corresponding sections.
+  The approved purple family is #756095 base, #EFEAF5 pale surface, #ACA0BF
+  available target, #362947 text on that light target, and #5F4B7A pressed.
+  Active solid targets use white content on the base purple. Keep the existing
+  target rounding, borders, immediate hover and navigation timing; dark text on
+  a light target preserves contrast. These scoped Deadline colors do not change
+  the preset palette, green Plan targets, semantic errors or board identity colors.
+- Deadline rows put title and board icon inside a compact rounded capsule using
+  the board sidebar's exact foreground and pale background colors. Preserve
+  two-line ellipsis, compact spacing, gray animated strike and priority marks.
+  Expanded Deadline rows show time to the right, followed by priority.
+- Android permits day-header hold/drag, excluding +, to the view button alone.
+  Its destination label is Day's Deadlines or Day's Plan according to the held
+  date's current face, using the corresponding lighter navigable accent.
+  Normal header taps still expand; dragging never expands or activates +.
+- During an Android planned-item drag, temporarily flip single-face days to
+  Plan, including weeks visited while held. Accept drops only once Plan is
+  visibly ready. On release restore every temporary face except the successfully
+  accepted destination date, which keeps Plan. Preserve source gap and hitboxes;
+  temporary faces must not be persisted as global or date preferences.
+- Windows has one selector: Plan View / Plan and Deadline View / Deadline View,
+  immediately left of Refresh. Initially select Plan and Deadline View, with
+  Plan above Deadlines. **No flipping, header dragging or individual-date
+  exceptions exist on Windows**, including single-view layouts (Q09).
+- An expanded day always shows equal-height Plan/Deadline sections, in that
+  order, regardless of entry face or platform. Dual layouts retain both halves
+  during dragging. Reserve action space beneath them and reduce both equally;
+  never cover the lower list with an action overlay. Deadline dragging uses
+  one centered completion cell, the same size as a cell in that layout's normal
+  action area; do not stretch it to fill the area. Plan retains its four actions.
+- Deadline sections have no + or blank-body creation. Plan keeps both routes,
+  including inside an expanded day opened from Deadline View.
+- Honor reduced motion, precise input bounds and stable source geometry through
+  flips, repeated navigation, cancellation and pending saves. Visual phases must
+  not supply stale data to editing or completion actions.
 
 ## Platform appearance and motion
 

@@ -12,7 +12,9 @@ plan choices (for example, restoring each board's column instead of Upcoming).
 ## Navigation and focus
 
 - Remember the last board **per account and device**, and each board's last column.
-  Restore on startup and board changes; retain the column on refresh. Upcoming is
+  Retain this history when Weekly Plan is selected. The accepted 0.18.0 last-content
+  contract below extends startup to restore Board or Weekly Plan; board changes
+  still restore their columns. Retain the column on refresh. Upcoming is
   the fallback without history. Persist drag selections too, including immediately
   leaving Android, removing the app from recents and reopening it.
 - Android supports precise snapping by swipe and a three-icon selector left of
@@ -437,6 +439,62 @@ plan retains the eight answered decisions and full-plan approval evidence.
   including when keyboard focus remains in the sidebar.
 - This first version establishes the weekly-planning foundation. PDF export is
   future work, not an implicit part of the current request.
+
+## Plan and Deadline view interaction
+
+Accepted on 2026-12-20 through the request and Q01-Q12 of the
+[0.18.0 plan](../plans/plan-20261220T172035333Z-version0.18.0.md), with full
+implementation approved on 2026-12-21. Keep the existing planning/daily-work contract.
+
+- Deadline rows are a derived projection of canonical board tasks grouped by
+  local deadline date, not stored planned appearances. One task appears once
+  even if several planned days link to it. Read latest accepted working state,
+  including offline/pending changes; task editing changes the canonical task.
+- Order Deadline rows by time ascending, priority descending, then oldest
+  creation first, with stable ID for final ties. **Ignore completion in order**;
+  do not group incomplete before completed or change board/source-picker sorting.
+- Clicking a deadline opens Edit Task. Its drag permits only canonical completion
+  or reopening through one target. No day reordering, date movement, Today/date
+  drop targets, day-tab drops or edge navigation while holding it. Ordinary
+  navigation works without a held item. Canonical completion follows Complete
+  linked plan items; reopening never clears recorded planned-day work.
+- Android's date-face exceptions are per concrete calendar date, not weekday.
+  Retain them across week navigation and nested editors during the current visit.
+  Another Monday is unaffected. Global view selection clears all exceptions.
+  Windows has no exceptions or day-flip gestures in any layout.
+- Android planned-item pickup temporarily reveals Plan on all single-face dates,
+  including weeks visited while held. Only a valid locally accepted landing
+  keeps its destination in Plan; every other temporary face restores at release.
+  An accepted Move to date destination also keeps Plan. Cancel/action drops
+  restore temporary faces before opening a modal; no date exception is created
+  by Copy, completion, Add/Unlink or Delete. Invalid/local-rejected drops do not
+  create an exception; normal recovery handles later cloud rejection.
+- Preserve existing planned drag semantics and four-action order. Use distinct
+  drag kinds for appearance, canonical task and whole day; never activate one
+  kind's targets for another. Header dragging flips a date only on valid release
+  over the opposite-face view-button target, not on hover or cancellation.
+- Expanded days always show Plan above Deadlines. Windows also has the three
+  global layout choices, initially Plan and Deadline View. Both halves remain
+  available during dragging; they are not temporarily replaced with Plan-only.
+- Add account-synced Show completed deadlines, initially on, independent of Show
+  completed items for Plan. Visibility filtering never deletes data; finish the
+  gray strike before hiding a newly completed row.
+- Remember last selected view is account-synced and initially on. Actual selected
+  view/layout and last content destination are per account/device. Reentering
+  Weekly Plan or restarting returns to its saved view when enabled. When disabled,
+  still restore the Weekly Plan destination but select Plan, including Windows.
+  Windows's initial dual default applies before that explicit disabled choice.
+- Android adds Remember flipped days, initially off and unavailable while
+  Remember last selected view is off. Turning the parent off turns off the child
+  and clears stored date exceptions; turning it on does not reenable the child.
+  Nonpersistent exceptions clear on leaving Weekly Plan for a board/Profile/
+  Settings. Modal/nested editors do not count as leaving. Hide this Android-only
+  preference on Windows while preserving its account value for Android.
+- Startup remembers Board or Weekly Plan independently of the opening-week
+  preference. Profile/Settings retain the prior content destination; legitimate
+  reminder navigation takes precedence over history with existing draft/account
+  safeguards. Never restore a drag, modal or stale other-account state. Local
+  presentation reads/writes must not overwrite newer input or task commands.
 
 ## Account deletion
 
