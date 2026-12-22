@@ -156,7 +156,7 @@ class WeeklyViewControl extends StatelessWidget {
           builder: (_, candidates, _) => WeeklyDropCue(
             enabled: day != null,
             color: purple ? AppColors.deadline : AppColors.primaryDark,
-            child: TextButton(
+            builder: (context, border) => TextButton(
               key: const ValueKey('weekly-view-control'),
               onPressed: held != null
                   ? null
@@ -165,7 +165,9 @@ class WeeklyViewControl extends StatelessWidget {
                           ? WeeklyDisplay.deadlines
                           : WeeklyDisplay.plan,
                     ),
-              style: style(hovered: candidates.isNotEmpty),
+              style: style(
+                hovered: candidates.isNotEmpty,
+              ).copyWith(side: WidgetStatePropertyAll(border)),
               child: Text(label, maxLines: 2, textAlign: TextAlign.center),
             ),
           ),

@@ -533,6 +533,11 @@ navigable targets, hover/dwell and pressed states, not only the main control.
   Apply only to targets allowed for the held drag kind, including the opposite
   day-face control. This augments, rather than replaces, the existing target
   colors. Source: explicit drag-target animation request, 2026-12-22.
+  Each valid surface paints a single animated perimeter using its actual shape,
+  including the view button and expanded-day chips. Do not outline their larger
+  touch/spacing bounds, layer a second gray/default border underneath, or add an
+  inset white ring. Keep the underlying fill, hitbox and layout fixed throughout
+  the pulse. Source: explicit pulse-alignment correction, 2026-12-22.
 - Deadline sections have no + or blank-body creation. Plan keeps both routes,
   including inside an expanded day opened from Deadline View.
 - Honor reduced motion, precise input bounds and stable source geometry through

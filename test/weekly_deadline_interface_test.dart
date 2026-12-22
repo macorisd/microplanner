@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -105,12 +107,15 @@ Future<(Harness, BoardsProvider, String)> showWeek(
         Provider<WeeklyViewStorage>.value(value: storage),
       ],
       child: MaterialApp(
-        builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            textScaler: TextScaler.linear(textScale),
-            disableAnimations: reducedMotion,
+        builder: (context, child) => RepaintBoundary(
+          key: const ValueKey('weekly-test-frame'),
+          child: MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(textScale),
+              disableAnimations: reducedMotion,
+            ),
+            child: child!,
           ),
-          child: child!,
         ),
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         supportedLocales: const [Locale('en', 'GB')],
@@ -165,7 +170,129 @@ Future<void> releaseOn(
   await settleWeeklyUI(tester);
 }
 
+Future<(int, ByteData, Offset)> captureWeeklyFrame(WidgetTester tester) async {
+  final finder = find.byKey(const ValueKey('weekly-test-frame'));
+  final boundary = tester.renderObject<RenderRepaintBoundary>(finder);
+  final image = (await tester.runAsync(() => boundary.toImage(pixelRatio: 1)))!;
+  final bytes = (await tester.runAsync(
+    () => image.toByteData(format: ui.ImageByteFormat.rawRgba),
+  ))!;
+  final width = image.width;
+  image.dispose();
+  return (width, bytes, tester.getTopLeft(finder));
+}
+
+Color framePixel((int, ByteData, Offset) frame, Offset point) {
+  final local = point - frame.$3;
+  final index = (local.dy.floor() * frame.$1 + local.dx.floor()) * 4;
+  return Color.fromARGB(
+    frame.$2.getUint8(index + 3),
+    frame.$2.getUint8(index),
+    frame.$2.getUint8(index + 1),
+    frame.$2.getUint8(index + 2),
+  );
+}
+
 void main() {
+  for (final expanded in [false, true]) {
+    testWidgets(
+      '${expanded ? "day tabs" : "day view target"} pulse follows the visible surface, leaving touch padding clear',
+      (tester) async {
+        final (_, boards, date) = await showWeek(tester);
+        if (expanded) {
+          await tester.tap(find.byKey(ValueKey('weekly-day-header:$date')));
+          await settleWeeklyUI(tester);
+        }
+        final targets = expanded
+            ? [
+                for (var index = 0; index < 2; index++)
+                  find.byKey(
+                    ValueKey(
+                      'weekly-day-tab:${PlanDate.key(PlanDate.add(PlanDate.parse(date), index))}',
+                    ),
+                  ),
+              ]
+            : [find.byKey(const ValueKey('weekly-view-control'))];
+        final bounds = [for (final target in targets) tester.getRect(target)];
+        final before = await captureWeeklyFrame(tester);
+        boards.weeklyDisplay.beginDrag(
+          expanded
+              ? const PlannedDrag('appearance')
+              : DayDrag(date, WeeklyDisplay.plan),
+        );
+        await tester.pump();
+        for (final elapsed in [200, 400, 400]) {
+          await tester.pump(Duration(milliseconds: elapsed));
+          final after = await captureWeeklyFrame(tester);
+          for (var index = 0; index < targets.length; index++) {
+            final target = targets[index];
+            final material = find
+                .descendant(of: target, matching: find.byType(Material))
+                .last;
+            final surface = tester.getRect(material);
+            expect(tester.getRect(target), bounds[index]);
+            expect(surface.height, lessThan(bounds[index].height));
+            // A border around the larger touch box used to paint these rows.
+            for (
+              var y = bounds[index].top.ceil();
+              y < bounds[index].bottom.floor();
+              y++
+            ) {
+              // Fractional physical edges may antialias into the adjacent pixel.
+              if (y + .5 >= surface.top - 1 && y + .5 < surface.bottom + 1) {
+                continue;
+              }
+              final point = Offset(surface.center.dx, y + .5);
+              expect(
+                framePixel(after, point),
+                framePixel(before, point),
+                reason: 'Touch padding must remain unpainted at $point',
+              );
+            }
+          }
+        }
+        boards.weeklyDisplay.endDrag();
+        await settleWeeklyUI(tester);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+  }
+
+  testWidgets('action pulse has one perimeter with no underlying gray border', (
+    tester,
+  ) async {
+    final (_, boards, _) = await showWeek(tester);
+    boards.weeklyDisplay.beginDrag(const PlannedDrag('appearance'));
+    await tester.pump();
+    final action = find.byKey(const ValueKey('weekly-drop:remove'));
+    final bounds = tester.getRect(action);
+    for (final elapsed in [100, 400, 600]) {
+      await tester.pump(Duration(milliseconds: elapsed));
+      final surface = tester.widget<Container>(
+        find.descendant(of: action, matching: find.byType(Container)).first,
+      );
+      final fill = surface.decoration! as BoxDecoration;
+      expect(fill.border, isNull);
+      final outline =
+          (surface.foregroundDecoration! as BoxDecoration).border!.top;
+      final expected = Color.alphaBlend(outline.color, fill.color!);
+      final frame = await captureWeeklyFrame(tester);
+      final actual = framePixel(
+        frame,
+        Offset(bounds.left.ceil() + .5, bounds.center.dy),
+      );
+      expect((actual.r - expected.r).abs(), lessThan(.015));
+      expect((actual.g - expected.g).abs(), lessThan(.015));
+      expect((actual.b - expected.b).abs(), lessThan(.015));
+      expect(tester.getRect(action), bounds);
+    }
+    boards.weeklyDisplay.endDrag();
+    await settleWeeklyUI(tester);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   for (final platform in [TargetPlatform.android, TargetPlatform.windows]) {
     testWidgets(
       '$platform keeps borderless view controls with platform-specific widths',
@@ -389,26 +516,33 @@ void main() {
       WeeklyDropCue cue(Finder target) => tester.widget<WeeklyDropCue>(
         find.ancestor(of: target, matching: find.byType(WeeklyDropCue)).first,
       );
-      WeeklyDropOutline outline(Finder target) => tester
-          .widgetList<CustomPaint>(
-            find.ancestor(of: target, matching: find.byType(CustomPaint)),
-          )
-          .map((w) => w.foregroundPainter)
-          .whereType<WeeklyDropOutline>()
-          .first;
+      BorderSide outline(Finder target) =>
+          (tester
+                      .widget<DecoratedBox>(
+                        find
+                            .ancestor(
+                              of: target,
+                              matching: find.byType(DecoratedBox),
+                            )
+                            .first,
+                      )
+                      .decoration
+                  as BoxDecoration)
+              .border!
+              .top;
       boards.weeklyDisplay.beginDrag(const PlannedDrag('appearance'));
       await tester.pump();
       final bounds = tester.getRect(range);
-      final before = outline(range).intensity;
+      final before = outline(range).width;
       await tester.pump(const Duration(milliseconds: 150));
-      expect(outline(range).intensity, greaterThan(before));
+      expect(outline(range).width, greaterThan(before));
       expect(tester.getRect(range), bounds);
       expect(cue(range).enabled, isTrue);
       expect(cue(view).enabled, isFalse);
       await tester.pump(const Duration(seconds: 4));
-      final late = outline(range).intensity;
+      final late = outline(range).width;
       await tester.pump(const Duration(milliseconds: 150));
-      expect(outline(range).intensity, isNot(closeTo(late, .01)));
+      expect(outline(range).width, isNot(closeTo(late, .01)));
       expect(tester.binding.hasScheduledFrame, isTrue);
       expect(tester.getRect(range), bounds);
       boards.weeklyDisplay.endDrag();
@@ -447,12 +581,27 @@ void main() {
     final (_, boards, _) = await showWeek(tester, reducedMotion: true);
     boards.weeklyDisplay.beginDrag(const PlannedDrag('appearance'));
     await settleWeeklyUI(tester);
-    final painters = tester
-        .widgetList<CustomPaint>(find.byType(CustomPaint))
-        .map((w) => w.foregroundPainter)
-        .whereType<WeeklyDropOutline>();
-    expect(painters, isNotEmpty);
-    expect(painters.every((p) => p.intensity == 0), isTrue);
+    final range = find.byKey(const ValueKey('weekly-week-selector'));
+    BorderSide border() =>
+        (tester
+                    .widget<DecoratedBox>(
+                      find
+                          .ancestor(
+                            of: range,
+                            matching: find.byType(DecoratedBox),
+                          )
+                          .first,
+                    )
+                    .decoration
+                as BoxDecoration)
+            .border!
+            .top;
+    final before = border();
+    final bounds = tester.getRect(range);
+    await tester.pump(const Duration(seconds: 4));
+    expect(border(), before);
+    expect(tester.getRect(range), bounds);
+    expect(tester.binding.hasScheduledFrame, isFalse);
     boards.weeklyDisplay.endDrag();
     await settleWeeklyUI(tester);
     expect(tester.takeException(), isNull);

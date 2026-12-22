@@ -822,37 +822,43 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen>
                                               valid(date) &&
                                               !actions.dayLocked(date),
                                           color: AppColors.primaryDark,
-                                          child: ChoiceChip(
-                                            key: ValueKey(
-                                              'weekly-day-tab:$date',
-                                            ),
-                                            showCheckmark: false,
-                                            labelPadding:
-                                                const EdgeInsets.symmetric(
-                                                  horizontal: 4,
+                                          builder: (context, border) =>
+                                              ChoiceChip(
+                                                key: ValueKey(
+                                                  'weekly-day-tab:$date',
                                                 ),
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 2,
-                                            ),
-                                            label: Center(
-                                              child: Text(
-                                                DateFormat.E().format(
-                                                  PlanDate.parse(
-                                                    date,
-                                                    checkBounds: false,
+                                                side: border == BorderSide.none
+                                                    ? null
+                                                    : border,
+                                                showCheckmark: false,
+                                                labelPadding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 4,
+                                                    ),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 2,
+                                                    ),
+                                                label: Center(
+                                                  child: Text(
+                                                    DateFormat.E().format(
+                                                      PlanDate.parse(
+                                                        date,
+                                                        checkBounds: false,
+                                                      ),
+                                                    ),
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
                                                   ),
                                                 ),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
+                                                selected:
+                                                    focus == date ||
+                                                    candidates.isNotEmpty,
+                                                onSelected: valid(date)
+                                                    ? (_) => _focus(date)
+                                                    : null,
                                               ),
-                                            ),
-                                            selected:
-                                                focus == date ||
-                                                candidates.isNotEmpty,
-                                            onSelected: valid(date)
-                                                ? (_) => _focus(date)
-                                                : null,
-                                          ),
                                         ),
                                   ),
                                 ),
@@ -967,12 +973,12 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen>
             builder: (context, candidates, rejected) => WeeklyDropCue(
               enabled: _dragged != null,
               color: purple ? AppColors.deadline : AppColors.primaryDark,
-              child: DecoratedBox(
+              builder: (context, border) => DecoratedBox(
                 decoration: _dragged != null
                     ? _weekNavigationDecoration(
                         candidates.isNotEmpty,
                         purple: purple,
-                      )
+                      ).copyWith(border: Border.fromBorderSide(border))
                     : const BoxDecoration(),
                 child: TextButton(
                   key: const ValueKey('weekly-week-selector'),
@@ -1296,8 +1302,14 @@ class _TodayDragTargetState extends State<_TodayDragTarget> {
     builder: (_, candidates, _) => WeeklyDropCue(
       enabled: widget.dragging,
       color: widget.purple ? AppColors.deadline : AppColors.primaryDark,
-      child: Container(
+      builder: (context, border) => Container(
         key: const ValueKey('weekly-today-surface'),
+        foregroundDecoration: widget.dragging
+            ? BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.fromBorderSide(border),
+              )
+            : null,
         decoration: widget.dragging
             ? _weekNavigationDecoration(
                 candidates.isNotEmpty,
@@ -2148,19 +2160,20 @@ class _WeekActionTargetState extends State<_WeekActionTarget> {
   Widget build(BuildContext context) => WeeklyDropCue(
     enabled: widget.enabled,
     color: _actionColor,
-    radius: 16,
-    child: Container(
+    builder: (context, border) => Container(
       decoration: BoxDecoration(
         color: AppColors.surfaceVariant,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.divider),
+        border: widget.enabled ? null : Border.all(color: AppColors.divider),
       ),
-      foregroundDecoration: !widget.active
-          ? null
-          : BoxDecoration(
+      foregroundDecoration: widget.enabled
+          ? BoxDecoration(
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: _actionColor, width: 2),
-            ),
+              border: Border.fromBorderSide(
+                widget.active ? border.copyWith(color: _actionColor) : border,
+              ),
+            )
+          : null,
       child: Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -2270,8 +2283,12 @@ class _WeekEdgeState extends State<_WeekEdge> {
     builder: (context, candidates, rejected) => WeeklyDropCue(
       enabled: true,
       color: widget.purple ? AppColors.deadline : AppColors.primaryDark,
-      child: Container(
+      builder: (context, border) => Container(
         key: ValueKey('weekly-edge:${widget.direction}'),
+        foregroundDecoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          border: Border.fromBorderSide(border),
+        ),
         width: 32,
         height: 112,
         decoration: _weekNavigationDecoration(

@@ -6,13 +6,14 @@ class WeeklyDropCue extends StatefulWidget {
     super.key,
     required this.enabled,
     required this.color,
-    required this.child,
-    this.radius = 12,
+    required this.builder,
   });
   final bool enabled;
   final Color color;
-  final Widget child;
-  final double radius;
+
+  /// Apply the pulse to the surface's own border, not its padded touch bounds.
+  /// A disabled cue supplies BorderSide.none so ordinary styling can be restored.
+  final Widget Function(BuildContext, BorderSide) builder;
 
   @override
   State<WeeklyDropCue> createState() => _WeeklyDropCueState();
@@ -48,18 +49,19 @@ class _WeeklyDropCueState extends State<WeeklyDropCue>
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.enabled) return widget.child;
+    if (!widget.enabled) return widget.builder(context, BorderSide.none);
     return AnimatedBuilder(
       animation: _pulse,
-      child: widget.child,
-      builder: (_, child) => CustomPaint(
-        foregroundPainter: WeeklyDropOutline(
-          color: widget.color,
-          radius: widget.radius,
-          intensity: Curves.easeInOutSine.transform(_pulse.value),
-        ),
-        child: child,
-      ),
+      builder: (context, _) {
+        final intensity = Curves.easeInOutSine.transform(_pulse.value);
+        return widget.builder(
+          context,
+          BorderSide(
+            color: widget.color.withValues(alpha: .55 + .45 * intensity),
+            width: 1.5 + intensity,
+          ),
+        );
+      },
     );
   }
 
@@ -68,44 +70,4 @@ class _WeeklyDropCueState extends State<WeeklyDropCue>
     _pulse.dispose();
     super.dispose();
   }
-}
-
-class WeeklyDropOutline extends CustomPainter {
-  const WeeklyDropOutline({
-    required this.color,
-    required this.radius,
-    required this.intensity,
-  });
-  final Color color;
-  final double radius, intensity;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.shortestSide < 8) return;
-    final rect = Offset.zero & size;
-    final outer = RRect.fromRectAndRadius(
-      rect.deflate(1.5),
-      Radius.circular(radius),
-    );
-    canvas.drawRRect(
-      outer,
-      Paint()
-        ..color = color.withValues(alpha: .55 + .45 * intensity)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5 + intensity,
-    );
-    canvas.drawRRect(
-      outer.deflate(2),
-      Paint()
-        ..color = Colors.white.withValues(alpha: .25 + .55 * intensity)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1,
-    );
-  }
-
-  @override
-  bool shouldRepaint(WeeklyDropOutline oldDelegate) =>
-      color != oldDelegate.color ||
-      radius != oldDelegate.radius ||
-      intensity != oldDelegate.intensity;
 }
