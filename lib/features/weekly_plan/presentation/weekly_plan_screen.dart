@@ -28,6 +28,8 @@ import 'weekly_deadline_panel.dart';
 import 'weekly_day_flip.dart';
 import 'weekly_view_control.dart';
 import 'weekly_day_header.dart';
+import 'weekly_expanded_day.dart';
+import 'weekly_drop_cue.dart';
 
 class WeeklyPlanScreen extends StatefulWidget {
   const WeeklyPlanScreen({super.key});
@@ -782,41 +784,111 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen>
                       icon: const Icon(Icons.arrow_back_rounded),
                     ),
                     Expanded(
-                      child: Wrap(
-                        spacing: 4,
-                        children: [
-                          for (final date in days)
-                            DragTarget<WeeklyDrag>(
-                              onWillAcceptWithDetails: (details) =>
-                                  valid(date) &&
-                                  !actions.dayLocked(date) &&
-                                  data.weeklyPlacements.any(
-                                    (p) => p.id == details.data.placementId,
-                                  ),
-                              onAcceptWithDetails: (details) {
-                                unawaited(
-                                  _movePlanned(details.data.placementId!, date),
-                                );
-                              },
-                              builder: (context, candidates, rejected) =>
-                                  ChoiceChip(
-                                    label: Text(
-                                      DateFormat.E().format(
-                                        PlanDate.parse(
-                                          date,
-                                          checkBounds: false,
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          final scale =
+                              MediaQuery.textScalerOf(context).scale(13) / 13;
+                          final columns = constraints.maxWidth >= 7 * 76 * scale
+                              ? 7
+                              : 4;
+                          final width =
+                              (constraints.maxWidth - (columns - 1) * 4) /
+                              columns;
+                          final labelPainter = TextPainter(
+                            text: TextSpan(
+                              text: 'Wed',
+                              style:
+                                  ChipTheme.of(context).labelStyle ??
+                                  Theme.of(context).textTheme.labelLarge,
+                            ),
+                            textDirection: Directionality.of(context),
+                            textScaler: MediaQuery.textScalerOf(context),
+                          )..layout();
+                          // Reserve the pulse's widest border without resizing tabs.
+                          final tabHeight =
+                              math.max(32.0, labelPainter.height) + 5;
+                          labelPainter.dispose();
+                          return Wrap(
+                            spacing: 4,
+                            runSpacing: 4,
+                            children: [
+                              for (final date in days)
+                                SizedBox(
+                                  width: width,
+                                  height: tabHeight,
+                                  child: DragTarget<WeeklyDrag>(
+                                    onWillAcceptWithDetails: (details) =>
+                                        valid(date) &&
+                                        !actions.dayLocked(date) &&
+                                        data.weeklyPlacements.any(
+                                          (p) =>
+                                              p.id == details.data.placementId,
                                         ),
+                                    onAcceptWithDetails: (details) => unawaited(
+                                      _movePlanned(
+                                        details.data.placementId!,
+                                        date,
                                       ),
                                     ),
-                                    selected:
-                                        focus == date || candidates.isNotEmpty,
-                                    onSelected: valid(date)
-                                        ? (_) => _focus(date)
-                                        : null,
+                                    builder: (context, candidates, rejected) =>
+                                        WeeklyDropCue(
+                                          enabled:
+                                              _dragged != null &&
+                                              valid(date) &&
+                                              !actions.dayLocked(date),
+                                          color: AppColors.primaryDark,
+                                          builder: (context, border) =>
+                                              ChoiceChip(
+                                                key: ValueKey(
+                                                  'weekly-day-tab:$date',
+                                                ),
+                                                side: border == BorderSide.none
+                                                    ? null
+                                                    : border,
+                                                showCheckmark: false,
+                                                materialTapTargetSize:
+                                                    MaterialTapTargetSize
+                                                        .shrinkWrap,
+                                                labelPadding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 4,
+                                                    ),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 2,
+                                                    ),
+                                                label: Center(
+                                                  child: Text(
+                                                    DateFormat.E().format(
+                                                      PlanDate.parse(
+                                                        date,
+                                                        checkBounds: false,
+                                                      ),
+                                                    ),
+                                                    maxLines: 1,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                                selected:
+                                                    focus == date ||
+                                                    candidates.isNotEmpty,
+                                                onSelected: valid(date)
+                                                    ? (_) => _focus(date)
+                                                    : null,
+                                              ),
+                                        ),
                                   ),
-                            ),
-                        ],
+                                ),
+                            ],
+                          );
+                        },
                       ),
+                    ),
+                    IconButton(
+                      tooltip: 'Next week, same day',
+                      onPressed: _holding ? null : () => _week(1),
+                      icon: const Icon(Icons.arrow_forward_rounded),
                     ),
                   ],
                 ),
@@ -824,6 +896,16 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen>
             Expanded(
               child: Builder(
                 builder: (context) {
+                  if (focus != null) {
+                    return Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                      child: WeeklyExpandedDay(
+                        date: focus,
+                        plan: panel(focus, face: WeeklyDisplay.plan),
+                        deadlines: panel(focus, face: WeeklyDisplay.deadlines),
+                      ),
+                    );
+                  }
                   Widget section(WeeklyDisplay? mode) {
                     final scrollKey =
                         (mode ?? _display.display) == WeeklyDisplay.deadlines
@@ -832,7 +914,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen>
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (focus == null && mode != null)
+                        if (mode != null)
                           Padding(
                             padding: const EdgeInsets.only(left: 12, top: 4),
                             child: Text(
@@ -846,38 +928,28 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen>
                             ),
                           ),
                         Expanded(
-                          child: focus != null
-                              ? Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    12,
-                                    8,
-                                    12,
-                                    8,
-                                  ),
-                                  child: panel(focus, face: mode),
-                                )
-                              : _WeekGrid(
-                                  key: ValueKey(
-                                    'grid:${mode?.name ?? 'mixed'}:${PlanDate.key(pageStart)}',
-                                  ),
-                                  days: days,
-                                  android: android,
-                                  restoration: _restoration + _faceRestoration,
-                                  initialOffset: _weekOffsets[scrollKey] ?? 0,
-                                  onScroll: (offset) {
-                                    _weekOffsets[scrollKey] = offset;
-                                    _persistSoon();
-                                  },
-                                  panel: (date) => panel(date, face: mode),
-                                  dragPosition: _dragPosition,
-                                  dragOffset: _dragWeekOffset,
-                                ),
+                          child: _WeekGrid(
+                            key: ValueKey(
+                              'grid:${mode?.name ?? 'mixed'}:${PlanDate.key(pageStart)}',
+                            ),
+                            days: days,
+                            android: android,
+                            restoration: _restoration + _faceRestoration,
+                            initialOffset: _weekOffsets[scrollKey] ?? 0,
+                            onScroll: (offset) {
+                              _weekOffsets[scrollKey] = offset;
+                              _persistSoon();
+                            },
+                            panel: (date) => panel(date, face: mode),
+                            dragPosition: _dragPosition,
+                            dragOffset: _dragWeekOffset,
+                          ),
                         ),
                       ],
                     );
                   }
 
-                  if (focus != null || _display.display == WeeklyDisplay.both) {
+                  if (_display.display == WeeklyDisplay.both) {
                     return Column(
                       children: [
                         Expanded(child: section(WeeklyDisplay.plan)),
@@ -921,44 +993,48 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen>
                 !actions.dayLocked(draggedPlacement.date),
             onAcceptWithDetails: (details) =>
                 _moveToDate(details.data.placementId!),
-            builder: (context, candidates, rejected) => DecoratedBox(
-              decoration: _dragged != null
-                  ? _weekNavigationDecoration(
-                      candidates.isNotEmpty,
-                      purple: purple,
-                    )
-                  : const BoxDecoration(),
-              child: TextButton(
-                key: const ValueKey('weekly-week-selector'),
-                onPressed: _jump,
-                style: _dragged == null
-                    ? TextButton.styleFrom(foregroundColor: accent)
-                    : TextButton.styleFrom(
-                        animationDuration: Duration.zero,
-                        backgroundColor: Colors.transparent,
-                        foregroundColor: purple && candidates.isEmpty
-                            ? AppColors.deadlineOnNavigable
-                            : Colors.white,
-                        overlayColor: Colors.transparent,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+            builder: (context, candidates, rejected) => WeeklyDropCue(
+              enabled: _dragged != null,
+              color: purple ? AppColors.deadline : AppColors.primaryDark,
+              builder: (context, border) => DecoratedBox(
+                decoration: _dragged != null
+                    ? _weekNavigationDecoration(
+                        candidates.isNotEmpty,
+                        purple: purple,
+                      ).copyWith(border: Border.fromBorderSide(border))
+                    : const BoxDecoration(),
+                child: TextButton(
+                  key: const ValueKey('weekly-week-selector'),
+                  onPressed: _jump,
+                  style: _dragged == null
+                      ? TextButton.styleFrom(foregroundColor: accent)
+                      : TextButton.styleFrom(
+                          animationDuration: Duration.zero,
+                          backgroundColor: Colors.transparent,
+                          foregroundColor: purple && candidates.isEmpty
+                              ? AppColors.deadlineOnNavigable
+                              : Colors.white,
+                          overlayColor: Colors.transparent,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                         ),
-                      ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      range,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    if (preferences.showWeekNumbers)
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
                       Text(
-                        PlanDate.isoLabel(start),
+                        range,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 11),
+                        style: const TextStyle(fontWeight: FontWeight.w600),
                       ),
-                  ],
+                      if (preferences.showWeekNumbers)
+                        Text(
+                          PlanDate.isoLabel(start),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(fontSize: 11),
+                        ),
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1246,35 +1322,45 @@ class _TodayDragTargetState extends State<_TodayDragTarget> {
       _cancel();
       widget.onToday();
     },
-    builder: (_, candidates, _) => Container(
-      key: const ValueKey('weekly-today-surface'),
-      decoration: widget.dragging
-          ? _weekNavigationDecoration(
-              candidates.isNotEmpty,
-              purple: widget.purple,
-            )
-          : null,
-      child: TextButton(
-        key: const ValueKey('weekly-today'),
-        onPressed: widget.enabled ? widget.onToday : null,
-        style: !widget.dragging
-            ? TextButton.styleFrom(
-                foregroundColor: widget.purple
-                    ? AppColors.deadline
-                    : AppColors.primaryDark,
+    builder: (_, candidates, _) => WeeklyDropCue(
+      enabled: widget.dragging,
+      color: widget.purple ? AppColors.deadline : AppColors.primaryDark,
+      builder: (context, border) => Container(
+        key: const ValueKey('weekly-today-surface'),
+        foregroundDecoration: widget.dragging
+            ? BoxDecoration(
+                borderRadius: BorderRadius.circular(12),
+                border: Border.fromBorderSide(border),
               )
-            : TextButton.styleFrom(
-                backgroundColor: Colors.transparent,
-                foregroundColor: widget.purple && candidates.isEmpty
-                    ? AppColors.deadlineOnNavigable
-                    : Colors.white,
-                overlayColor: Colors.transparent,
-                animationDuration: Duration.zero,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+            : null,
+        decoration: widget.dragging
+            ? _weekNavigationDecoration(
+                candidates.isNotEmpty,
+                purple: widget.purple,
+              )
+            : null,
+        child: TextButton(
+          key: const ValueKey('weekly-today'),
+          onPressed: widget.enabled ? widget.onToday : null,
+          style: !widget.dragging
+              ? TextButton.styleFrom(
+                  foregroundColor: widget.purple
+                      ? AppColors.deadline
+                      : AppColors.primaryDark,
+                )
+              : TextButton.styleFrom(
+                  backgroundColor: Colors.transparent,
+                  foregroundColor: widget.purple && candidates.isEmpty
+                      ? AppColors.deadlineOnNavigable
+                      : Colors.white,
+                  overlayColor: Colors.transparent,
+                  animationDuration: Duration.zero,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
                 ),
-              ),
-        child: const Text('Today'),
+          child: const Text('Today'),
+        ),
       ),
     ),
   );
@@ -1830,7 +1916,6 @@ class _WeeklyDragActionsState extends State<_WeeklyDragActions> {
             enabled: widget.enabled,
             hovered: _hovered,
             single: _single,
-            inlineLabel: !inGrid,
           ),
         );
         return Listener(
@@ -1926,9 +2011,8 @@ class _WeekActionZones extends StatelessWidget {
     required this.enabled,
     required this.hovered,
     required this.single,
-    required this.inlineLabel,
   });
-  final bool linked, completed, enabled, single, inlineLabel;
+  final bool linked, completed, enabled, single;
   final int columns;
   final WeeklyDropAction? hovered;
   @override
@@ -1944,7 +2028,6 @@ class _WeekActionZones extends StatelessWidget {
         completed: completed,
         enabled: enabled,
         active: hovered == action,
-        inlineLabel: inlineLabel,
       );
       if (single) {
         return Center(
@@ -1982,10 +2065,9 @@ class _WeekActionTarget extends StatefulWidget {
     required this.completed,
     required this.enabled,
     required this.active,
-    this.inlineLabel = false,
   });
   final WeeklyDropAction action;
-  final bool linked, completed, enabled, active, inlineLabel;
+  final bool linked, completed, enabled, active;
 
   @override
   State<_WeekActionTarget> createState() => _WeekActionTargetState();
@@ -2011,7 +2093,6 @@ class _WeekActionTargetState extends State<_WeekActionTarget> {
   }
 
   void _showLabel() {
-    if (widget.inlineLabel) return;
     if (_label != null) {
       _label!.markNeedsBuild();
       return;
@@ -2094,46 +2175,29 @@ class _WeekActionTargetState extends State<_WeekActionTarget> {
   }
 
   @override
-  Widget build(BuildContext context) => Container(
-    decoration: BoxDecoration(
-      color: AppColors.surfaceVariant,
-      borderRadius: BorderRadius.circular(16),
-      border: Border.all(color: AppColors.divider),
-    ),
-    foregroundDecoration: !widget.active
-        ? null
-        : BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: _actionColor, width: 2),
-          ),
-    child: Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            widget.action.icon(widget.linked, completed: widget.completed),
-            size: 24,
-            color: !widget.enabled ? AppColors.textSecondary : _actionColor,
-          ),
-          if (widget.inlineLabel && widget.active) ...[
-            const SizedBox(height: 4),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Text(
-                widget.action.label(widget.linked, completed: widget.completed),
-                key: const ValueKey('weekly-drop-label'),
-                maxLines: 2,
-                textAlign: TextAlign.center,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
-                  height: 1.15,
-                  color: _actionColor,
-                ),
+  Widget build(BuildContext context) => WeeklyDropCue(
+    enabled: widget.enabled,
+    color: _actionColor,
+    builder: (context, border) => Container(
+      decoration: BoxDecoration(
+        color: AppColors.surfaceVariant,
+        borderRadius: BorderRadius.circular(16),
+        border: widget.enabled ? null : Border.all(color: AppColors.divider),
+      ),
+      foregroundDecoration: widget.enabled
+          ? BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.fromBorderSide(
+                widget.active ? border.copyWith(color: _actionColor) : border,
               ),
-            ),
-          ],
-        ],
+            )
+          : null,
+      child: Center(
+        child: Icon(
+          widget.action.icon(widget.linked, completed: widget.completed),
+          size: 24,
+          color: !widget.enabled ? AppColors.textSecondary : _actionColor,
+        ),
       ),
     ),
   );
@@ -2208,21 +2272,29 @@ class _WeekEdgeState extends State<_WeekEdge> {
       _hovering = false;
       widget.onHover(false);
     },
-    builder: (context, candidates, rejected) => Container(
-      key: ValueKey('weekly-edge:${widget.direction}'),
-      width: 32,
-      height: 112,
-      decoration: _weekNavigationDecoration(
-        candidates.isNotEmpty,
-        purple: widget.purple,
-      ),
-      child: Icon(
-        widget.direction < 0
-            ? Icons.chevron_left_rounded
-            : Icons.chevron_right_rounded,
-        color: widget.purple && candidates.isEmpty
-            ? AppColors.deadlineOnNavigable
-            : Colors.white,
+    builder: (context, candidates, rejected) => WeeklyDropCue(
+      enabled: true,
+      color: widget.purple ? AppColors.deadline : AppColors.primaryDark,
+      builder: (context, border) => Container(
+        key: ValueKey('weekly-edge:${widget.direction}'),
+        foregroundDecoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          border: Border.fromBorderSide(border),
+        ),
+        width: 32,
+        height: 112,
+        decoration: _weekNavigationDecoration(
+          candidates.isNotEmpty,
+          purple: widget.purple,
+        ),
+        child: Icon(
+          widget.direction < 0
+              ? Icons.chevron_left_rounded
+              : Icons.chevron_right_rounded,
+          color: widget.purple && candidates.isEmpty
+              ? AppColors.deadlineOnNavigable
+              : Colors.white,
+        ),
       ),
     ),
   );
@@ -2454,7 +2526,8 @@ class _DayPanelState extends State<_DayPanel> {
   @override
   Widget build(BuildContext context) {
     final date = PlanDate.parse(widget.date, checkBounds: false);
-    final today = widget.date == PlanDate.key(DateTime.now());
+    final today =
+        !widget.focused && widget.date == PlanDate.key(DateTime.now());
     final all = WeeklyData.day(widget.data, widget.date);
     final rows = all.where(_visible).toList();
     final validDay = date.year >= 1900 && date.year <= 2999;
@@ -2472,7 +2545,7 @@ class _DayPanelState extends State<_DayPanel> {
         foregroundDecoration: candidates.isEmpty && !today
             ? null
             : BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(widget.focused ? 0 : 16),
                 border: Border.all(
                   color: candidates.isNotEmpty
                       ? AppColors.primary
@@ -2482,15 +2555,17 @@ class _DayPanelState extends State<_DayPanel> {
               ),
         decoration: BoxDecoration(
           color: AppColors.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: candidates.isNotEmpty
-                ? AppColors.primary
-                : today
-                ? Colors.transparent
-                : AppColors.divider,
-            width: 1,
-          ),
+          borderRadius: BorderRadius.circular(widget.focused ? 0 : 16),
+          border: widget.focused
+              ? null
+              : Border.all(
+                  color: candidates.isNotEmpty
+                      ? AppColors.primary
+                      : today
+                      ? Colors.transparent
+                      : AppColors.divider,
+                  width: 1,
+                ),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

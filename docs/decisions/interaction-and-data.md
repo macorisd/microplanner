@@ -476,6 +476,10 @@ implementation approved on 2026-12-21. Keep the existing planning/daily-work con
 - Expanded days always show Plan above Deadlines. Windows also has the three
   global layout choices, initially Plan and Deadline View. Both halves remain
   available during dragging; they are not temporarily replaced with Plan-only.
+  Day-tab positions stay stable across selection and hover. One common date
+  heading identifies both interior sections. Stationary drop-target animation is
+  visual feedback only: drag-kind restrictions, acceptance and navigation dwell
+  remain unchanged (expanded-day review, 2026-12-22).
 - Add account-synced Show completed deadlines, initially on, independent of Show
   completed items for Plan. Visibility filtering never deletes data; finish the
   gray strike before hiding a newly completed row.

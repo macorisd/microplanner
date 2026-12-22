@@ -388,6 +388,12 @@ user's eight survey answers and full-plan implementation approval that day.
   layout in the eighth slot of the two-column week grid; use a bottom strip when
   no usable eighth slot exists, including seven-column Windows and expanded days.
   Reveal the relevant action name while hovering and act only on a valid release.
+  Use the same floating dark-gray label with white text above the hovered zone
+  in every layout, including expanded days and the single Deadline action.
+  Do not put an action name inside its button or shift the icon on hover. Keep
+  the label clear of the screen edges, ignore pointer input and remove it when
+  leaving, canceling or completing the drag. Source: explicit expanded-action
+  label consistency request, 2026-12-22.
   Showing targets must not resize overview-grid days or shift the retained source
   gap. The accepted 0.18.0 dual/expanded layout instead reserves a bottom tray,
   reducing both sections equally rather than covering lower content.
@@ -463,6 +469,13 @@ navigable targets, hover/dwell and pressed states, not only the main control.
   immediately left of Refresh. Switching the global view flips the displayed
   day's cards; individual dates already showing the destination stay there.
   Global selection clears individual exceptions.
+  On Android, Plan View and Deadline View share one fixed width measured for the
+  longer label at the current text scale; toggling must not resize the control. Reserve
+  the day-drag destination labels within that same width (review, 2026-12-22).
+  Windows keeps its original content-based selector width; do not reserve the
+  longest label's width there (explicit platform clarification, 2026-12-22).
+  The ordinary view selector has a pale rounded fill without an outline. Only
+  valid drag-destination feedback adds an animated perimeter (2026-12-22).
 - Both faces share the compact Deadline header's height and typography: a
   32-pixel normal header, 13-pixel semibold text, growing with enlarged text.
   Day/month text is always secondary gray; the weekday retains its ordinary or
@@ -495,7 +508,8 @@ navigable targets, hover/dwell and pressed states, not only the main control.
   visibly ready. On release restore every temporary face except the successfully
   accepted destination date, which keeps Plan. Preserve source gap and hitboxes;
   temporary faces must not be persisted as global or date preferences.
-- Windows has one selector: Plan View / Plan and Deadline View / Deadline View,
+- Windows has one selector, ordered Plan and Deadline View / Plan View /
+  Deadline View (explicit menu-order refinement, 2026-12-22),
   immediately left of Refresh. Initially select Plan and Deadline View, with
   Plan above Deadlines. **No flipping, header dragging or individual-date
   exceptions exist on Windows**, including single-view layouts (Q09).
@@ -505,6 +519,47 @@ navigable targets, hover/dwell and pressed states, not only the main control.
   never cover the lower list with an action overlay. Deadline dragging uses
   one centered completion cell, the same size as a cell in that layout's normal
   action area; do not stretch it to fill the area. Plan retains its four actions.
+- Expanded days use one rounded card with a single neutral date heading.
+  Plan and Deadlines are flat interior sections, not nested cards: full-width
+  pastel green/purple header bands, no inner rounding or perimeter, equal heights
+  and a thin horizontal separator rather than a blank gap. Align the date,
+  section labels and list insets. Do not repeat the date inside either section.
+  Keep today's continuous outer perimeter. Source: explicit rejection of nested
+  cards during the 2026-12-22 review.
+  Compact day tabs keep fixed slots in two stable rows (four then three in the
+  configured week order); selection must never move Friday into the first row
+  of a Monday-start week. Wide layouts may show all seven in one row.
+  The visible vertical gap between tab rows matches the horizontal gap between
+  adjacent tabs. Remove extra transparent vertical chip padding, keep the
+  existing shapes and let the shared day card use the recovered height equally
+  across Plan and Deadlines. Source: explicit spacing refinement, 2026-12-22.
+  Keep the right-hand forward arrow beside the day tabs to show the selected
+  weekday in the following week, alongside the existing Back to week control.
+  Source: explicit navigation restoration request, 2026-12-22.
+  Expanded deadline time and priority occupy separate fixed-width columns,
+  measured for the current text scale; priority width never moves the time.
+  Source: explicit expanded-day review, 2026-12-22.
+- Valid navigation/drop controls use a smooth, periodic outline pulse for the
+  entire time an item or day is held; it must remain noticeable throughout the
+  drag, not stop after an introductory animation. Never translate or scale
+  targets, change hitboxes, delay immediate hover feedback or alter dwell timing.
+  Use the destination's green/purple accent; reduced motion uses a static outline.
+  Apply only to targets allowed for the held drag kind, including the opposite
+  day-face control. This augments, rather than replaces, the existing target
+  colors. Source: explicit drag-target animation request, 2026-12-22.
+  Each valid surface paints a single animated perimeter using its actual shape,
+  including the view button and expanded-day chips. Do not outline their larger
+  touch/spacing bounds, layer a second gray/default border underneath, or add an
+  inset white ring. Keep the underlying fill, hitbox and layout fixed throughout
+  the pulse. Source: explicit pulse-alignment correction, 2026-12-22.
+  Both day-face targets, purple Day's Deadlines and green Day's Plan, blend
+  their outline toward white at the pulse peak, then smoothly return to their
+  own accent, including while hovered. Other targets retain their existing
+  accent/opacity pulse; do not extend this transition to navigation or actions.
+  Keep the same single perimeter, timing, stationary fill and reduced-motion
+  behavior.
+  Source: explicit replacement of the rejected global darkening and extension
+  to the reverse day-face target, 2026-12-22.
 - Deadline sections have no + or blank-body creation. Plan keeps both routes,
   including inside an expanded day opened from Deadline View.
 - Honor reduced motion, precise input bounds and stable source geometry through
