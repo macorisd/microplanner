@@ -794,6 +794,20 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen>
                           final width =
                               (constraints.maxWidth - (columns - 1) * 4) /
                               columns;
+                          final labelPainter = TextPainter(
+                            text: TextSpan(
+                              text: 'Wed',
+                              style:
+                                  ChipTheme.of(context).labelStyle ??
+                                  Theme.of(context).textTheme.labelLarge,
+                            ),
+                            textDirection: Directionality.of(context),
+                            textScaler: MediaQuery.textScalerOf(context),
+                          )..layout();
+                          // Reserve the pulse's widest border without resizing tabs.
+                          final tabHeight =
+                              math.max(32.0, labelPainter.height) + 5;
+                          labelPainter.dispose();
                           return Wrap(
                             spacing: 4,
                             runSpacing: 4,
@@ -801,6 +815,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen>
                               for (final date in days)
                                 SizedBox(
                                   width: width,
+                                  height: tabHeight,
                                   child: DragTarget<WeeklyDrag>(
                                     onWillAcceptWithDetails: (details) =>
                                         valid(date) &&
@@ -831,6 +846,9 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen>
                                                     ? null
                                                     : border,
                                                 showCheckmark: false,
+                                                materialTapTargetSize:
+                                                    MaterialTapTargetSize
+                                                        .shrinkWrap,
                                                 labelPadding:
                                                     const EdgeInsets.symmetric(
                                                       horizontal: 4,
@@ -866,6 +884,11 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen>
                           );
                         },
                       ),
+                    ),
+                    IconButton(
+                      tooltip: 'Next week, same day',
+                      onPressed: _holding ? null : () => _week(1),
+                      icon: const Icon(Icons.arrow_forward_rounded),
                     ),
                   ],
                 ),
@@ -1893,7 +1916,6 @@ class _WeeklyDragActionsState extends State<_WeeklyDragActions> {
             enabled: widget.enabled,
             hovered: _hovered,
             single: _single,
-            inlineLabel: !inGrid,
           ),
         );
         return Listener(
@@ -1989,9 +2011,8 @@ class _WeekActionZones extends StatelessWidget {
     required this.enabled,
     required this.hovered,
     required this.single,
-    required this.inlineLabel,
   });
-  final bool linked, completed, enabled, single, inlineLabel;
+  final bool linked, completed, enabled, single;
   final int columns;
   final WeeklyDropAction? hovered;
   @override
@@ -2007,7 +2028,6 @@ class _WeekActionZones extends StatelessWidget {
         completed: completed,
         enabled: enabled,
         active: hovered == action,
-        inlineLabel: inlineLabel,
       );
       if (single) {
         return Center(
@@ -2045,10 +2065,9 @@ class _WeekActionTarget extends StatefulWidget {
     required this.completed,
     required this.enabled,
     required this.active,
-    this.inlineLabel = false,
   });
   final WeeklyDropAction action;
-  final bool linked, completed, enabled, active, inlineLabel;
+  final bool linked, completed, enabled, active;
 
   @override
   State<_WeekActionTarget> createState() => _WeekActionTargetState();
@@ -2074,7 +2093,6 @@ class _WeekActionTargetState extends State<_WeekActionTarget> {
   }
 
   void _showLabel() {
-    if (widget.inlineLabel) return;
     if (_label != null) {
       _label!.markNeedsBuild();
       return;
@@ -2175,36 +2193,10 @@ class _WeekActionTargetState extends State<_WeekActionTarget> {
             )
           : null,
       child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              widget.action.icon(widget.linked, completed: widget.completed),
-              size: 24,
-              color: !widget.enabled ? AppColors.textSecondary : _actionColor,
-            ),
-            if (widget.inlineLabel && widget.active) ...[
-              const SizedBox(height: 4),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Text(
-                  widget.action.label(
-                    widget.linked,
-                    completed: widget.completed,
-                  ),
-                  key: const ValueKey('weekly-drop-label'),
-                  maxLines: 2,
-                  textAlign: TextAlign.center,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    height: 1.15,
-                    color: _actionColor,
-                  ),
-                ),
-              ),
-            ],
-          ],
+        child: Icon(
+          widget.action.icon(widget.linked, completed: widget.completed),
+          size: 24,
+          color: !widget.enabled ? AppColors.textSecondary : _actionColor,
         ),
       ),
     ),

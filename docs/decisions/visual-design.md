@@ -388,6 +388,12 @@ user's eight survey answers and full-plan implementation approval that day.
   layout in the eighth slot of the two-column week grid; use a bottom strip when
   no usable eighth slot exists, including seven-column Windows and expanded days.
   Reveal the relevant action name while hovering and act only on a valid release.
+  Use the same floating dark-gray label with white text above the hovered zone
+  in every layout, including expanded days and the single Deadline action.
+  Do not put an action name inside its button or shift the icon on hover. Keep
+  the label clear of the screen edges, ignore pointer input and remove it when
+  leaving, canceling or completing the drag. Source: explicit expanded-action
+  label consistency request, 2026-12-22.
   Showing targets must not resize overview-grid days or shift the retained source
   gap. The accepted 0.18.0 dual/expanded layout instead reserves a bottom tray,
   reducing both sections equally rather than covering lower content.
@@ -502,7 +508,8 @@ navigable targets, hover/dwell and pressed states, not only the main control.
   visibly ready. On release restore every temporary face except the successfully
   accepted destination date, which keeps Plan. Preserve source gap and hitboxes;
   temporary faces must not be persisted as global or date preferences.
-- Windows has one selector: Plan View / Plan and Deadline View / Deadline View,
+- Windows has one selector, ordered Plan and Deadline View / Plan View /
+  Deadline View (explicit menu-order refinement, 2026-12-22),
   immediately left of Refresh. Initially select Plan and Deadline View, with
   Plan above Deadlines. **No flipping, header dragging or individual-date
   exceptions exist on Windows**, including single-view layouts (Q09).
@@ -522,6 +529,13 @@ navigable targets, hover/dwell and pressed states, not only the main control.
   Compact day tabs keep fixed slots in two stable rows (four then three in the
   configured week order); selection must never move Friday into the first row
   of a Monday-start week. Wide layouts may show all seven in one row.
+  The visible vertical gap between tab rows matches the horizontal gap between
+  adjacent tabs. Remove extra transparent vertical chip padding, keep the
+  existing shapes and let the shared day card use the recovered height equally
+  across Plan and Deadlines. Source: explicit spacing refinement, 2026-12-22.
+  Keep the right-hand forward arrow beside the day tabs to show the selected
+  weekday in the following week, alongside the existing Back to week control.
+  Source: explicit navigation restoration request, 2026-12-22.
   Expanded deadline time and priority occupy separate fixed-width columns,
   measured for the current text scale; priority width never moves the time.
   Source: explicit expanded-day review, 2026-12-22.

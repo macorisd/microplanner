@@ -109,7 +109,11 @@ class WeeklyViewControl extends StatelessWidget {
           enabled: held == null,
           onSelected: controller.select,
           itemBuilder: (_) => [
-            for (final mode in WeeklyDisplay.values)
+            for (final mode in const [
+              WeeklyDisplay.both,
+              WeeklyDisplay.plan,
+              WeeklyDisplay.deadlines,
+            ])
               CheckedPopupMenuItem(
                 value: mode,
                 checked: mode == controller.display,

@@ -231,11 +231,11 @@ void main() {
                 .last;
             final surface = tester.getRect(material);
             expect(tester.getRect(target), bounds[index]);
-            expect(surface.height, lessThan(bounds[index].height));
+            expect(surface.height, lessThanOrEqualTo(bounds[index].height));
             // A border around the larger touch box used to paint these rows.
             for (
-              var y = bounds[index].top.ceil();
-              y < bounds[index].bottom.floor();
+              var y = bounds[index].top.floor() - 2;
+              y < bounds[index].bottom.ceil() + 2;
               y++
             ) {
               // Fractional physical edges may antialias into the adjacent pixel.
@@ -376,6 +376,18 @@ void main() {
         expect(initial[4].top, greaterThan(initial[0].top));
         expect(initial[4].top, initial[5].top);
         expect(initial[5].top, initial[6].top);
+        Rect surface(String day) => tester.getRect(
+          find
+              .descendant(
+                of: find.byKey(ValueKey('weekly-day-tab:$day')),
+                matching: find.byType(Material),
+              )
+              .last,
+        );
+        expect(
+          surface(dates[4]).top - surface(dates[0]).bottom,
+          closeTo(surface(dates[1]).left - surface(dates[0]).right, .01),
+        );
         for (final day in dates.reversed) {
           await tester.tap(find.byKey(ValueKey('weekly-day-tab:$day')));
           await settleWeeklyUI(tester);
@@ -425,6 +437,19 @@ void main() {
             expect(decoration.borderRadius, BorderRadius.zero);
           }
         }
+        await tester.tap(find.byTooltip('Next week, same day'));
+        await settleWeeklyUI(tester);
+        final nextDay = PlanDate.key(PlanDate.add(PlanDate.parse(date), 7));
+        expect(
+          find.byKey(ValueKey('weekly-expanded-day:$nextDay')),
+          findsOneWidget,
+        );
+        await tester.tap(find.byTooltip('Previous week, same day'));
+        await settleWeeklyUI(tester);
+        expect(
+          find.byKey(ValueKey('weekly-expanded-day:$date')),
+          findsOneWidget,
+        );
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
       },
@@ -465,6 +490,108 @@ void main() {
           expect(priorities[i].left, priorities[0].left);
           expect(priorities[i].right, priorities[0].right);
         }
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+  }
+
+  for (final (platform, size, scale) in [
+    (TargetPlatform.android, const Size(392, 900), 1.0),
+    (TargetPlatform.android, const Size(320, 640), 1.0),
+    (TargetPlatform.android, const Size(600, 900), 1.8),
+    (TargetPlatform.windows, const Size(768, 456), 1.0),
+  ]) {
+    testWidgets(
+      '$platform expanded actions keep gray hover labels above stationary icons at scale $scale',
+      (tester) async {
+        final (h, _, date) = await showWeek(
+          tester,
+          platform: platform,
+          size: size,
+          textScale: scale,
+        );
+        await tester.tap(find.byKey(ValueKey('weekly-day-header:$date')));
+        await settleWeeklyUI(tester);
+        final label = find.byKey(const ValueKey('weekly-drop-label'));
+        Future<void> checkHover(
+          TestGesture gesture,
+          String action,
+          String name,
+        ) async {
+          final target = find.byKey(ValueKey('weekly-drop:$action'));
+          final bounds = tester.getRect(target);
+          final icon = find.descendant(of: target, matching: find.byType(Icon));
+          final iconBounds = tester.getRect(icon);
+          expect(label, findsNothing);
+          await gesture.moveTo(bounds.center);
+          await tester.pump();
+          await gesture.moveBy(const Offset(1, 0));
+          await tester.pump();
+          await tester.pump();
+          expect(label, findsOneWidget);
+          expect(
+            find.descendant(of: label, matching: find.text(name)),
+            findsOneWidget,
+          );
+          expect(tester.widget<Material>(label).color, AppColors.textPrimary);
+          expect(
+            tester.getRect(label).bottom,
+            lessThanOrEqualTo(bounds.top - 8),
+          );
+          expect(tester.getRect(label).left, greaterThanOrEqualTo(8));
+          expect(
+            tester.getRect(label).right,
+            lessThanOrEqualTo(size.width - 8),
+          );
+          expect(find.descendant(of: target, matching: label), findsNothing);
+          expect(tester.getRect(icon), iconBounds);
+          expect(tester.getRect(target), bounds);
+          await gesture.moveTo(
+            tester.getCenter(find.byKey(ValueKey('weekly-day-tab:$date'))),
+          );
+          await tester.pump();
+          await gesture.moveBy(const Offset(1, 0));
+          await tester.pump();
+          await tester.pump();
+          expect(label, findsNothing);
+        }
+
+        var gesture = await hold(
+          tester,
+          find.byKey(const ValueKey('weekly-row:appearance')),
+        );
+        await gesture.moveBy(const Offset(20, 0));
+        await tester.pump();
+        for (final (action, name) in [
+          ('complete', 'Mark as completed'),
+          ('remove', 'Delete'),
+          ('duplicate', 'Copy'),
+          ('board', 'Unlink from board'),
+        ]) {
+          await checkHover(gesture, action, name);
+        }
+        await gesture.cancel();
+        await settleWeeklyUI(tester);
+        expect(label, findsNothing);
+        for (final (id, name) in [
+          ('Late', 'Mark as completed'),
+          ('Early-done', 'Mark as incomplete'),
+        ]) {
+          await tester.ensureVisible(find.byKey(ValueKey('deadline-row:$id')));
+          await tester.pump();
+          gesture = await hold(
+            tester,
+            find.byKey(ValueKey('deadline-row:$id')),
+          );
+          await gesture.moveBy(const Offset(20, 0));
+          await tester.pump();
+          await checkHover(gesture, 'complete', name);
+          await gesture.cancel();
+          await settleWeeklyUI(tester);
+          expect(label, findsNothing);
+        }
+        expect(h.server.writes, 0);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
       },
@@ -1142,6 +1269,14 @@ void main() {
     expect(find.text('Plan and Deadline View'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('weekly-view-control')));
     await settleWeeklyUI(tester);
+    expect(
+      tester
+          .widgetList<CheckedPopupMenuItem<WeeklyDisplay>>(
+            find.byType(CheckedPopupMenuItem<WeeklyDisplay>),
+          )
+          .map((item) => item.value),
+      [WeeklyDisplay.both, WeeklyDisplay.plan, WeeklyDisplay.deadlines],
+    );
     await tester.tap(
       find.widgetWithText(CheckedPopupMenuItem<WeeklyDisplay>, 'Deadline View'),
     );
