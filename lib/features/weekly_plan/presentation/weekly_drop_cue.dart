@@ -6,10 +6,14 @@ class WeeklyDropCue extends StatefulWidget {
     super.key,
     required this.enabled,
     required this.color,
+    this.peakColor,
     required this.builder,
   });
   final bool enabled;
   final Color color;
+
+  /// Optional peak tint for a destination that needs extra visual contrast.
+  final Color? peakColor;
 
   /// Apply the pulse to the surface's own border, not its padded touch bounds.
   /// A disabled cue supplies BorderSide.none so ordinary styling can be restored.
@@ -54,10 +58,15 @@ class _WeeklyDropCueState extends State<WeeklyDropCue>
       animation: _pulse,
       builder: (context, _) {
         final intensity = Curves.easeInOutSine.transform(_pulse.value);
+        final tone = Color.lerp(
+          widget.color,
+          widget.peakColor ?? widget.color,
+          intensity,
+        )!;
         return widget.builder(
           context,
           BorderSide(
-            color: widget.color.withValues(alpha: .55 + .45 * intensity),
+            color: tone.withValues(alpha: .55 + .45 * intensity),
             width: 1.5 + intensity,
           ),
         );

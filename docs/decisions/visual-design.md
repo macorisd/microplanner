@@ -538,6 +538,12 @@ navigable targets, hover/dwell and pressed states, not only the main control.
   touch/spacing bounds, layer a second gray/default border underneath, or add an
   inset white ring. Keep the underlying fill, hitbox and layout fixed throughout
   the pulse. Source: explicit pulse-alignment correction, 2026-12-22.
+  Only the purple Day's Deadlines target blends its outline toward white at
+  the pulse peak, then smoothly returns to purple, including while hovered.
+  Other targets retain their existing accent/opacity pulse; do not extend
+  this color transition to Day's Plan, navigation or actions. Keep the same
+  single perimeter, timing, stationary fill and reduced-motion behavior.
+  Source: explicit replacement of the rejected global darkening, 2026-12-22.
 - Deadline sections have no + or blank-body creation. Plan keeps both routes,
   including inside an expanded day opened from Deadline View.
 - Honor reduced motion, precise input bounds and stable source geometry through

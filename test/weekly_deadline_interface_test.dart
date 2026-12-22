@@ -575,10 +575,74 @@ void main() {
     },
   );
 
+  for (final face in [WeeklyDisplay.plan, WeeklyDisplay.deadlines]) {
+    testWidgets(
+      'only the purple day destination pulses toward white from $face',
+      (tester) async {
+        final (_, boards, date) = await showWeek(tester);
+        boards.weeklyDisplay.beginDrag(DayDrag(date, face));
+        await tester.pump();
+        final purple = face == WeeklyDisplay.plan;
+        final target = find.byKey(const ValueKey('weekly-view-control'));
+        final bounds = tester.getRect(target);
+        TextButton button() => tester.widget<TextButton>(target);
+        BorderSide border() => button().style!.side!.resolve({})!;
+        final fill = button().style!.backgroundColor!.resolve({
+          WidgetState.disabled,
+        });
+        final before = border();
+        expect(
+          find.text(purple ? "Day's Deadlines" : "Day's Plan"),
+          findsOneWidget,
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+        final middle = border().color;
+        await tester.pump(const Duration(milliseconds: 300));
+        final peak = border();
+        if (purple) {
+          expect(peak.color, Colors.white);
+          expect(
+            middle.computeLuminance(),
+            greaterThan(before.color.computeLuminance()),
+          );
+          expect(
+            middle.computeLuminance(),
+            lessThan(peak.color.computeLuminance()),
+          );
+        } else {
+          expect(peak.color, AppColors.primaryDark);
+        }
+        expect(peak.width, greaterThan(before.width));
+        expect(
+          button().style!.backgroundColor!.resolve({WidgetState.disabled}),
+          fill,
+        );
+        expect(tester.getRect(target), bounds);
+        await tester.pump(const Duration(milliseconds: 600));
+        expect(border(), before);
+        boards.weeklyDisplay.endDrag();
+        boards.weeklyDisplay.beginDrag(const PlannedDrag('appearance'));
+        await tester.pump();
+        expect(
+          find
+              .byType(WeeklyDropCue)
+              .evaluate()
+              .map((e) => e.widget as WeeklyDropCue)
+              .where((cue) => cue.peakColor != null),
+          isEmpty,
+        );
+        boards.weeklyDisplay.endDrag();
+        await settleWeeklyUI(tester);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+  }
+
   testWidgets('reduced motion keeps valid destination outlines stationary', (
     tester,
   ) async {
-    final (_, boards, _) = await showWeek(tester, reducedMotion: true);
+    final (_, boards, date) = await showWeek(tester, reducedMotion: true);
     boards.weeklyDisplay.beginDrag(const PlannedDrag('appearance'));
     await settleWeeklyUI(tester);
     final range = find.byKey(const ValueKey('weekly-week-selector'));
@@ -601,6 +665,17 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
     expect(border(), before);
     expect(tester.getRect(range), bounds);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    boards.weeklyDisplay.endDrag();
+    boards.weeklyDisplay.beginDrag(DayDrag(date, WeeklyDisplay.plan));
+    await settleWeeklyUI(tester);
+    final target = find.byKey(const ValueKey('weekly-view-control'));
+    BorderSide dayBorder() =>
+        tester.widget<TextButton>(target).style!.side!.resolve({})!;
+    final dayBefore = dayBorder();
+    await tester.pump(const Duration(seconds: 4));
+    expect(dayBorder(), dayBefore);
+    expect(dayBorder().color, isNot(Colors.white));
     expect(tester.binding.hasScheduledFrame, isFalse);
     boards.weeklyDisplay.endDrag();
     await settleWeeklyUI(tester);
