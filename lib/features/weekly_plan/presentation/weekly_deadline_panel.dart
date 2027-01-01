@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../../core/theme/app_colors.dart';
@@ -89,8 +90,39 @@ class _WeeklyDeadlinePanelState extends State<WeeklyDeadlinePanel> {
 
   @override
   Widget build(BuildContext context) {
+    final timeStyle = Theme.of(context).textTheme.bodyMedium!.copyWith(
+      fontSize: 13,
+      color: AppColors.textSecondary,
+      fontFeatures: [FontFeature.tabularFigures()],
+    );
+    final priorityStyle = Theme.of(context).textTheme.bodyMedium!.copyWith(
+      color: AppColors.textSecondary,
+      fontWeight: FontWeight.w700,
+      fontSize: 13,
+    );
+    double columnWidth(String text, TextStyle style) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textScaler: MediaQuery.textScalerOf(context),
+        textDirection: Directionality.of(context),
+      )..layout();
+      final width = painter.width.ceilToDouble() + 1;
+      painter.dispose();
+      return width;
+    }
+
+    final scaler = MediaQuery.textScalerOf(context);
+    final timeWidth = math.max(
+      columnWidth('00:00', timeStyle),
+      scaler.scale(44),
+    );
+    final priorityWidth = math.max(
+      columnWidth('!!!', priorityStyle),
+      scaler.scale(18),
+    );
     final date = PlanDate.parse(widget.date, checkBounds: false);
-    final today = widget.date == PlanDate.key(DateTime.now());
+    final today =
+        !widget.expanded && widget.date == PlanDate.key(DateTime.now());
     final valid = date.year >= 1900 && date.year <= 2999;
     final visible = widget.tasks
         .where(
@@ -106,8 +138,8 @@ class _WeeklyDeadlinePanelState extends State<WeeklyDeadlinePanel> {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.divider),
+        borderRadius: BorderRadius.circular(widget.expanded ? 0 : 16),
+        border: widget.expanded ? null : Border.all(color: AppColors.divider),
       ),
       foregroundDecoration: today
           ? BoxDecoration(
@@ -226,23 +258,32 @@ class _WeeklyDeadlinePanelState extends State<WeeklyDeadlinePanel> {
                                   ),
                                   if (widget.expanded) ...[
                                     const SizedBox(width: 8),
-                                    Text(
-                                      DateFormat.Hm().format(
-                                        task.deadline.toLocal(),
-                                      ),
-                                      style: const TextStyle(
-                                        fontSize: 13,
-                                        color: AppColors.textSecondary,
+                                    SizedBox(
+                                      width: timeWidth,
+                                      key: ValueKey('deadline-time:${task.id}'),
+                                      child: Text(
+                                        DateFormat.Hm().format(
+                                          task.deadline.toLocal(),
+                                        ),
+                                        maxLines: 1,
+                                        softWrap: false,
+                                        textAlign: TextAlign.right,
+                                        style: timeStyle,
                                       ),
                                     ),
                                   ],
                                   const SizedBox(width: 8),
-                                  Text(
-                                    '!' * (task.priorityIndex + 1),
-                                    style: const TextStyle(
-                                      color: AppColors.textSecondary,
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 13,
+                                  SizedBox(
+                                    width: priorityWidth,
+                                    key: ValueKey(
+                                      'deadline-priority:${task.id}',
+                                    ),
+                                    child: Text(
+                                      '!' * (task.priorityIndex + 1),
+                                      maxLines: 1,
+                                      softWrap: false,
+                                      textAlign: TextAlign.center,
+                                      style: priorityStyle,
                                     ),
                                   ),
                                 ],

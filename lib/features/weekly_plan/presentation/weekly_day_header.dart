@@ -22,9 +22,6 @@ class WeeklyDayHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final today = PlanDate.key(date) == PlanDate.key(DateTime.now());
-    final weekday = DateFormat(expanded ? 'EEEE' : 'EEE').format(date);
-    final dayMonth = DateFormat('d MMM').format(date);
     final accent = deadlines ? AppColors.deadline : AppColors.primaryDark;
     const textStyle = TextStyle(
       fontSize: 13,
@@ -35,37 +32,12 @@ class WeeklyDayHeader extends StatelessWidget {
       onTap: onFocus,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        child: Tooltip(
-          message: '$weekday $dayMonth',
-          triggerMode: TooltipTriggerMode.manual,
-          child: Row(
-            children: [
-              Flexible(
-                child: Text(
-                  weekday,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textStyle.copyWith(
-                    color: today ? accent : AppColors.textPrimary,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 4),
-              Flexible(
-                child: Text(
-                  dayMonth,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textStyle.copyWith(color: AppColors.textSecondary),
-                ),
-              ),
-              if (today) ...[
-                const SizedBox(width: 4),
-                Icon(Icons.today_rounded, size: 15, color: accent),
-              ],
-            ],
-          ),
-        ),
+        child: expanded
+            ? Text(
+                deadlines ? 'Deadlines' : 'Plan',
+                style: textStyle.copyWith(color: accent),
+              )
+            : WeeklyDateHeading(date: date, accent: accent),
       ),
     );
     heading = headerBuilder?.call(heading) ?? heading;
@@ -90,16 +62,64 @@ class WeeklyDayHeader extends StatelessWidget {
                 ),
                 icon: const Icon(Icons.add_rounded, size: 18),
               ),
-            if (deadlines && expanded)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: Text(
-                  'Deadlines',
-                  style: textStyle.copyWith(color: accent),
-                ),
-              ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A date is shared by the two sections in an expanded day.
+class WeeklyDateHeading extends StatelessWidget {
+  const WeeklyDateHeading({
+    super.key,
+    required this.date,
+    this.expanded = false,
+    this.accent = AppColors.primaryDark,
+  });
+  final DateTime date;
+  final bool expanded;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final today = PlanDate.key(date) == PlanDate.key(DateTime.now());
+    final weekday = DateFormat(expanded ? 'EEEE' : 'EEE').format(date);
+    final dayMonth = DateFormat('d MMM').format(date);
+    const style = TextStyle(
+      fontSize: 13,
+      height: 1.4,
+      fontWeight: FontWeight.w600,
+    );
+    return Tooltip(
+      message: '$weekday $dayMonth',
+      triggerMode: TooltipTriggerMode.manual,
+      child: Row(
+        children: [
+          Flexible(
+            child: Text(
+              weekday,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style.copyWith(
+                color: today ? accent : AppColors.textPrimary,
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+          Flexible(
+            child: Text(
+              dayMonth,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style.copyWith(color: AppColors.textSecondary),
+            ),
+          ),
+          if (today) ...[
+            const SizedBox(width: 4),
+            Icon(Icons.today_rounded, size: 15, color: accent),
+          ],
+        ],
       ),
     );
   }

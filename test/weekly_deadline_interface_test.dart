@@ -1,5 +1,8 @@
 import 'dart:async';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -18,10 +21,12 @@ import 'package:microplanner/features/weekly_plan/data/weekly_drag.dart';
 import 'package:microplanner/features/weekly_plan/data/weekly_plan.dart';
 import 'package:microplanner/features/weekly_plan/data/weekly_view_storage.dart';
 import 'package:microplanner/features/weekly_plan/presentation/weekly_day_flip.dart';
+import 'package:microplanner/features/weekly_plan/presentation/weekly_drop_cue.dart';
 import 'package:microplanner/features/weekly_plan/presentation/weekly_day_header.dart';
 import 'package:microplanner/features/weekly_plan/presentation/weekly_plan_screen.dart';
 import 'package:microplanner/features/weekly_plan/presentation/weekly_view_control.dart';
 import 'support/fakes.dart';
+import 'support/weekly_pump.dart';
 
 class _Journal extends MemoryCache implements WorkspaceJournal {
   final Map<String, String> journals = {};
@@ -38,6 +43,9 @@ Future<(Harness, BoardsProvider, String)> showWeek(
   TargetPlatform platform = TargetPlatform.android,
   Size size = const Size(392, 900),
   int weekOffset = 0,
+  double textScale = 1,
+  bool reducedMotion = false,
+  double bodyLetterSpacing = 0,
 }) async {
   final date = PlanDate.add(PlanDate.start(DateTime.now(), 1), weekOffset * 7);
   final key = PlanDate.key(date);
@@ -47,7 +55,11 @@ Future<(Harness, BoardsProvider, String)> showWeek(
     boardId: 'default-board',
     deadline: DateTime(date.year, date.month, date.day, hour),
     type: TaskType.unassigned,
-    priority: TaskPriority.high,
+    priority: hour == 9
+        ? TaskPriority.low
+        : hour == 12
+        ? TaskPriority.medium
+        : TaskPriority.high,
   ).copyWith(isCompleted: complete);
   final h = Harness(cache: _Journal());
   h.server.states['A'] = snapshot('Board A').upgraded().copyWith(
@@ -95,12 +107,25 @@ Future<(Harness, BoardsProvider, String)> showWeek(
         Provider<WeeklyViewStorage>.value(value: storage),
       ],
       child: MaterialApp(
+        builder: (context, child) => RepaintBoundary(
+          key: const ValueKey('weekly-test-frame'),
+          child: MediaQuery(
+            data: MediaQuery.of(context).copyWith(
+              textScaler: TextScaler.linear(textScale),
+              disableAnimations: reducedMotion,
+            ),
+            child: child!,
+          ),
+        ),
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         supportedLocales: const [Locale('en', 'GB')],
         theme: ThemeData(
           platform: platform,
           colorScheme: AppTheme.lightColorScheme,
           useMaterial3: true,
+          textTheme: TextTheme(
+            bodyMedium: TextStyle(letterSpacing: bodyLetterSpacing),
+          ),
         ),
         home: Scaffold(
           appBar: platform == TargetPlatform.android
@@ -117,7 +142,7 @@ Future<(Harness, BoardsProvider, String)> showWeek(
     ),
   );
   await tester.runAsync(settleAsync);
-  await tester.pumpAndSettle();
+  await settleWeeklyUI(tester);
   addTearDown(() {
     boards.dispose();
     h.dispose();
@@ -142,10 +167,646 @@ Future<void> releaseOn(
   await tester.pump();
   await gesture.up();
   await tester.runAsync(settleAsync);
-  await tester.pumpAndSettle();
+  await settleWeeklyUI(tester);
+}
+
+Future<(int, ByteData, Offset)> captureWeeklyFrame(WidgetTester tester) async {
+  final finder = find.byKey(const ValueKey('weekly-test-frame'));
+  final boundary = tester.renderObject<RenderRepaintBoundary>(finder);
+  final image = (await tester.runAsync(() => boundary.toImage(pixelRatio: 1)))!;
+  final bytes = (await tester.runAsync(
+    () => image.toByteData(format: ui.ImageByteFormat.rawRgba),
+  ))!;
+  final width = image.width;
+  image.dispose();
+  return (width, bytes, tester.getTopLeft(finder));
+}
+
+Color framePixel((int, ByteData, Offset) frame, Offset point) {
+  final local = point - frame.$3;
+  final index = (local.dy.floor() * frame.$1 + local.dx.floor()) * 4;
+  return Color.fromARGB(
+    frame.$2.getUint8(index + 3),
+    frame.$2.getUint8(index),
+    frame.$2.getUint8(index + 1),
+    frame.$2.getUint8(index + 2),
+  );
 }
 
 void main() {
+  for (final expanded in [false, true]) {
+    testWidgets(
+      '${expanded ? "day tabs" : "day view target"} pulse follows the visible surface, leaving touch padding clear',
+      (tester) async {
+        final (_, boards, date) = await showWeek(tester);
+        if (expanded) {
+          await tester.tap(find.byKey(ValueKey('weekly-day-header:$date')));
+          await settleWeeklyUI(tester);
+        }
+        final targets = expanded
+            ? [
+                for (var index = 0; index < 2; index++)
+                  find.byKey(
+                    ValueKey(
+                      'weekly-day-tab:${PlanDate.key(PlanDate.add(PlanDate.parse(date), index))}',
+                    ),
+                  ),
+              ]
+            : [find.byKey(const ValueKey('weekly-view-control'))];
+        final bounds = [for (final target in targets) tester.getRect(target)];
+        final before = await captureWeeklyFrame(tester);
+        boards.weeklyDisplay.beginDrag(
+          expanded
+              ? const PlannedDrag('appearance')
+              : DayDrag(date, WeeklyDisplay.plan),
+        );
+        await tester.pump();
+        for (final elapsed in [200, 400, 400]) {
+          await tester.pump(Duration(milliseconds: elapsed));
+          final after = await captureWeeklyFrame(tester);
+          for (var index = 0; index < targets.length; index++) {
+            final target = targets[index];
+            final material = find
+                .descendant(of: target, matching: find.byType(Material))
+                .last;
+            final surface = tester.getRect(material);
+            expect(tester.getRect(target), bounds[index]);
+            expect(surface.height, lessThanOrEqualTo(bounds[index].height));
+            // A border around the larger touch box used to paint these rows.
+            for (
+              var y = bounds[index].top.floor() - 2;
+              y < bounds[index].bottom.ceil() + 2;
+              y++
+            ) {
+              // Fractional physical edges may antialias into the adjacent pixel.
+              if (y + .5 >= surface.top - 1 && y + .5 < surface.bottom + 1) {
+                continue;
+              }
+              final point = Offset(surface.center.dx, y + .5);
+              expect(
+                framePixel(after, point),
+                framePixel(before, point),
+                reason: 'Touch padding must remain unpainted at $point',
+              );
+            }
+          }
+        }
+        boards.weeklyDisplay.endDrag();
+        await settleWeeklyUI(tester);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+  }
+
+  testWidgets('action pulse has one perimeter with no underlying gray border', (
+    tester,
+  ) async {
+    final (_, boards, _) = await showWeek(tester);
+    boards.weeklyDisplay.beginDrag(const PlannedDrag('appearance'));
+    await tester.pump();
+    final action = find.byKey(const ValueKey('weekly-drop:remove'));
+    final bounds = tester.getRect(action);
+    for (final elapsed in [100, 400, 600]) {
+      await tester.pump(Duration(milliseconds: elapsed));
+      final surface = tester.widget<Container>(
+        find.descendant(of: action, matching: find.byType(Container)).first,
+      );
+      final fill = surface.decoration! as BoxDecoration;
+      expect(fill.border, isNull);
+      final outline =
+          (surface.foregroundDecoration! as BoxDecoration).border!.top;
+      final expected = Color.alphaBlend(outline.color, fill.color!);
+      final frame = await captureWeeklyFrame(tester);
+      final actual = framePixel(
+        frame,
+        Offset(bounds.left.ceil() + .5, bounds.center.dy),
+      );
+      expect((actual.r - expected.r).abs(), lessThan(.015));
+      expect((actual.g - expected.g).abs(), lessThan(.015));
+      expect((actual.b - expected.b).abs(), lessThan(.015));
+      expect(tester.getRect(action), bounds);
+    }
+    boards.weeklyDisplay.endDrag();
+    await settleWeeklyUI(tester);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  for (final platform in [TargetPlatform.android, TargetPlatform.windows]) {
+    testWidgets(
+      '$platform keeps borderless view controls with platform-specific widths',
+      (tester) async {
+        final (_, boards, date) = await showWeek(
+          tester,
+          platform: platform,
+          size: platform == TargetPlatform.windows
+              ? const Size(1280, 800)
+              : const Size(392, 900),
+        );
+        final control = find.byKey(const ValueKey('weekly-view-control'));
+        final width = tester.getSize(control).width;
+        if (platform == TargetPlatform.android) {
+          final shape = tester
+              .widget<TextButton>(control)
+              .style!
+              .shape!
+              .resolve({})!;
+          expect(shape.side, BorderSide.none);
+        } else {
+          expect(
+            (tester.widget<Container>(control).decoration! as BoxDecoration)
+                .border,
+            isNull,
+          );
+        }
+        final widths = <WeeklyDisplay, double>{};
+        for (final mode in [
+          WeeklyDisplay.plan,
+          WeeklyDisplay.deadlines,
+          WeeklyDisplay.both,
+        ]) {
+          if (platform == TargetPlatform.android &&
+              mode == WeeklyDisplay.both) {
+            continue;
+          }
+          boards.weeklyDisplay.select(mode);
+          await settleWeeklyUI(tester);
+          widths[mode] = tester.getSize(control).width;
+          if (platform == TargetPlatform.android) {
+            expect(tester.getSize(control).width, closeTo(width, .01));
+          }
+        }
+        if (platform == TargetPlatform.windows) {
+          expect(
+            widths[WeeklyDisplay.plan]!,
+            lessThan(widths[WeeklyDisplay.deadlines]!),
+          );
+          expect(
+            widths[WeeklyDisplay.deadlines]!,
+            lessThan(widths[WeeklyDisplay.both]!),
+          );
+        }
+        if (platform == TargetPlatform.android) {
+          boards.weeklyDisplay.beginDrag(DayDrag(date, WeeklyDisplay.plan));
+          await settleWeeklyUI(tester);
+          expect(tester.getSize(control).width, closeTo(width, .01));
+          boards.weeklyDisplay.endDrag();
+        }
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+  }
+
+  for (final scale in [1.0, 1.4]) {
+    testWidgets(
+      'expanded date shares compact equal sections and stable tabs at scale $scale',
+      (tester) async {
+        final (_, _, date) = await showWeek(tester, textScale: scale);
+        await tester.tap(find.byKey(ValueKey('weekly-day-header:$date')));
+        await settleWeeklyUI(tester);
+        final dates = [
+          for (var i = 0; i < 7; i++)
+            PlanDate.key(PlanDate.add(PlanDate.parse(date), i)),
+        ];
+        Rect tab(String day) =>
+            tester.getRect(find.byKey(ValueKey('weekly-day-tab:$day')));
+        final initial = [for (final day in dates) tab(day)];
+        expect(initial[4].top, greaterThan(initial[0].top));
+        expect(initial[4].top, initial[5].top);
+        expect(initial[5].top, initial[6].top);
+        Rect surface(String day) => tester.getRect(
+          find
+              .descendant(
+                of: find.byKey(ValueKey('weekly-day-tab:$day')),
+                matching: find.byType(Material),
+              )
+              .last,
+        );
+        expect(
+          surface(dates[4]).top - surface(dates[0]).bottom,
+          closeTo(surface(dates[1]).left - surface(dates[0]).right, .01),
+        );
+        for (final day in dates.reversed) {
+          await tester.tap(find.byKey(ValueKey('weekly-day-tab:$day')));
+          await settleWeeklyUI(tester);
+          for (var i = 0; i < dates.length; i++) {
+            expect(tab(dates[i]), initial[i]);
+          }
+          final parent = find.byKey(ValueKey('weekly-expanded-day:$day'));
+          expect(parent, findsOneWidget);
+          expect(
+            find.descendant(
+              of: parent,
+              matching: find.text(
+                DateFormat('d MMM').format(PlanDate.parse(day)),
+              ),
+            ),
+            findsOneWidget,
+          );
+          expect(
+            find.descendant(of: parent, matching: find.text('Plan')),
+            findsOneWidget,
+          );
+          expect(
+            find.descendant(of: parent, matching: find.text('Deadlines')),
+            findsOneWidget,
+          );
+          final plan = tester.getRect(find.byKey(ValueKey('panel:$day')));
+          final deadlines = tester.getRect(
+            find.byKey(ValueKey('deadline:$day')),
+          );
+          expect(plan.height, closeTo(deadlines.height, .01));
+          expect(deadlines.top - plan.bottom, closeTo(1, .01));
+          for (final container in [
+            tester.widget<Container>(
+              find
+                  .descendant(
+                    of: find.byKey(ValueKey('panel:$day')),
+                    matching: find.byType(Container),
+                  )
+                  .first,
+            ),
+            tester.widget<Container>(
+              find.byKey(ValueKey('deadline-panel:$day')),
+            ),
+          ]) {
+            final decoration = container.decoration! as BoxDecoration;
+            expect(decoration.border, isNull);
+            expect(decoration.borderRadius, BorderRadius.zero);
+          }
+        }
+        await tester.tap(find.byTooltip('Next week, same day'));
+        await settleWeeklyUI(tester);
+        final nextDay = PlanDate.key(PlanDate.add(PlanDate.parse(date), 7));
+        expect(
+          find.byKey(ValueKey('weekly-expanded-day:$nextDay')),
+          findsOneWidget,
+        );
+        await tester.tap(find.byTooltip('Previous week, same day'));
+        await settleWeeklyUI(tester);
+        expect(
+          find.byKey(ValueKey('weekly-expanded-day:$date')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+
+    testWidgets(
+      'deadline time and priority columns stay aligned across priorities at scale $scale',
+      (tester) async {
+        final (_, _, date) = await showWeek(
+          tester,
+          textScale: scale,
+          bodyLetterSpacing: 2,
+        );
+        await tester.tap(find.byKey(ValueKey('weekly-day-header:$date')));
+        await settleWeeklyUI(tester);
+        final times = [
+          for (final id in ['Early-done', 'Middle', 'Late'])
+            tester.getRect(find.byKey(ValueKey('deadline-time:$id'))),
+        ];
+        final priorities = [
+          for (final id in ['Early-done', 'Middle', 'Late'])
+            tester.getRect(find.byKey(ValueKey('deadline-priority:$id'))),
+        ];
+        for (final id in ['Early-done', 'Middle', 'Late']) {
+          final time = find.byKey(ValueKey('deadline-time:$id'));
+          final paragraph = tester.renderObject<RenderParagraph>(
+            find.descendant(of: time, matching: find.byType(RichText)),
+          );
+          expect(
+            paragraph.getMaxIntrinsicWidth(double.infinity),
+            lessThanOrEqualTo(tester.getSize(time).width),
+          );
+          expect(paragraph.maxLines, 1);
+        }
+        for (var i = 1; i < 3; i++) {
+          expect(times[i].left, times[0].left);
+          expect(times[i].right, times[0].right);
+          expect(priorities[i].left, priorities[0].left);
+          expect(priorities[i].right, priorities[0].right);
+        }
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+  }
+
+  for (final (platform, size, scale) in [
+    (TargetPlatform.android, const Size(392, 900), 1.0),
+    (TargetPlatform.android, const Size(320, 640), 1.0),
+    (TargetPlatform.android, const Size(600, 900), 1.8),
+    (TargetPlatform.windows, const Size(768, 456), 1.0),
+  ]) {
+    testWidgets(
+      '$platform expanded actions keep gray hover labels above stationary icons at scale $scale',
+      (tester) async {
+        final (h, _, date) = await showWeek(
+          tester,
+          platform: platform,
+          size: size,
+          textScale: scale,
+        );
+        await tester.tap(find.byKey(ValueKey('weekly-day-header:$date')));
+        await settleWeeklyUI(tester);
+        final label = find.byKey(const ValueKey('weekly-drop-label'));
+        Future<void> checkHover(
+          TestGesture gesture,
+          String action,
+          String name,
+        ) async {
+          final target = find.byKey(ValueKey('weekly-drop:$action'));
+          final bounds = tester.getRect(target);
+          final icon = find.descendant(of: target, matching: find.byType(Icon));
+          final iconBounds = tester.getRect(icon);
+          expect(label, findsNothing);
+          await gesture.moveTo(bounds.center);
+          await tester.pump();
+          await gesture.moveBy(const Offset(1, 0));
+          await tester.pump();
+          await tester.pump();
+          expect(label, findsOneWidget);
+          expect(
+            find.descendant(of: label, matching: find.text(name)),
+            findsOneWidget,
+          );
+          expect(tester.widget<Material>(label).color, AppColors.textPrimary);
+          expect(
+            tester.getRect(label).bottom,
+            lessThanOrEqualTo(bounds.top - 8),
+          );
+          expect(tester.getRect(label).left, greaterThanOrEqualTo(8));
+          expect(
+            tester.getRect(label).right,
+            lessThanOrEqualTo(size.width - 8),
+          );
+          expect(find.descendant(of: target, matching: label), findsNothing);
+          expect(tester.getRect(icon), iconBounds);
+          expect(tester.getRect(target), bounds);
+          await gesture.moveTo(
+            tester.getCenter(find.byKey(ValueKey('weekly-day-tab:$date'))),
+          );
+          await tester.pump();
+          await gesture.moveBy(const Offset(1, 0));
+          await tester.pump();
+          await tester.pump();
+          expect(label, findsNothing);
+        }
+
+        var gesture = await hold(
+          tester,
+          find.byKey(const ValueKey('weekly-row:appearance')),
+        );
+        await gesture.moveBy(const Offset(20, 0));
+        await tester.pump();
+        for (final (action, name) in [
+          ('complete', 'Mark as completed'),
+          ('remove', 'Delete'),
+          ('duplicate', 'Copy'),
+          ('board', 'Unlink from board'),
+        ]) {
+          await checkHover(gesture, action, name);
+        }
+        await gesture.cancel();
+        await settleWeeklyUI(tester);
+        expect(label, findsNothing);
+        for (final (id, name) in [
+          ('Late', 'Mark as completed'),
+          ('Early-done', 'Mark as incomplete'),
+        ]) {
+          await tester.ensureVisible(find.byKey(ValueKey('deadline-row:$id')));
+          await tester.pump();
+          gesture = await hold(
+            tester,
+            find.byKey(ValueKey('deadline-row:$id')),
+          );
+          await gesture.moveBy(const Offset(20, 0));
+          await tester.pump();
+          await checkHover(gesture, 'complete', name);
+          await gesture.cancel();
+          await settleWeeklyUI(tester);
+          expect(label, findsNothing);
+        }
+        expect(h.server.writes, 0);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+  }
+
+  for (final (platform, size) in [
+    (TargetPlatform.android, const Size(320, 640)),
+    (TargetPlatform.windows, const Size(768, 456)),
+  ]) {
+    testWidgets(
+      '$platform expanded layout fits $size without overlapping actions',
+      (tester) async {
+        final (_, _, date) = await showWeek(
+          tester,
+          platform: platform,
+          size: size,
+        );
+        await tester.tap(find.byKey(ValueKey('weekly-day-header:$date')));
+        await settleWeeklyUI(tester);
+        final gesture = await hold(
+          tester,
+          find.byKey(const ValueKey('weekly-row:appearance')),
+        );
+        if (platform == TargetPlatform.windows) {
+          await gesture.moveBy(const Offset(30, 0));
+          await tester.pump();
+        }
+        await settleWeeklyUI(tester);
+        final tray = tester.getRect(
+          find.byKey(const ValueKey('weekly-action-tray')),
+        );
+        final deadline = tester.getRect(find.byKey(ValueKey('deadline:$date')));
+        expect(deadline.bottom, lessThanOrEqualTo(tray.top));
+        expect(tester.takeException(), isNull);
+        await gesture.cancel();
+        await settleWeeklyUI(tester);
+        await tester.pumpWidget(const SizedBox());
+      },
+    );
+  }
+
+  testWidgets(
+    'valid destination cues animate in place and respect drag kinds',
+    (tester) async {
+      final (_, boards, date) = await showWeek(tester, weekOffset: -1);
+      final range = find.byKey(const ValueKey('weekly-week-selector'));
+      final view = find.byKey(const ValueKey('weekly-view-control'));
+      WeeklyDropCue cue(Finder target) => tester.widget<WeeklyDropCue>(
+        find.ancestor(of: target, matching: find.byType(WeeklyDropCue)).first,
+      );
+      BorderSide outline(Finder target) =>
+          (tester
+                      .widget<DecoratedBox>(
+                        find
+                            .ancestor(
+                              of: target,
+                              matching: find.byType(DecoratedBox),
+                            )
+                            .first,
+                      )
+                      .decoration
+                  as BoxDecoration)
+              .border!
+              .top;
+      boards.weeklyDisplay.beginDrag(const PlannedDrag('appearance'));
+      await tester.pump();
+      final bounds = tester.getRect(range);
+      final before = outline(range).width;
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(outline(range).width, greaterThan(before));
+      expect(tester.getRect(range), bounds);
+      expect(cue(range).enabled, isTrue);
+      expect(cue(view).enabled, isFalse);
+      await tester.pump(const Duration(seconds: 4));
+      final late = outline(range).width;
+      await tester.pump(const Duration(milliseconds: 150));
+      expect(outline(range).width, isNot(closeTo(late, .01)));
+      expect(tester.binding.hasScheduledFrame, isTrue);
+      expect(tester.getRect(range), bounds);
+      boards.weeklyDisplay.endDrag();
+      boards.weeklyDisplay.beginDrag(DayDrag(date, WeeklyDisplay.plan));
+      await tester.pump();
+      expect(cue(range).enabled, isFalse);
+      expect(cue(view).enabled, isTrue);
+      boards.weeklyDisplay.endDrag();
+      boards.weeklyDisplay.beginDrag(const DeadlineDrag('Late'));
+      await tester.pump();
+      expect(cue(range).enabled, isFalse);
+      expect(cue(view).enabled, isFalse);
+      expect(find.byKey(const ValueKey('weekly-edge:-1')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('weekly-drop:complete')),
+        findsOneWidget,
+      );
+      boards.weeklyDisplay.endDrag();
+      await settleWeeklyUI(tester);
+      expect(
+        find
+            .byType(WeeklyDropCue)
+            .evaluate()
+            .map((e) => e.widget as WeeklyDropCue)
+            .where((w) => w.enabled),
+        isEmpty,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  for (final face in [WeeklyDisplay.plan, WeeklyDisplay.deadlines]) {
+    testWidgets('both day destinations pulse toward white from $face', (
+      tester,
+    ) async {
+      final (_, boards, date) = await showWeek(tester);
+      boards.weeklyDisplay.beginDrag(DayDrag(date, face));
+      await tester.pump();
+      final purple = face == WeeklyDisplay.plan;
+      final target = find.byKey(const ValueKey('weekly-view-control'));
+      final bounds = tester.getRect(target);
+      TextButton button() => tester.widget<TextButton>(target);
+      BorderSide border() => button().style!.side!.resolve({})!;
+      final fill = button().style!.backgroundColor!.resolve({
+        WidgetState.disabled,
+      });
+      final before = border();
+      expect(
+        find.text(purple ? "Day's Deadlines" : "Day's Plan"),
+        findsOneWidget,
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      final middle = border().color;
+      await tester.pump(const Duration(milliseconds: 300));
+      final peak = border();
+      expect(peak.color, Colors.white);
+      expect(
+        middle.computeLuminance(),
+        greaterThan(before.color.computeLuminance()),
+      );
+      expect(
+        middle.computeLuminance(),
+        lessThan(peak.color.computeLuminance()),
+      );
+      expect(peak.width, greaterThan(before.width));
+      expect(
+        button().style!.backgroundColor!.resolve({WidgetState.disabled}),
+        fill,
+      );
+      expect(tester.getRect(target), bounds);
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(border(), before);
+      boards.weeklyDisplay.endDrag();
+      boards.weeklyDisplay.beginDrag(const PlannedDrag('appearance'));
+      await tester.pump();
+      expect(
+        find
+            .byType(WeeklyDropCue)
+            .evaluate()
+            .map((e) => e.widget as WeeklyDropCue)
+            .where((cue) => cue.peakColor != null),
+        isEmpty,
+      );
+      boards.weeklyDisplay.endDrag();
+      await settleWeeklyUI(tester);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    });
+  }
+
+  testWidgets('reduced motion keeps valid destination outlines stationary', (
+    tester,
+  ) async {
+    final (_, boards, date) = await showWeek(tester, reducedMotion: true);
+    boards.weeklyDisplay.beginDrag(const PlannedDrag('appearance'));
+    await settleWeeklyUI(tester);
+    final range = find.byKey(const ValueKey('weekly-week-selector'));
+    BorderSide border() =>
+        (tester
+                    .widget<DecoratedBox>(
+                      find
+                          .ancestor(
+                            of: range,
+                            matching: find.byType(DecoratedBox),
+                          )
+                          .first,
+                    )
+                    .decoration
+                as BoxDecoration)
+            .border!
+            .top;
+    final before = border();
+    final bounds = tester.getRect(range);
+    await tester.pump(const Duration(seconds: 4));
+    expect(border(), before);
+    expect(tester.getRect(range), bounds);
+    expect(tester.binding.hasScheduledFrame, isFalse);
+    boards.weeklyDisplay.endDrag();
+    for (final face in [WeeklyDisplay.plan, WeeklyDisplay.deadlines]) {
+      boards.weeklyDisplay.beginDrag(DayDrag(date, face));
+      await settleWeeklyUI(tester);
+      final target = find.byKey(const ValueKey('weekly-view-control'));
+      BorderSide dayBorder() =>
+          tester.widget<TextButton>(target).style!.side!.resolve({})!;
+      final dayBefore = dayBorder();
+      await tester.pump(const Duration(seconds: 4));
+      expect(dayBorder(), dayBefore);
+      expect(dayBorder().color, isNot(Colors.white));
+      expect(tester.binding.hasScheduledFrame, isFalse);
+      boards.weeklyDisplay.endDrag();
+    }
+    await settleWeeklyUI(tester);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   for (final platform in [TargetPlatform.android, TargetPlatform.windows]) {
     testWidgets(
       '$platform shares compact headers with gray dates and distinct surfaces',
@@ -160,7 +821,7 @@ void main() {
         expect(material.color, AppColors.primaryLight);
         if (platform == TargetPlatform.android) {
           boards.weeklyDisplay.select(WeeklyDisplay.deadlines);
-          await tester.pumpAndSettle();
+          await settleWeeklyUI(tester);
         }
         final deadline = find.byKey(ValueKey('deadline-day-header:$date'));
         expect(tester.getSize(deadline).height, closeTo(initial, .01));
@@ -186,7 +847,7 @@ void main() {
         expect(dayMonth.style?.fontSize, 13);
         expect(dayMonth.style?.fontWeight, FontWeight.w600);
         await tester.tap(deadline);
-        await tester.pumpAndSettle();
+        await settleWeeklyUI(tester);
         final headings = find
             .byType(WeeklyDayHeader)
             .evaluate()
@@ -216,7 +877,7 @@ void main() {
     (tester) async {
       final (h, boards, _) = await showWeek(tester);
       boards.weeklyDisplay.select(WeeklyDisplay.deadlines);
-      await tester.pumpAndSettle();
+      await settleWeeklyUI(tester);
       final gate = Completer<http.Response>();
       h.server.nextWrite = gate;
       for (var index = 0; index < 6; index++) {
@@ -244,7 +905,7 @@ void main() {
       );
       gate.complete(jsonResponse(h.server.states['A']!.toJson()));
       await tester.runAsync(() => h.workspace.outbox!.idle);
-      await tester.pumpAndSettle();
+      await settleWeeklyUI(tester);
       expect(h.server.writes, 6);
       expect(
         h.server.states['A']!.tasks
@@ -267,7 +928,7 @@ void main() {
       final (h, boards, date) = await showWeek(tester);
       boards.weeklyDisplay.select(WeeklyDisplay.deadlines);
       boards.weeklyDisplay.showDate(date, WeeklyDisplay.plan);
-      await tester.pumpAndSettle();
+      await settleWeeklyUI(tester);
       final gesture = await hold(
         tester,
         find.byKey(const ValueKey('weekly-row:appearance')),
@@ -281,7 +942,7 @@ void main() {
       final destination = PlanDate.add(PlanDate.parse(date), 1);
       await tester.tap(find.text('${destination.day}').last);
       await tester.runAsync(settleAsync);
-      await tester.pumpAndSettle();
+      await settleWeeklyUI(tester);
       final key = PlanDate.key(destination);
       expect(
         h.workspace.snapshot.weeklyPlacements
@@ -311,7 +972,7 @@ void main() {
       final (h, boards, date) = await showWeek(tester);
       boards.weeklyDisplay.select(WeeklyDisplay.deadlines);
       boards.weeklyDisplay.showDate(date, WeeklyDisplay.plan);
-      await tester.pumpAndSettle();
+      await settleWeeklyUI(tester);
       final gesture = await hold(
         tester,
         find.byKey(const ValueKey('weekly-row:appearance')),
@@ -323,7 +984,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 350));
       await gesture.up();
       await tester.runAsync(settleAsync);
-      await tester.pumpAndSettle();
+      await settleWeeklyUI(tester);
       expect(
         h.workspace.snapshot.weeklyPlacements
             .singleWhere((p) => p.id == 'appearance')
@@ -340,7 +1001,7 @@ void main() {
     (tester) async {
       final (h, boards, _) = await showWeek(tester);
       await tester.tap(find.byKey(const ValueKey('weekly-view-control')));
-      await tester.pumpAndSettle();
+      await settleWeeklyUI(tester);
       expect(boards.weeklyDisplay.display, WeeklyDisplay.deadlines);
       final early = find.byKey(const ValueKey('deadline-row:Early-done'));
       final middle = find.byKey(const ValueKey('deadline-row:Middle'));
@@ -355,14 +1016,14 @@ void main() {
       );
       expect(find.byTooltip('Add planned item'), findsNothing);
       await tester.tap(late);
-      await tester.pumpAndSettle();
+      await settleWeeklyUI(tester);
       expect(find.byType(EditTaskDialog), findsOneWidget);
       expect(
         tester.widget<EditTaskDialog>(find.byType(EditTaskDialog)).task.id,
         'Late',
       );
       await tester.tap(find.text('Cancel'));
-      await tester.pumpAndSettle();
+      await settleWeeklyUI(tester);
       expect(h.server.writes, 0);
       await tester.pumpWidget(const SizedBox());
     },
@@ -373,7 +1034,7 @@ void main() {
     (tester) async {
       final (h, boards, date) = await showWeek(tester, weekOffset: -1);
       boards.weeklyDisplay.select(WeeklyDisplay.deadlines);
-      await tester.pumpAndSettle();
+      await settleWeeklyUI(tester);
       var gesture = await hold(
         tester,
         find.byKey(const ValueKey('deadline-row:Late')),
@@ -508,12 +1169,12 @@ void main() {
       final (h, boards, date) = await showWeek(tester);
       boards.weeklyDisplay.select(WeeklyDisplay.deadlines);
       boards.weeklyDisplay.showDate(date, WeeklyDisplay.plan);
-      await tester.pumpAndSettle();
+      await settleWeeklyUI(tester);
       final gesture = await hold(
         tester,
         find.byKey(const ValueKey('weekly-row:appearance')),
       );
-      await tester.pumpAndSettle();
+      await settleWeeklyUI(tester);
       final destination = PlanDate.key(PlanDate.add(PlanDate.parse(date), 1));
       final other = PlanDate.key(PlanDate.add(PlanDate.parse(date), 3));
       expect(boards.weeklyDisplay.display, WeeklyDisplay.deadlines);
@@ -540,14 +1201,14 @@ void main() {
       final (h, boards, date) = await showWeek(tester);
       boards.weeklyDisplay.select(WeeklyDisplay.deadlines);
       boards.weeklyDisplay.showDate(date, WeeklyDisplay.plan);
-      await tester.pumpAndSettle();
+      await settleWeeklyUI(tester);
       final gesture = await hold(
         tester,
         find.byKey(const ValueKey('weekly-row:appearance')),
       );
-      await tester.pumpAndSettle();
+      await settleWeeklyUI(tester);
       await gesture.cancel();
-      await tester.pumpAndSettle();
+      await settleWeeklyUI(tester);
       expect(boards.weeklyDisplay.exceptions, {date: WeeklyDisplay.plan});
       expect(h.server.writes, 0);
       expect(boards.weeklyDisplay.drag, isNull);
@@ -560,9 +1221,9 @@ void main() {
     (tester) async {
       final (_, boards, date) = await showWeek(tester);
       boards.weeklyDisplay.select(WeeklyDisplay.deadlines);
-      await tester.pumpAndSettle();
+      await settleWeeklyUI(tester);
       await tester.tap(find.byKey(ValueKey('deadline-day-header:$date')));
-      await tester.pumpAndSettle();
+      await settleWeeklyUI(tester);
       expect(find.byKey(const ValueKey('weekly-view-control')), findsNothing);
       final range = tester.widget<TextButton>(
         find.byKey(const ValueKey('weekly-week-selector')),
@@ -587,7 +1248,7 @@ void main() {
       expect(deadlineBounds.bottom, lessThanOrEqualTo(tray.top));
       expect(boards.weeklyDisplay.display, WeeklyDisplay.deadlines);
       await gesture.cancel();
-      await tester.pumpAndSettle();
+      await settleWeeklyUI(tester);
       expect(tester.getSize(plan).height, closeTo(original, .01));
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
@@ -607,11 +1268,19 @@ void main() {
     expect(find.byType(LongPressDraggable<WeeklyDrag>), findsNothing);
     expect(find.text('Plan and Deadline View'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('weekly-view-control')));
-    await tester.pumpAndSettle();
+    await settleWeeklyUI(tester);
+    expect(
+      tester
+          .widgetList<CheckedPopupMenuItem<WeeklyDisplay>>(
+            find.byType(CheckedPopupMenuItem<WeeklyDisplay>),
+          )
+          .map((item) => item.value),
+      [WeeklyDisplay.both, WeeklyDisplay.plan, WeeklyDisplay.deadlines],
+    );
     await tester.tap(
       find.widgetWithText(CheckedPopupMenuItem<WeeklyDisplay>, 'Deadline View'),
     );
-    await tester.pumpAndSettle();
+    await settleWeeklyUI(tester);
     expect(boards.weeklyDisplay.display, WeeklyDisplay.deadlines);
     expect(find.byType(WeeklyDayFlip), findsNothing);
     expect(find.byKey(const ValueKey('deadline-row:Late')), findsOneWidget);
@@ -670,7 +1339,7 @@ void main() {
     (tester) async {
       final (h, boards, date) = await showWeek(tester);
       boards.weeklyDisplay.select(WeeklyDisplay.deadlines);
-      await tester.pumpAndSettle();
+      await settleWeeklyUI(tester);
       for (final target in [
         find.byKey(const ValueKey('weekly-view-control')),
         find.byKey(const ValueKey('weekly-week-selector')),
@@ -685,7 +1354,7 @@ void main() {
         expect(h.server.writes, 0);
       }
       await tester.tap(find.byKey(ValueKey('deadline-day-header:$date')));
-      await tester.pumpAndSettle();
+      await settleWeeklyUI(tester);
       for (final target in [
         find.byKey(ValueKey('panel:$date')),
         find.text('Tue').first,
@@ -718,7 +1387,7 @@ void main() {
         ),
       );
       boards.weeklyDisplay.select(WeeklyDisplay.deadlines);
-      await tester.pumpAndSettle();
+      await settleWeeklyUI(tester);
       expect(
         find.byKey(const ValueKey('deadline-row:Early-done')),
         findsNothing,
@@ -741,7 +1410,7 @@ void main() {
       expect(late, findsOneWidget);
       await tester.pump(const Duration(milliseconds: 80));
       expect(late, findsOneWidget);
-      await tester.pumpAndSettle();
+      await settleWeeklyUI(tester);
       expect(late, findsNothing);
       expect(find.byKey(const ValueKey('deadline-row:Middle')), findsOneWidget);
       expect(tester.takeException(), isNull);
