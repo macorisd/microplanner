@@ -340,8 +340,24 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen>
     if (_holding && _display.drag is! PlannedDrag) return;
     final date = DateTime.now();
     _navigation++;
-    _unfocusDay();
-    setState(() => _anchor = date);
+    final focused = _focused;
+    if (focused != null) {
+      // Keep the expanded weekday, matching previous/next week navigation.
+      final shift = PlanDate.start(
+        DateTime.utc(date.year, date.month, date.day),
+        _firstWeekday,
+      ).difference(PlanDate.start(_anchor, _firstWeekday)).inDays;
+      final nextFocused = PlanDate.key(
+        PlanDate.add(PlanDate.parse(focused), shift),
+      );
+      setState(() {
+        _focused = nextFocused;
+        _anchor = PlanDate.parse(nextFocused);
+      });
+      _display.focus(nextFocused);
+    } else {
+      setState(() => _anchor = date);
+    }
     _persistSoon();
   }
 

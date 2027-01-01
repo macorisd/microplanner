@@ -1451,6 +1451,30 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
   testWidgets(
+    'Today from an expanded day keeps the same weekday in the current week',
+    (tester) async {
+      await setup(tester, const WeeklyPlanScreen());
+      final monday = PlanDate.start(DateTime.now(), 1);
+      await tester.tap(find.byTooltip('Next week'));
+      await settleWeeklyUI(tester);
+      await tester.tap(find.text('Mon').first);
+      await settleWeeklyUI(tester);
+      expect(find.byTooltip('Back to week'), findsOneWidget);
+      expect(find.byKey(const ValueKey('weekly-today')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('weekly-today')));
+      await settleWeeklyUI(tester);
+      expect(find.byKey(const ValueKey('weekly-today')), findsNothing);
+      expect(find.byTooltip('Back to week'), findsOneWidget);
+      expect(
+        find.byKey(ValueKey('weekly-expanded-day:${PlanDate.key(monday)}')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
     'paging an expanded day keeps its weekday and Back keeps the new week',
     (tester) async {
       await setup(tester, const WeeklyPlanScreen());
