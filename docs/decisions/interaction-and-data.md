@@ -437,6 +437,8 @@ plan retains the eight answered decisions and full-plan approval evidence.
   [daily completion plan](../plans/plan-20261215T120154632Z-version0.15.0.md).
 - Back and Escape leave an expanded day before leaving the weekly overview,
   including when keyboard focus remains in the sidebar.
+- Alt+Left and Alt+Right change the week, matching the previous/next week
+  controls, including when keyboard focus remains in the sidebar.
 - This first version establishes the weekly-planning foundation. PDF export is
   future work, not an implicit part of the current request.
 

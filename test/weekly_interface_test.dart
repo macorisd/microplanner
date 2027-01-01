@@ -1451,6 +1451,33 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
   testWidgets(
+    'Alt+Left and Alt+Right change the week even without weekly focus',
+    (tester) async {
+      await setup(
+        tester,
+        const WeeklyPlanScreen(),
+        size: const Size(1400, 900),
+        platform: TargetPlatform.windows,
+      );
+      expect(find.text('Today'), findsNothing);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await settleWeeklyUI(tester);
+      expect(find.text('Today'), findsOneWidget);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+      await settleWeeklyUI(tester);
+      expect(find.text('Today'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
     'Today from an expanded day keeps the same weekday in the current week',
     (tester) async {
       await setup(tester, const WeeklyPlanScreen());
