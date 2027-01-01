@@ -74,7 +74,23 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    HardwareKeyboard.instance.addHandler(_handleWeekShortcut);
     _scheduleCalendarBoundary();
+  }
+
+  bool _handleWeekShortcut(KeyEvent event) {
+    if (!mounted || _disposing || _modal || _holding) return false;
+    if (event is KeyRepeatEvent || event is! KeyDownEvent) return false;
+    if (!HardwareKeyboard.instance.isAltPressed) return false;
+    if (event.logicalKey == LogicalKeyboardKey.arrowLeft) {
+      _week(-1);
+      return true;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.arrowRight) {
+      _week(1);
+      return true;
+    }
+    return false;
   }
 
   void _scheduleCalendarBoundary() {
@@ -574,6 +590,7 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen>
     _disposing = true;
     WidgetsBinding.instance.removeObserver(this);
     _calendarBoundary?.cancel();
+    HardwareKeyboard.instance.removeHandler(_handleWeekShortcut);
     _display.removeListener(_displayChanged);
     _persistTimer?.cancel();
     _persist();
@@ -1133,10 +1150,6 @@ class _WeeklyPlanScreenState extends State<WeeklyPlanScreen>
         bindings: {
           if (_focused != null)
             const SingleActivator(LogicalKeyboardKey.escape): _unfocusDay,
-          const SingleActivator(LogicalKeyboardKey.arrowLeft, alt: true): () =>
-              _week(-1),
-          const SingleActivator(LogicalKeyboardKey.arrowRight, alt: true): () =>
-              _week(1),
         },
         child: Listener(
           onPointerUp: (_) => scheduleMicrotask(_finishDrag),
